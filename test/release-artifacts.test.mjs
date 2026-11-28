@@ -7,7 +7,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { ENGINE_VERSION, GPUS, GPU_QUANTS, LOCAL_MODELS, MACBOOK_RAM_GROUPS } from '../engine.js';
 
 const RELEASE_VERSION = '2.22.0';
-const RELEASE_DATE = '2026-10-28'; // census generate.mjs 는 UTC 기준(new Date().toISOString()) — 2.22.0 출시 UTC 날짜로 재생성(Spark-X2.6-4B 새 행, X2.5 GGUF 하한 공유)
 const url = (rel) => new URL(`../${rel}`, import.meta.url);
 const read = (rel) => readFileSync(url(rel), 'utf8');
 const readJson = (rel) => JSON.parse(read(rel));
@@ -100,17 +99,18 @@ test('census counts, date, schema, URLs, licence boundary and checksums are deri
   const devices = GPUS.length + macConfigs;
   const rowsPerModel = GPUS.length * GPU_QUANTS.length + macConfigs * 3;
   const rows = LOCAL_MODELS.length * rowsPerModel;
-  assert.equal(LOCAL_MODELS.length, 35);
+  assert.deepEqual(new Set(census.data.map((r) => r.model)), new Set(LOCAL_MODELS.map((m) => m.name)));
   assert.equal(devices, 104);
   assert.equal(census.version, 1);
   assert.equal(census.schema_version, 2);
-  assert.equal(census.generated, RELEASE_DATE);
+  assert.match(census.generated, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(LOCAL_MODELS.every((m) => m.added <= census.generated), 'the census includes the latest catalog additions');
   assert.equal(census.verdicts, rows);
   assert.equal(census.data.length, rows);
   assert.ok(census.definitions?.measurement_kind, 'definitions ship the measurement_kind semantics');
   assert.equal(manifest.version, 1);
   assert.equal(manifest.schema_version, 2);
-  assert.equal(manifest.generated, RELEASE_DATE);
+  assert.equal(manifest.generated, census.generated);
   assert.equal(manifest.rows, rows);
   assert.equal(manifest.devices, devices);
   assert.equal(manifest.measured_rows, measured.length);
@@ -130,7 +130,7 @@ test('census counts, date, schema, URLs, licence boundary and checksums are deri
   // CSV 행수 = JSON 행수 (헤더 1행)
   assert.equal(read('census/census-v1.csv').trimEnd().split('\n').length, rows + 1);
   // 사람용 README는 같은 날짜·유도 수치를 싣는다
-  assert.ok(censusReadme.startsWith(`# Local LLM Fit Census v1 — ${RELEASE_DATE}\n`));
+  assert.ok(censusReadme.startsWith(`# Local LLM Fit Census v1 — ${census.generated}\n`));
   assert.ok(censusReadme.includes(`**${rows.toLocaleString('en-US')} verdicts**: ${LOCAL_MODELS.length} models × ${devices} devices (${GPUS.length} GPUs + ${macConfigs} Mac configs)`));
   assert.ok(censusReadme.includes('| GLM-5.3 | 753B |'));
   // 타입 있는 실측 컬럼은 모든 행에 존재한다(값은 null 허용)

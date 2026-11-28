@@ -2,10 +2,10 @@
  "name": "FitLLM Fit Census",
  "version": 1,
  "schema_version": 2,
- "generated": "2026-10-28",
+ "generated": "2026-11-28",
  "license": "CC0-1.0",
  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
- "rows": 14210,
+ "rows": 15834,
  "devices": 104,
  "measured_rows": 13,
  "canonical": {
@@ -15,8 +15,8 @@
   "source": "https://github.com/click6067-ship-it/fitllm-engine/tree/master/census"
  },
  "sha256": {
-  "census-v1.json": "51855f2dc26512d65bbefb6669e4585b0663f908018e1ea6692cecf94a089b97",
-  "census-v1.csv": "060ec75eb9a338921e6e422d8937535454d14358b1a217c39be3a9ccd2932ac4"
+  "census-v1.json": "87363997f1f5addb7dfc4d0712450496be2b99acd62955ef89e5124e73359fd1",
+  "census-v1.csv": "b11d14df14219eb08b724c6332a223c181bdaf6518946b2a0e3dcf1f79e410e9"
  },
  "engine": {
   "name": "fitllm-engine",

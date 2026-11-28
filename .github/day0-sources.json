@@ -56,6 +56,22 @@
     {
       "namespace": "nex-agi",
       "identityEvidenceUrl": "https://huggingface.co/nex-agi"
+    },
+    {
+      "namespace": "microsoft",
+      "identityEvidenceUrl": "https://huggingface.co/microsoft"
+    },
+    {
+      "namespace": "JetBrains",
+      "identityEvidenceUrl": "https://huggingface.co/JetBrains"
+    },
+    {
+      "namespace": "RecursiveSI",
+      "identityEvidenceUrl": "https://huggingface.co/RecursiveSI"
+    },
+    {
+      "namespace": "sarvamai",
+      "identityEvidenceUrl": "https://huggingface.co/sarvamai"
     }
   ],
   "pipelineTags": [

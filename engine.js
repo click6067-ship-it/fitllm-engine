@@ -881,13 +881,51 @@ export const MODELS = [
     ggufFileSource: { parameters: { BF16: 4112079360 }, config: { num_hidden_layers: 36, hidden_size: 2560, intermediate_size: 10240, num_attention_heads: 16, num_key_value_heads: 4, head_dim: 256, vocab_size: 131072, tie_word_embeddings: true } }, // XHToken/Spark-X2.6-4B@66e3ae7
     desc: 'Dense · 4.1B · 36레이어 · GQA(16/4, head_dim 256) · 슬라이딩512(3:1, full 9/36) · 최대 1M · Apache 2.0',
   },
+  // https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/blob/28902cbfd9f4e0347d6c853aa1301f5d559b2fc0/config.json
+  // https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/blob/28902cbfd9f4e0347d6c853aa1301f5d559b2fc0/README.md
+  {
+    name: 'Aion-1.0-Instruct-2.3B', group: 'Aion', added: '2026-11-28', tags: ['dense'], aliases: ['microsoft/Aion-1.0-Instruct-2.3B'], officialParams: 2.3,
+    totalParams: 2.288831488, activeParams: null, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 2048,
+    maxContext: 32768, globalAttnLayers: 7, slidingWindow: 2048, slidingPattern: '3:1',
+    benchmarks: null, desc: 'Dense · 7 full / 21 sliding (2048) · 32K',
+    ggufFileBytes: { Q4_K_M: 1573133856, Q5_K_M: 1766478080, Q6_K: 2028425472 },
+    ggufFileSource: { parameters: { BF16: 2288831488 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 8192, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 200029, tie_word_embeddings: true } },
+  },
+  // https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/blob/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4/config.json
+  // https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/blob/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4/README.md
+  {
+    name: 'Mellum2.1-12B-A2.5B-Thinking', group: 'Mellum', added: '2026-11-28', tags: ['moe'], aliases: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking'], officialParams: 12,
+    totalParams: 12.149923072, activeParams: 2.5, layerCount: 28, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2304,
+    maxContext: 131072, numExperts: 64, expertsPerToken: 8, globalAttnLayers: 7, slidingWindow: 1024, slidingPattern: '3:1',
+    benchmarks: null, desc: 'MoE · 64 experts (top-8) · 7 full / 21 sliding (1024) · 128K',
+    ggufFileBytes: { Q4_K_M: 8819358432, Q6_K: 11453512416, Q5_K_M: 9969220320 },
+    ggufFileSource: { parameters: { BF16: 12149923072 }, config: { num_hidden_layers: 28, hidden_size: 2304, intermediate_size: 7168, moe_intermediate_size: 896, num_experts: 64, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 98304, tie_word_embeddings: false } },
+  },
+  // https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/config.json
+  // https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/README.md
+  {
+    name: 'Flint', group: 'Flint', added: '2026-11-28', tags: ['moe'], aliases: ['RecursiveSI/flint'], officialParams: 39.8,
+    totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
+    maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
+    ggufFileBytes: { Q4_K_M: 25346651360, Q6_K: 35199071456, Q5_K_M: 30809732320 },
+    ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
+  },
+  // https://huggingface.co/sarvamai/sarvam-105b-1711-bf16/blob/a57c9d7a039433d097809c065ab6e71890950fd5/config.json
+  // https://huggingface.co/sarvamai/sarvam-105b-1711-bf16/blob/a57c9d7a039433d097809c065ab6e71890950fd5/README.md
+  {
+    name: 'Sarvam-105B-1711-BF16', group: 'Sarvam', added: '2026-11-28', tags: ['moe'], aliases: ['sarvamai/sarvam-105b-1711-bf16'], officialParams: 105,
+    totalParams: 106.031767424, activeParams: 10.3, layerCount: 32, kvHeads: 64, kvHeadDim: 192, attnHeads: 64, hiddenSize: 4096,
+    maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
+    benchmarks: null, desc: 'MoE · BF16 source with compressed MLA (512+64) · excludes optional DSpark draft · 160K',
+  },
 ];
 
 // 카탈로그 표시 순서(최신·화제순). MODELS 배열은 ?m= 공유링크 때문에 append-only라
 // 배열 순서 == 표시 순서가 더 이상 성립하지 않는다. 이 목록이 표시 순서의 단일 출처다.
 // 여기 없는 그룹은 뒤에 배열 순서대로 붙는다(신규 그룹 추가를 잊어도 사라지지 않게).
 export const MODEL_GROUP_ORDER = [
-  'DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM', 'gpt-oss', 'Qwen 3.6', 'Qwen3.5',
+  'Aion', 'Sarvam', 'Flint', 'Mellum', 'DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM', 'gpt-oss', 'Qwen 3.6', 'Qwen3.5',
   'Hunyuan', 'Gemma 4', 'Llama', 'MiniCPM', 'Draft',
 ];
 
@@ -3021,7 +3059,7 @@ export function resolveByName(list, query, opts) {
 export const resolveLocalModel = (query, opts) => resolveByName(LOCAL_MODELS, query, opts);
 export const resolveGpuByName = (query, opts) => resolveByName(GPUS, query, opts);
 
-export const DATA_UPDATED = '2026-10';
+export const DATA_UPDATED = '2026-11';
 
 // 이 엔진 스냅샷의 버전 — package.json version과 같이 올린다.
 // 소비처(v2 영수증 /api/r 등)가 자기 package.json 버전을 엔진 버전으로 표시하던 드리프트를 막는 단일 출처.

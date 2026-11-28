@@ -1,6 +1,6 @@
 {
  "date": "2026-10-23",
- "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs.",
+ "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs. 2026-11-28 additions use the same tier matching, with explicitly pinned model-specific community sources where no reference publisher has a standard tier (Xylolabs/AtomicChat for Aion, Do0rMaMu for Sarvam; no AD/DSpark/modified variants).",
  "largestReferenceFile": {
   "GLM-4.7-Flash": {
    "Q4_K_M": {
@@ -725,6 +725,109 @@
     "bytes": 1640264556374,
     "source": "ggml-org/Muse-Spark-Open-816B-A42B-GGUF@ada96652107984f184027153a77ec250d67ed271",
     "file": "Muse-Spark-Open-816B-A42B-BF16.gguf"
+   }
+  },
+  "Aion-1.0-Instruct-2.3B": {
+   "FP16": {
+    "bytes": 4586171872,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-F16.gguf"
+   },
+   "Q4_K_M": {
+    "bytes": 1573133856,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 1766478080,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 2028425472,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 2440508704,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-Q8_0.gguf"
+   }
+  },
+  "Mellum2.1-12B-A2.5B-Thinking": {
+   "FP16": {
+    "bytes": 24311970176,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-bf16.gguf"
+   },
+   "Q4_K_M": {
+    "bytes": 8819358432,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-Q4_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 11453512416,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 12925418208,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-Q8_0.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 9969220320,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-Q5_K_M.gguf"
+   }
+  },
+  "Flint": {
+   "Q4_K_M": {
+    "bytes": 25346651360,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-Q4_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 35199071456,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 42350359776,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 79625761920,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-bf16/RecursiveSI_flint-bf16-00001-of-00002.gguf + RecursiveSI_flint-bf16/RecursiveSI_flint-bf16-00002-of-00002.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 30809732320,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-Q5_K_M.gguf"
+   }
+  },
+  "Sarvam-105B-1711-BF16": {
+   "Q4_K_M": {
+    "bytes": 64210459616,
+    "source": "Do0rMaMu/sarvam-105b-1711-GGUF@fae8df4c12e8acb539ff175f7c8a692f31574e27",
+    "file": "Q4_K_M/sarvam-105b-1711-Q4_K_M-00001-of-00002.gguf + Q4_K_M/sarvam-105b-1711-Q4_K_M-00002-of-00002.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 75282373568,
+    "source": "Do0rMaMu/sarvam-105b-1711-GGUF@fae8df4c12e8acb539ff175f7c8a692f31574e27",
+    "file": "Q5_K_M/sarvam-105b-1711-Q5_K_M-00001-of-00002.gguf + Q5_K_M/sarvam-105b-1711-Q5_K_M-00002-of-00002.gguf"
+   },
+   "Q6_K": {
+    "bytes": 87079312096,
+    "source": "Do0rMaMu/sarvam-105b-1711-GGUF@fae8df4c12e8acb539ff175f7c8a692f31574e27",
+    "file": "Q6_K/sarvam-105b-1711-Q6_K-00001-of-00002.gguf + Q6_K/sarvam-105b-1711-Q6_K-00002-of-00002.gguf"
+   },
+   "Q8_0": {
+    "bytes": 112722369408,
+    "source": "Do0rMaMu/sarvam-105b-1711-GGUF@fae8df4c12e8acb539ff175f7c8a692f31574e27",
+    "file": "Q8_0/sarvam-105b-1711-Q8_0-00001-of-00003.gguf + Q8_0/sarvam-105b-1711-Q8_0-00002-of-00003.gguf + Q8_0/sarvam-105b-1711-Q8_0-00003-of-00003.gguf"
    }
   }
  },
