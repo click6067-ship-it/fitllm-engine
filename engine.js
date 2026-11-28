@@ -861,6 +861,7 @@ export const MODELS = [
     added: '2026-10-27',
     tags: ['dense'],
     aliases: ['XHToken/Spark-X2.6-4B', 'Spark-X2.6-4B-Base', 'XHToken/Spark-X2.6-4B-Base'],
+    officialParams: null, // The model card gives the 4B class name without a separate parameter count.
     totalParams: 4.112, // 4,112,079,360
     activeParams: 4.112,
     layerCount: 36,
@@ -3063,4 +3064,4 @@ export const DATA_UPDATED = '2026-11';
 
 // 이 엔진 스냅샷의 버전 — package.json version과 같이 올린다.
 // 소비처(v2 영수증 /api/r 등)가 자기 package.json 버전을 엔진 버전으로 표시하던 드리프트를 막는 단일 출처.
-export const ENGINE_VERSION = '2.23.0';
+export const ENGINE_VERSION = '2.23.1';
