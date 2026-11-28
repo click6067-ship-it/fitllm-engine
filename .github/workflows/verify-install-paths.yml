@@ -93,10 +93,12 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Install via the published script
+        shell: bash
         run: |
-          set -eux
-          curl -fsSL https://fitllm.run/install.sh | FITLLM_INSTALL_DIR="$RUNNER_TEMP/bin" sh
-          "$RUNNER_TEMP/bin/fitllm" 'Gemma 4 31b' --gpu 'RTX 5090' | tee "$RUNNER_TEMP/out.txt"
+          set -euxo pipefail
+          curl -fsSL https://fitllm.run/install.sh | tee "$RUNNER_TEMP/install.sh" | FITLLM_INSTALL_DIR="$RUNNER_TEMP/bin" sh
+          "$RUNNER_TEMP/bin/fitllm" 'Gemma 4 31b' --gpu 'RTX 5090' > "$RUNNER_TEMP/out.txt"
+          cat "$RUNNER_TEMP/out.txt"
           grep -q 'FITS' "$RUNNER_TEMP/out.txt"
 
       - name: A tampered download is refused and nothing is written
@@ -118,10 +120,12 @@ jobs:
           STUB
           chmod +x "$RUNNER_TEMP/stub/curl"
           if PATH="$RUNNER_TEMP/stub:$PATH" FITLLM_INSTALL_DIR="$RUNNER_TEMP/tamper" \
-               sh -c 'curl -fsSL https://fitllm.run/install.sh | sh'; then
+               sh "$RUNNER_TEMP/install.sh" > "$RUNNER_TEMP/tamper.log" 2>&1; then
             echo "installer accepted a tampered binary" >&2
             exit 1
           fi
+          cat "$RUNNER_TEMP/tamper.log"
+          grep -Fq 'fitllm: checksum mismatch' "$RUNNER_TEMP/tamper.log"
           if [ -e "$RUNNER_TEMP/tamper/fitllm" ]; then
             echo "installer wrote a binary despite the checksum mismatch" >&2
             exit 1
