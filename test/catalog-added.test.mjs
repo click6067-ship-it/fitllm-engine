@@ -40,7 +40,7 @@ test('officialParams is a card number or an explicit null, never a computed inpu
   }
   const pinned = {
     'GLM-5.3': 744, 'MiniCPM5-2B': 2.517, 'Nex-N2.5-mini': null, 'Nex-N2.5-Pro': null,
-    'Aion-1.0-Instruct-2.3B': 2.3, 'Mellum2.1-12B-A2.5B-Thinking': 12, Flint: 39.8, 'Sarvam-105B-1711-BF16': 105,
+    'Spark-X2.6-4B': null, 'Aion-1.0-Instruct-2.3B': 2.3, 'Mellum2.1-12B-A2.5B-Thinking': 12, Flint: 39.8, 'Sarvam-105B-1711-BF16': 105,
     'DeepSeek-V4.1-Flash-1017': 552, 'DeepSeek-V4-Flash': 284, 'DeepSeek-V4-Pro': 1600, 'Muse Spark Open': 816,
   };
   for (const [name, value] of Object.entries(pinned)) {

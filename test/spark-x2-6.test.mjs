@@ -37,7 +37,8 @@ test('the pinned config is the same file for X2.5 and X2.6', () => {
 test('the X2.6 row is the X2.5 row under a new name: same structure, same tensor list, same floors', () => {
   const x25 = byName('Spark-X2.5-4B');
   const x26 = byName('Spark-X2.6-4B');
-  const own = new Set(['name', 'added', 'aliases']);
+  assert.equal(x26.officialParams, null); // Display metadata for the X2.6 card.
+  const own = new Set(['name', 'added', 'aliases', 'officialParams']);
   const keys = new Set([...Object.keys(x25), ...Object.keys(x26)].filter((k) => !own.has(k)));
   for (const k of keys) assert.deepEqual(x26[k], x25[k], k);
   assert.equal(x26.added, '2026-10-27');
