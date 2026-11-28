@@ -1,15 +1,15 @@
 {
-  "version": "2.22.0",
+  "version": "2.23.0",
   "description": "Will this LLM fit on your GPU or Mac? Architecture-accurate memory estimates",
   "homepage": "https://fitllm.run",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.22.0/fitllm-v2.22.0-windows-x64.exe",
-      "hash": "b7aaa80734fc25d4821c53c82c68ca107e177a0b8bf9264c916971e74bf2d4f1",
+      "url": "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.23.0/fitllm-v2.23.0-windows-x64.exe",
+      "hash": "0098425640d29a6755621890a0fe1977b19a5da0021cbc6528a491d01b7884bf",
       "bin": [
         [
-          "fitllm-v2.22.0-windows-x64.exe",
+          "fitllm-v2.23.0-windows-x64.exe",
           "fitllm"
         ]
       ]
