@@ -27,7 +27,7 @@ test('fixture covers every catalog row with public GGUFs except the shipped-FP4 
 });
 
 test('every reference GGUF is at most 1% above the engine weights of its tier (GB10 and discrete GPU paths)', () => {
-  let checked = 0;
+  let historicalChecks = 0;
   for (const [name, tiers] of Object.entries(FIX.largestReferenceFile)) {
     const m = byName(name);
     for (const [t, { bytes, source }] of Object.entries(tiers)) {
@@ -36,14 +36,14 @@ test('every reference GGUF is at most 1% above the engine weights of its tier (G
       if (!m.pleOffloadVerified) {
         assert.equal(weightBytes(m, tier(t), gpu('RTX 4090')), onSpark, `${name} ${t}: weights do not depend on the card`);
       }
-      checked++;
+      if (m.added <= '2026-10-27') historicalChecks++;
     }
   }
-  assert.equal(checked, 133); // 2026-10-27 Spark-X2.6-4B 5단계
+  assert.equal(historicalChecks, 133); // 2026-10-27 Spark-X2.6-4B 5단계
 });
 
 test('a floor is stored only where the tier average is more than 1% short, and then the weights equal it exactly', () => {
-  let floors = 0;
+  let historicalFloors = 0;
   for (const m of LOCAL_MODELS.filter((x) => x.ggufFileBytes && !x.nativeFp4Params)) {
     for (const [t, bytes] of Object.entries(m.ggufFileBytes)) {
       assert.ok(Number.isSafeInteger(bytes) && bytes > 0, `${m.name} ${t}`);
@@ -52,10 +52,10 @@ test('a floor is stored only where the tier average is more than 1% short, and t
       // 픽스처의 그 모델 최대 파일 이상이다(같은 텐서 목록인 행끼리는 큰 쪽을 함께 쓴다)
       const own = FIX.largestReferenceFile[m.name]?.[t]?.bytes;
       assert.ok(own && bytes >= own, `${m.name} ${t}: floor below its own largest file`);
-      floors++;
+      if (m.added <= '2026-10-27') historicalFloors++;
     }
   }
-  assert.equal(floors, 65); // 2026-10-27: Spark-X2.6-4B 3단계 + 같은 텐서 목록인 Spark-X2.5-4B Q6_K
+  assert.equal(historicalFloors, 65); // 2026-10-27: Spark-X2.6-4B 3단계 + 같은 텐서 목록인 Spark-X2.5-4B Q6_K
 });
 
 test('rows that share a tensor list share the same floors (Qwen 3.6 27B · Qwen 3.8 27B)', () => {

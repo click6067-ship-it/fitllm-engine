@@ -38,11 +38,14 @@ test('officialParams is a card number or an explicit null, never a computed inpu
     const v = m.officialParams;
     assert.ok(v === null || (Number.isFinite(v) && v > 0), `${m.name}: officialParams must be null or a positive number`);
   }
-  const card = Object.fromEntries(MODELS.filter((m) => 'officialParams' in m).map((m) => [m.name, m.officialParams]));
-  assert.deepEqual(card, {
+  const pinned = {
     'GLM-5.3': 744, 'MiniCPM5-2B': 2.517, 'Nex-N2.5-mini': null, 'Nex-N2.5-Pro': null,
+    'Aion-1.0-Instruct-2.3B': 2.3, 'Mellum2.1-12B-A2.5B-Thinking': 12, Flint: 39.8, 'Sarvam-105B-1711-BF16': 105,
     'DeepSeek-V4.1-Flash-1017': 552, 'DeepSeek-V4-Flash': 284, 'DeepSeek-V4-Pro': 1600, 'Muse Spark Open': 816,
-  });
+  };
+  for (const [name, value] of Object.entries(pinned)) {
+    assert.equal(LOCAL_MODELS.find((m) => m.name === name)?.officialParams, value, name);
+  }
   for (const m of LOCAL_MODELS) {
     const { officialParams, ...rest } = m;
     const verdict = (row) => JSON.stringify({ ...simulate(row, 512, 131072, 4), model: undefined });

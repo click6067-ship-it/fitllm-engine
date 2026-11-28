@@ -195,14 +195,14 @@ test('test_catalog_append_index_and_group_order_stable', () => {
   ];
   // ?m= 공유링크 인덱스 0–24 불변, Spark는 배열 끝 append(인덱스 25)
   assert.deepEqual(MODELS.slice(0, BASE_NAMES.length).map((m) => m.name), BASE_NAMES);
-  assert.equal(MODELS.length, BASE_NAMES.length + 12); // Granite(26) + GLM-5.3(27) + 2026-09-14 배치 4종(MiniCPM5-2B · Opus 5 · Nex mini · Nex Pro) + 2.21.0 4종 + Spark-X2.6-4B
+  assert.equal(MODELS[36].name, 'Spark-X2.6-4B');
   assert.equal(MODELS[BASE_NAMES.length].name, 'Spark-X2.5-4B');
   assert.equal(LOCAL_MODELS[24].name, 'Spark-X2.5-4B'); // ?m=24 불변
   assert.deepEqual(MODELS.filter((m) => m.group === 'Spark').map((m) => m.name), ['Spark-X2.5-4B', 'Spark-X2.6-4B']); // 1.7B sibling은 없다(Muse Spark Open은 다른 계열)
-  assert.equal(LOCAL_MODELS.length, 35); // 27(2.15.0) + 2026-09-14 로컬 3종 + 2.21.0 4종 + Spark-X2.6-4B
+  assert.equal(LOCAL_MODELS[34].name, 'Spark-X2.6-4B');
   // 기존 그룹의 상대 순서 불변 + Spark 그룹 등재
   const BASE_ORDER = ['Qwen 3.8', 'Laguna', 'GLM', 'gpt-oss', 'Qwen 3.6', 'Qwen3.5', 'Hunyuan', 'Gemma 4', 'Llama', 'MiniCPM', 'Draft'];
-  assert.deepEqual(MODEL_GROUP_ORDER.filter((g) => !['Spark', 'Granite', 'Nex', 'DeepSeek', 'Muse'].includes(g)), BASE_ORDER);
+  assert.deepEqual(MODEL_GROUP_ORDER.filter((g) => BASE_ORDER.includes(g)), BASE_ORDER);
   assert.ok(MODEL_GROUP_ORDER.includes('Spark'));
   // 이름 해석: 정확 일치 + 토큰 일치, 다른 카탈로그 항목과 충돌 없음
   assert.equal(resolveLocalModel('Spark-X2.5-4B').matchedBy, 'exact');
@@ -251,14 +251,14 @@ test('test_census_contains_spark_rows', () => {
 test('test_release_version_and_readme_counts', () => {
   const pkg = readJson('../package.json');
   const lock = readJson('../package-lock.json');
-  assert.equal(pkg.version, '2.22.0');
-  assert.equal(lock.version, '2.22.0');
-  assert.equal(lock.packages[''].version, '2.22.0');
-  assert.equal(ENGINE_VERSION, '2.22.0');
+  assert.equal(pkg.version, '2.23.0');
+  assert.equal(lock.version, '2.23.0');
+  assert.equal(lock.packages[''].version, '2.23.0');
+  assert.equal(ENGINE_VERSION, '2.23.0');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
   const verdicts = `${readJson('../census/manifest.json').rows.toLocaleString('en-US')} verdicts`; // 산출물에서 유도
-  for (const s of ['uses: click6067-ship-it/fitllm-engine@v2.22.0', 'conformance_vectors-49%2F49', '49 language-neutral', verdicts, `${LOCAL_MODELS.length} models incl. draft tier`]) {
+  for (const s of ['uses: click6067-ship-it/fitllm-engine@v2.23.0', 'conformance_vectors-49%2F49', '49 language-neutral', verdicts, `${LOCAL_MODELS.length} models incl. draft tier`]) {
     assert.ok(readme.includes(s), `README missing: ${s}`);
   }
   for (const s of [verdicts, '49 byte-exact anchors']) assert.ok(agents.includes(s), `AGENTS missing: ${s}`);

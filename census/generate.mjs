@@ -160,4 +160,20 @@ ${pleDisclosure}${gb10Disclosure}${clusterDisclosure}${dsDisclosure}
 All figures are estimates; real usage varies with runtime, driver and OS state. Verdicts: ✅ fits comfortably · ⚠️ tight · ❌ won't fit.
 `;
 writeFileSync(OUT + 'README.md', md);
+
+if (!process.env.CENSUS_OUT) {
+  const verdicts = `${rows.length.toLocaleString('en-US')} verdicts`;
+  const references = [
+    ['../README.md', /[\d,]+ verdicts(?=\*\* \(\d+ models incl\. draft tier|, \*\*CC0\*\*)/g, verdicts],
+    ['../README.md', /\d+ models incl\. draft tier/g, `${LOCAL_MODELS.length} models incl. draft tier`],
+    ['../AGENTS.md', /[\d,]+ verdicts(?=, model × device × quant)/g, verdicts],
+  ];
+  for (const [file, pattern, replacement] of references) {
+    const path = new URL(file, import.meta.url);
+    const before = readFileSync(path, 'utf8');
+    if (!before.match(pattern)) throw new Error(`Missing census count in ${file}`);
+    const after = before.replace(pattern, replacement);
+    if (after !== before) writeFileSync(path, after);
+  }
+}
 console.log(`census: ${rows.length} verdicts · ${devices.length} devices · measured=${measured.length} → census-v1.{json,csv} + manifest.json + README.md`);
