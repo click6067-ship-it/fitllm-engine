@@ -909,7 +909,7 @@ export const MODELS = [
     totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
     maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
     benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
-    ggufFileBytes: { Q4_K_M: 25346651360, Q6_K: 35199071456, Q5_K_M: 30809732320 },
+    ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // 같은 텐서 목록인 Flint v1.1의 파일이 64 B 크다 — 함께 큰 쪽을 쓴다
     ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
   },
   // https://huggingface.co/sarvamai/sarvam-105b-1711-bf16/blob/a57c9d7a039433d097809c065ab6e71890950fd5/config.json
@@ -920,13 +920,118 @@ export const MODELS = [
     maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
     benchmarks: null, desc: 'MoE · BF16 source with compressed MLA (512+64) · excludes optional DSpark draft · 160K',
   },
+  // ==========================================================================
+  //  2026-12-29 추가 7종 (2.24.0). 배열 끝 append 고정(?m= 링크 보존), 표시 순서는 MODEL_GROUP_ORDER.
+  //  totalParams = HF safetensors 헤더의 dtype별 논리 수 합(비전·MTP 포함) · 리비전 고정. 벤치 미기입(엔진 원칙).
+  //  GGUF 기준 파일(레포@리비전·파일·바이트)은 test/fixtures/gguf-file-sizes-2026-10-23.json, config는 test/fixtures/december-2026-model-configs.json.
+  // ==========================================================================
+  // Qwen4-35B-A3B — Gated DeltaNet 30층 + Qwen Sparse Attention 10층 + 입력층 n-gram 표(PLE).
+  // https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json
+  // https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/README.md
+  //   ("35B with 3B activated, plus 20B n-gram embedding and 2B MTP")
+  // indexerKeyDim: 희소 어텐션이 고를 블록을 찾는 색인 K — 헤드 1개 × 128. llama.cpp는 원본 K와 묶음(4토큰) K를 둘 다 토큰 자리마다 잡는다
+  //   (2 × 128 = 256원소/토큰/층). transformers는 묶음 K만 둔다(1/4) → 큰 쪽으로 센다.
+  // pleParams: per_layer_token_embd = 128 × 160,003,584(GGUF 헤더) — 층 2에서만 읽는 bigram·trigram 표.
+  // recurrentStateBytes: 그 표 뒤 conv(kernel 4)의 과거 3스텝 × ngram 3 × 잔차 가지 4(hc_count) × 2048 × F32 = 294,912 B(llama-hparams.cpp ple_conv_state).
+  {
+    name: 'Qwen4-35B-A3B', group: 'Qwen4', added: '2026-12-29', tags: ['moe', 'vlm'], aliases: ['Qwen/Qwen4-35B-A3B'], officialParams: 35,
+    totalParams: 56.823261843, activeParams: 3, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048,
+    linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 },
+    indexerKeyDim: 256, recurrentStateBytes: 294912, pleParams: 20.480458752, pleKind: 'ngram', pleOffloadVerified: true,
+    numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1, maxContext: 1048576,
+    benchmarks: null, desc: 'MoE · 56.8B(본체 35B + n-gram 표 20.5B·MTP·비전) / 3B active · 풀어텐션 10/40(색인 K 포함) · 최대 1M · Apache 2.0',
+    // bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6 — 파일 전체 / per_layer_token_embd를 뺀 GPU 상주 몫
+    ggufFileBytes: { Q4_K_M: 37308182816, Q5_K_M: 43149517088, Q6_K: 53339214112 },
+    ggufGpuResidentBytes: { Q4_K_M: 23227867424, Q5_K_M: 27789173024, Q6_K: 31578726688 },
+    ggufFileSource: { parameters: { BF16: 56823261808, I64: 35 }, config: { num_hidden_layers: 40, hidden_size: 2048, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } },
+  },
+  // Muse-Glimmer-1.5-30B — 표준 GQA + 슬라이딩 2048(3:1). layer_rope_theta 0 = NoPE(위치 인코딩만), KV 치수 불변.
+  // https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/config.json
+  // https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/README.md
+  {
+    name: 'Muse-Glimmer-1.5-30B', group: 'Muse', added: '2026-12-29', tags: ['dense', 'vlm'], aliases: ['meta-models/Muse-Glimmer-1.5-30B'], officialParams: 29.6,
+    totalParams: 29.776626688, activeParams: null, layerCount: 52, kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 6656,
+    maxContext: 1048576, globalAttnLayers: 13, slidingWindow: 2048, slidingPattern: '3:1',
+    benchmarks: null, desc: 'Dense · 29.8B(비전 포함) · 13 full / 39 sliding(2048) · KV 헤드 2 · 최대 1M · Apache 2.0',
+    ggufFileBytes: { Q4_K_M: 19246235712 }, // ggml-org/Muse-Glimmer-1.5-30B-GGUF@4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa
+    ggufFileSource: { parameters: { BF16: 29776626688 }, config: { num_hidden_layers: 52, hidden_size: 6656, intermediate_size: 19968, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 202048, tie_word_embeddings: false } },
+  },
+  // DeepSeek-V4.1-Flash-1214 — config.json이 1017 행과 같고 dtype별 논리 수(BF16·F32·F8_E4M3·I8)도 정확히 같다 → 구조 값은 그 행의 손계산 그대로.
+  // https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/config.json
+  // https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/README.md
+  // 공개 GGUF unsloth/DeepSeek-V4.1-Flash-1214-GGUF@d84dcdef7b153330554f89c54070152486b12b8f: Q8_0 514,520,947,494 B · BF16 698,846,431,494 B
+  {
+    name: 'DeepSeek-V4.1-Flash-1214', group: 'DeepSeek', added: '2026-12-29', tags: ['moe', 'vlm'], aliases: ['deepseek-ai/DeepSeek-V4.1-Flash-1214'],
+    officialParams: 552, // 1017 행과 같은 근거(V4.1-Flash 카드의 백본 552B) — 1214 카드는 수를 다시 적지 않는다
+    totalParams: 763.2, activeParams: 16, layerCount: 40, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 5120,
+    numExperts: 384, expertsPerToken: 6, mtpLayerCount: 3, maxContext: 1048576, benchmarks: null,
+    compressedKv: {
+      family: 'deepseek_v41', windowSize: 128, windowLayers: 43, headDim: 512,
+      caches: [
+        { ratio: 1, dim: 512, layers: 1 }, { ratio: 1, dim: 128, layers: 1 },
+        { ratio: 2, dim: 512, layers: 3 }, { ratio: 2, dim: 128, layers: 3 },
+      ],
+      stateBytes: 24576, tokenStateBytes: 8, workspaceBytes: 536870912, kvLayers: 4, oGroups: 8, indexHeads: 32,
+      vocabSize: 129280, routedExperts: [384, 128],
+    },
+    engramParams: 196.6138496, nativeFp4Params: 557.17134336,
+    fp4ReleaseBytes: 510296712944, // 출시 safetensors 샤드 합
+    desc: 'MoE · 763.2B(Engram 196.6B·비전·DSpark 포함) / 16B active · 384 experts(top-6) · CSA2 KV 공유(소스 4/40층) · 최대 1M · MIT',
+  },
+  // MiniCPM5-15B-A2.5B — 전 층 표준 GQA. use_gated_attention은 어텐션 *출력* 게이트라 KV 불변, 첫 층만 dense.
+  // https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/060a32668a2363f99451509bac436c103e7c5268/config.json
+  // https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/060a32668a2363f99451509bac436c103e7c5268/README.md
+  {
+    name: 'MiniCPM5-15B-A2.5B', group: 'MiniCPM', added: '2026-12-29', tags: ['moe'], aliases: ['openbmb/MiniCPM5-15B-A2.5B'], officialParams: 15,
+    totalParams: 15.00255664, activeParams: 2.5, layerCount: 28, kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
+    maxContext: 524288, numExperts: 160, expertsPerToken: 16,
+    benchmarks: null, desc: 'MoE · 15B / 2.5B active · 160 experts(top-16) · KV 헤드 2 · 최대 512K · Apache 2.0',
+    ggufFileBytes: { Q4_K_M: 9775936800, Q5_K_M: 11634537760, Q6_K: 13330609440 }, // bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a
+    ggufFileSource: { parameters: { BF16: 15002552320, F32: 4320 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 8192, moe_intermediate_size: 512, n_routed_experts: 160, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 130560, tie_word_embeddings: false } },
+  },
+  // Nanbeige4.3-3B — 가중치 22층을 두 번 돈다(num_loops 2). 두 구현 모두 바퀴마다 자기 KV를 둔다 → layerCount = KV를 갖는 층 22 × 2 = 44.
+  //   가중치는 22층 그대로다(safetensors 수). 카드는 "3B non-embedding"만 적어 전체 수의 공식 표기가 없다.
+  // https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/1839e48bbb22c1991b1b7ff53122a26d981fc82d/config.json
+  // https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/1839e48bbb22c1991b1b7ff53122a26d981fc82d/modeling_nanbeige.py
+  {
+    name: 'Nanbeige4.3-3B', group: 'Nanbeige', added: '2026-12-29', tags: ['dense'], aliases: ['Nanbeige/Nanbeige4.3-3B'], officialParams: null,
+    totalParams: 4.169800704, activeParams: null, layerCount: 44, layerLoops: 2, kvHeads: 8, kvHeadDim: 128, attnHeads: 48, hiddenSize: 3072,
+    maxContext: 524288,
+    benchmarks: null, desc: 'Dense · 4.2B(임베딩 포함) · 22층 × 2바퀴(KV는 44층분) · 최대 512K · Apache 2.0',
+    ggufFileBytes: { Q4_K_M: 2793675360, Q6_K: 3722832480 }, // Nanbeige/Nanbeige4.3-3B-GGUF@fe50591c889c2beeb957f0bc39a9bec23783846f
+    ggufFileSource: { parameters: { BF16: 4169800704 }, config: { num_hidden_layers: 22, hidden_size: 3072, intermediate_size: 10752, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, vocab_size: 166144, tie_word_embeddings: false } },
+  },
+  // Flint v1.1 — config.json과 텐서 목록이 Flint 행과 같다(새로 학습한 가중치) → 구조 값과 GGUF 하한을 함께 쓴다.
+  // https://huggingface.co/RecursiveSI/flint-v1.1/blob/db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469/config.json
+  // https://huggingface.co/RecursiveSI/flint-v1.1/blob/db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469/README.md
+  {
+    name: 'Flint v1.1', group: 'Flint', added: '2026-12-29', tags: ['moe'], aliases: ['RecursiveSI/flint-v1.1'], officialParams: 39.8,
+    totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
+    maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
+    ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74
+    ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
+  },
+  // Nemotron-Cascade-3-30B-A3B — 52블록 = 어텐션 6 + Mamba2 23 + MoE 23(hybrid_override_pattern의 * · M · E).
+  // recurrentStateBytes(llama.cpp F32): 23 × ((conv 4 − 1) × (4096 + 2 × 8 × 128) + 128 × 4096) × 4 = 49,930,240 B — 문맥 길이와 무관.
+  // https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/blob/382ac0c782af4bf77e1648df08cbfd219b99dcf1/config.json
+  // https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/blob/382ac0c782af4bf77e1648df08cbfd219b99dcf1/README.md
+  {
+    name: 'Nemotron-Cascade-3-30B-A3B', group: 'Nemotron', added: '2026-12-29', tags: ['moe'],
+    aliases: ['nvidia/Nemotron-Labs-Cascade-3-30B-A3B', 'Nemotron-Labs-Cascade-3-30B-A3B'], officialParams: 30,
+    totalParams: 31.577940288, activeParams: 3, layerCount: 52, fullAttnLayers: 6, recurrentStateBytes: 49930240,
+    kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2688, maxContext: 1048576, numExperts: 128, expertsPerToken: 6,
+    benchmarks: null, desc: 'MoE · 31.6B / 3B active · 어텐션 6 + Mamba2 23 + MoE 23블록 · 최대 1M · OpenMDW 1.1',
+    ggufFileBytes: { Q4_K_M: 24725747968, Q5_K_M: 26212523776, Q6_K: 33553505536 }, // bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5
+    ggufFileSource: { parameters: { BF16: 31577937344, F32: 2944 }, config: { num_hidden_layers: 52, hidden_size: 2688, intermediate_size: 1856, moe_intermediate_size: 1856, n_routed_experts: 128, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 131072, tie_word_embeddings: false } },
+  },
 ];
 
 // 카탈로그 표시 순서(최신·화제순). MODELS 배열은 ?m= 공유링크 때문에 append-only라
 // 배열 순서 == 표시 순서가 더 이상 성립하지 않는다. 이 목록이 표시 순서의 단일 출처다.
 // 여기 없는 그룹은 뒤에 배열 순서대로 붙는다(신규 그룹 추가를 잊어도 사라지지 않게).
 export const MODEL_GROUP_ORDER = [
-  'Aion', 'Sarvam', 'Flint', 'Mellum', 'DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM', 'gpt-oss', 'Qwen 3.6', 'Qwen3.5',
+  'Qwen4', 'Nemotron', 'Nanbeige', 'Aion', 'Sarvam', 'Flint', 'Mellum', 'DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM', 'gpt-oss', 'Qwen 3.6', 'Qwen3.5',
   'Hunyuan', 'Gemma 4', 'Llama', 'MiniCPM', 'Draft',
 ];
 
@@ -1277,6 +1382,7 @@ export function clusterKvModel(model, device) {
     ...model,
     kvHeads: Math.max(model.kvHeads, units),
     ...(model.globalKvHeads ? { globalKvHeads: Math.max(model.globalKvHeads, units) } : {}),
+    ...(model.indexerKeyDim ? { indexerKeyDim: model.indexerKeyDim * units } : {}), // 색인 K는 헤드 하나(공유) — 나누지 못해 순위마다 통째로 둔다
   };
 }
 // tensor parallel = 대수가 성립하나 — vLLM/TensorRT-LLM이 거부하는 구성(assert)을 숫자로 내지 않는다(Codex 리뷰: Qwen2.5-0.5B
@@ -1432,8 +1538,12 @@ export function calcKVCache(model, ctx, bits) {
   } else {
     // 하이브리드(Qwen 3.6): linear attention 레이어는 ctx 비례 KV가 없음 → 풀어텐션 레이어만
     const attnLayers = model.fullAttnLayers || model.layerCount;
-    totalBytes = perLocal * attnLayers * ctx;
-    marginalPerToken = perLocal * attnLayers;
+    // Qwen Sparse Attention(Qwen4): 풀어텐션 레이어마다 K·V 밖에 색인 K(indexerKeyDim, V 없음)를 토큰마다 더 둔다. KV와 같은 정밀도(type_k).
+    //   https://github.com/ggml-org/llama.cpp/tree/4ce0974e706b419540b3b3e94d08210963761654/src (llama-memory-hybrid-idx.cpp · models/qwen4exp.cpp indexer_kpool_row = 2: raw | pooled)
+    //   https://github.com/huggingface/transformers/blob/4c65d3e7283797846c02152f6fcec1d8bc86823c/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py
+    const perLayer = perLocal + (model.indexerKeyDim || 0) * bpe;
+    totalBytes = perLayer * attnLayers * ctx;
+    marginalPerToken = perLayer * attnLayers;
   }
   return {
     totalGB: totalBytes / 1024 ** 3,
@@ -1455,16 +1565,22 @@ export function calcKVCache(model, ctx, bits) {
 //   recurrent_states : (batch, num_v_heads, head_k_dim, head_v_dim)  (L428/L485 torch.zeros)
 //                      config mamba_ssm_dtype=float32 → 4B
 // 가중치·KV 양자화와 무관한 런타임 상태 텐서라 고정 비용으로 계상한다(batch=1 로컬 추론 기준).
+//
+// recurrentStateBytes: DeltaNet 밖의 고정 상태를 손계산한 총 바이트(행 주석에 식) — Mamba2 conv·SSM 상태(Nemotron-H),
+// Qwen4 n-gram 표 뒤의 conv 기록. DeltaNet 몫과 마찬가지로 문맥 길이·양자화와 무관하다.
 export function calcLinearState(model) {
   const la = model && model.linearAttn;
-  if (!la || !la.layers) return { totalBytes: 0, totalGB: 0, perLayerBytes: 0, convBytes: 0, recurrentBytes: 0 };
+  const extraBytes = (model && model.recurrentStateBytes) || 0;
+  if (!la || !la.layers) {
+    return { totalBytes: extraBytes, totalGB: extraBytes / 1024 ** 3, perLayerBytes: 0, convBytes: 0, recurrentBytes: 0 };
+  }
   const keyDim = la.numKHeads * la.headKDim;
   const valueDim = la.numVHeads * la.headVDim;
   const convDim = keyDim * 2 + valueDim;
   const convBytes = convDim * la.convKernel * (la.convDtypeBytes || 2);
   const recurrentBytes = la.numVHeads * la.headKDim * la.headVDim * (la.stateDtypeBytes || 4);
   const perLayerBytes = convBytes + recurrentBytes;
-  const totalBytes = perLayerBytes * la.layers;
+  const totalBytes = perLayerBytes * la.layers + extraBytes;
   return { totalBytes, totalGB: totalBytes / 1024 ** 3, perLayerBytes, convBytes, recurrentBytes };
 }
 
@@ -1485,6 +1601,9 @@ const quantAdjust = {
   'Gemma 4 e4b': { 16: 1.0, 8: 1.11, 4: 1.29 },   // 실측 0.993 / 1.110 / 1.287
   'Gemma 4 31b': { 16: 1.02, 8: 1.1, 4: 1.2 },    // 실측 1.019 / 1.100 / 1.199
   'Gemma 4 26b A4B': { 16: 1.01, 8: 1.1, 4: 1.2 }, // 실측 1.012 / 1.096 / 1.203
+  // 비전 타워를 BF16으로 남긴 MLX 빌드(2026-12-29 HF API blobs): 4bit mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit@1ede117a 19,514,287,992 B
+  //   (joaoalvarenga@c715f005 · Duckets@f6a1924d 동일) · 8bit netprojects/…-MLX-8bit@214f0e66 33,440,982,375 B(merge-pt/…-oQ8e@6ea90ab4 +164 B).
+  'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 }, // 실측 1.000 / 1.123 / 1.311
 };
 
 // Exact Gemma text-family identity:
@@ -1539,6 +1658,14 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'ple-llamacpp-non-gpu-residency',
     statement: 'GPU weight memory excludes the verified Gemma 4 PLE tensors only because the pinned llama.cpp/GGUF path assigns the per_layer_token_embd input-layer tensor to CPU/host buffers instead of accelerator memory; that host memory is not budgeted here, and a runtime that loads PLE onto the accelerator invalidates this estimate.',
   }),
+  pleNgram: Object.freeze({
+    id: 'ngram-table-llamacpp-non-gpu-residency',
+    statement: 'GPU weight memory excludes the n-gram embedding table only because the pinned llama.cpp/GGUF path assigns the per_layer_token_embd input-layer tensor to CPU/host buffers instead of accelerator memory; that host memory is not budgeted here, and a runtime that loads the table onto the accelerator invalidates this estimate.',
+  }),
+  indexKeys: Object.freeze({
+    id: 'sparse-attention-index-keys',
+    statement: 'KV memory includes the raw and pooled index keys that llama.cpp allocates for every token on each sparse-attention layer, at the chosen KV precision. Transformers keeps only the pooled keys, one per four tokens, so it needs less than this.',
+  }),
   compressedKv: Object.freeze({
     id: 'deepseek-compressed-sparse-kv',
     statement: "KV memory follows the cache buffers of DeepSeek's reference inference code: every layer keeps a sliding-window cache, and only the layers that compress their own KV keep a compressed cache (one entry per compress_ratio tokens) plus indexer keys; layers that reuse an earlier layer's cache add nothing. Elements are counted at the chosen KV precision (16-bit matches the reference code's bf16 buffers; FP8/FP4 block scales are not counted separately), plus the compressors' fp32 state, V4.1's Engram token history and a 512 MiB indexer prefill workspace (vLLM's default bound, VLLM_SPARSE_INDEXER_MAX_LOGITS_MB); on linked GB10 units all of it is counted on every unit. Whole-prompt prefill as in DeepSeek's reference generate.py needs far more workspace and is not modeled, nor is a runtime that caches uncompressed KV. V4.1's Engram tables are counted at no less than their FP8 storage (8.25 bits with scales) whatever the weight quantization; the vision tower and MTP/DSpark draft weights count as resident weights.",
@@ -1581,7 +1708,10 @@ export function structuralAssumptions(model, device) {
   const result = [];
   if (model.mlaKvLoraRank) result.push(STRUCTURAL_ASSUMPTIONS.mla);
   if (model.compressedKv) result.push(STRUCTURAL_ASSUMPTIONS.compressedKv);
-  if (pleDeductionApplies(device) && guardedPleParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.ple);
+  if (model.indexerKeyDim) result.push(STRUCTURAL_ASSUMPTIONS.indexKeys);
+  if (pleDeductionApplies(device) && guardedPleParamsB(model)) {
+    result.push(model.pleKind === 'ngram' ? STRUCTURAL_ASSUMPTIONS.pleNgram : STRUCTURAL_ASSUMPTIONS.ple);
+  }
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
   if (device?.unifiedMemory) result.push(STRUCTURAL_ASSUMPTIONS.unified);
@@ -1640,13 +1770,25 @@ function nativeFp4ParamsB(model) {
 // 모델 공식 조직 파일 중 가장 큰 것. 공식보다 1% 넘게 클 때만 행에 넣는다(허용 오차 1% — 넣지 않은 단계의 기준 파일은 공식의
 // 1.01배 이하다, test/gguf-file-floor.test.mjs). 출처(레포@리비전·파일)는 행 주석에 있다.
 // 키는 GPU_QUANTS 단계 이름이고, 그 단계의 bpw와 정확히 같은 요청에만 쓴다(Mac 4·8·16bit는 MLX라 해당 없음).
-// PLE를 host에 두는 경로(디스크리트 GPU)에서는 쓰지 않는다 — 파일에는 per_layer_token_embd가 들어 있고, 그 텐서를 뺀 상주 몫은
-// 모든 기준 파일에서 공식보다 작다(Gemma 4 e2b·e4b 헤더 실측, 같은 시험이 고정).
-function ggufFileFloorBytes(model, bits, device) {
+// PLE를 host에 두는 경로(디스크리트 GPU)에서는 파일 크기를 쓰지 않는다 — 파일에는 per_layer_token_embd가 들어 있다. 그 텐서를 뺀
+// 상주 몫은 Gemma 4 e2b·e4b에서는 모든 기준 파일이 공식보다 작아 하한이 없고, Qwen4는 공식보다 4–7% 커서 헤더에서 읽은 상주 몫
+// (ggufGpuResidentBytes = 파일 − per_layer_token_embd)을 하한으로 쓴다. 같은 시험이 둘 다 고정한다.
+function ggufTierBytes(model, bits, field) {
   const q = GPU_QUANTS.find((x) => x.bpw === bits);
-  const published = q && model.ggufFileBytes ? model.ggufFileBytes[q.tier] : 0;
-  if (!(Number.isSafeInteger(published) && published > 0)) return 0;
-  return pleDeductionApplies(device) && guardedPleParamsB(model) ? 0 : published;
+  const published = q && model[field] ? model[field][q.tier] : 0;
+  return Number.isSafeInteger(published) && published > 0 ? published : 0;
+}
+function ggufFileFloorBytes(model, bits, device) {
+  const onHost = pleDeductionApplies(device) && guardedPleParamsB(model);
+  return ggufTierBytes(model, bits, onHost ? 'ggufGpuResidentBytes' : 'ggufFileBytes');
+}
+// GPU 밖(호스트 메모리)에 놓이는 PLE 크기 — 두 파일 바이트가 다 있으면 그 차이가 텐서의 실제 크기다. 없으면 단계 평균 bpw 근사.
+function pleHostBytes(model, bits, device) {
+  if (!pleDeductionApplies(device)) return 0;
+  const ple = guardedPleParamsB(model);
+  const file = ggufTierBytes(model, bits, 'ggufFileBytes');
+  const resident = ggufTierBytes(model, bits, 'ggufGpuResidentBytes');
+  return ple && file > resident && resident ? file - resident : ple * 1e9 * (bits / 8);
 }
 // FP4 할인을 쓰는 단계의 하한 — 위 공식은 비전문가 몫을 단계 평균으로 세서 실제 파일보다 작을 수 있다(gpt-oss 0.1–3.7%:
 // hidden 2880이 K-quant 블록 256으로 나눠지지 않아 llama.cpp가 일부 텐서를 Q8_0으로 둔다). 그래서
@@ -1771,7 +1913,8 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
     const ctx = w + Math.floor((budget - baseWithAct) / (perGlobal * globalLayers + actPerTok));
     return Math.min(ctx, model.maxContext);
   }
-  return Math.min(Math.floor(budget / (perLocal * attnLayers + actPerTok)), model.maxContext);
+  const perIndex = (km.indexerKeyDim || 0) * kbpe * overhead; // 색인 K (calcKVCache와 동일 식)
+  return Math.min(Math.floor(budget / ((perLocal + perIndex) * attnLayers + actPerTok)), model.maxContext);
 }
 
 // ============================================================================
@@ -1790,7 +1933,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   // pinned llama.cpp/GGUF 경로가 입력층 텐서(per_layer_token_embd)를 accelerator가 아닌 CPU/host 버퍼에 배치하므로
   // GPU에 상주하지 않는 PLE 근사 크기. host 메모리는 예산에 넣지 않으며, PLE를 accelerator에 적재하는 런타임에서는
   // 이 추정과 GPU weight 차감이 모두 무효다.
-  const pleOffloadGB = pleDeductionApplies(device) ? (guardedPleParamsB(model) * 1e9 * (weightBpw / 8)) / 1024 ** 3 : 0;
+  const pleOffloadGB = pleHostBytes(model, weightBpw, device) / 1024 ** 3;
 
   // 단일 reserve 방정식(Codex council): used = param + kv + rtDyn + reserve. reserve는 1회만.
   // 오버헤드 공식의 단일 진실원 = calcRuntimeOverhead (KvDeepDive와 같은 소스 — 인라인 중복 금지, 드리프트 방지)
@@ -2177,7 +2320,56 @@ const FAMILY_STRUCTURAL_KEYS = new Map([
     'layer_rope_theta', // 층별 RoPE θ(0 = NoPE) — 위치 인코딩만, K/V 텐서 치수 불변
     'mlp_layer_types',  // 층별 sparse(MoE)/dense MLP — FFN 구조라 KV 불변, 가중치는 safetensors 논리 수
   ])],
+  // muse_glimmer = Muse Glimmer 텍스트 본체 — muse_spark와 같은 GQA + 슬라이딩/전체 layer_types.
+  //   https://github.com/huggingface/transformers/blob/4c65d3e7283797846c02152f6fcec1d8bc86823c/src/transformers/models/muse_glimmer/modeling_muse_glimmer.py
+  ['muse_glimmer', new Set(['layer_rope_theta'])], // 층별 RoPE θ(0 = NoPE)
+  // flint = GQA + 슬라이딩/전체 layer_types. no_rope_layer_indices는 RoPE를 건너뛸 층 번호 — K/V 치수 불변.
+  //   https://github.com/huggingface/transformers/blob/4c65d3e7283797846c02152f6fcec1d8bc86823c/src/transformers/models/flint/modeling_flint.py
+  ['flint', new Set(['no_rope_layer_indices'])],
+  // minicpm5_moe = 전 층 GQA MoE. use_gated_attention은 어텐션 출력에 곱하는 게이트 — 가중치만 늘고 KV 불변.
+  //   https://github.com/huggingface/transformers/blob/4c65d3e7283797846c02152f6fcec1d8bc86823c/src/transformers/models/minicpm5_moe/modeling_minicpm5_moe.py
+  ['minicpm5_moe', new Set(['use_gated_attention'])],
 ]);
+
+// 구조 전체를 손계산으로 검증한 config — 표준 공식 밖의 상태·캐시가 있는 계열은 키 이름이 아니라 *값까지* 카탈로그 행의 pinned config와
+// 같을 때만 연다. match가 하나라도 다르면 프로필은 없는 것이고 아래 기존 게이트(모르는 구조 키 · num_loops · Mamba/SSM)가 거부한다.
+// extra = 값이 메모리에 영향을 주지 않아 이름만 아는 키. fields = 카탈로그 행과 같은 손계산 값(근거는 각 행 주석).
+const VERIFIED_STRUCTURES = Object.freeze({
+  // https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json
+  qwen4_moe: {
+    match: {
+      num_hidden_layers: 40, hidden_size: 2048, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256,
+      layer_types: Array.from({ length: 40 }, (_, i) => (i % 4 === 3 ? 'full_attention' : 'linear_attention')),
+      linear_num_key_heads: 16, linear_num_value_heads: 32, linear_key_head_dim: 128, linear_value_head_dim: 128, linear_conv_kernel_dim: 4,
+      indexer_head_dim: 128, indexer_kv_heads: 1, indexer_n_heads: 4, indexer_compress_ratio: 4, indexer_budget: 2048,
+      ple_layer_ids: [2], ple_embed_dim: 2048, ple_conv_kernel_size: 4, heads_per_ngram: 8, ngram_size: 3, ngram_vocab_size_base: 10000000,
+      split_ngram_parts: 128, hc_count: 4, num_experts: 256, moe_intermediate_size: 512,
+    },
+    extra: ['full_attention_interval', 'mamba_ssm_dtype', 'mtp_num_hidden_layers', 'make_ngram_vocab_size_divisible_by'],
+    fields: { indexerKeyDim: 256, recurrentStateBytes: 294912, pleParams: 20.480458752, pleKind: 'ngram' },
+  },
+  // https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/1839e48bbb22c1991b1b7ff53122a26d981fc82d/config.json
+  nanbeige: {
+    match: { num_hidden_layers: 22, num_loops: 2, loop_loss_weights: [], hidden_size: 3072, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, kv_channels: 128 },
+    extra: [],
+    fields: { layerLoops: 2 },
+  },
+  // https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/blob/382ac0c782af4bf77e1648df08cbfd219b99dcf1/config.json
+  nemotron_h: {
+    match: {
+      num_hidden_layers: 52, hybrid_override_pattern: 'MEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEMEM*EMEMEMEME', hidden_size: 2688,
+      num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, sliding_window: null,
+      mamba_num_heads: 64, mamba_head_dim: 64, ssm_state_size: 128, conv_kernel: 4, n_groups: 8, expand: 2,
+    },
+    extra: ['mamba_hidden_act', 'mamba_proj_bias', 'use_mamba_kernels', 'use_conv_bias', 'moe_shared_expert_intermediate_size', 'residual_in_fp32'],
+    fields: { fullAttnLayers: 6, recurrentStateBytes: 49930240 },
+  },
+});
+function verifiedStructure(family, c) {
+  const profile = Object.hasOwn(VERIFIED_STRUCTURES, family) ? VERIFIED_STRUCTURES[family] : undefined;
+  const same = (want, got) => (want === null ? got == null : JSON.stringify(want) === JSON.stringify(got));
+  return profile && Object.entries(profile.match).every(([k, v]) => same(v, c[k])) ? profile : undefined;
+}
 
 // model_type을 계열 키로 정규화 — qwen3_5 / qwen3_5_moe / qwen3_5_moe_text 를 한 계열로 본다.
 function familyOf(modelType) {
@@ -2185,6 +2377,8 @@ function familyOf(modelType) {
   if (HYBRID_LINEAR_TYPES.has(t)) return 'qwen3_5';
   if (t === 'deepseek_v41' || t === 'deepseek_v41_text') return 'deepseek_v41';
   if (t === 'muse_spark' || t === 'muse_spark_text') return 'muse_spark';
+  if (t === 'muse_glimmer' || t === 'muse_glimmer_text') return 'muse_glimmer';
+  if (t === 'qwen4_moe' || t === 'qwen4_moe_text') return 'qwen4_moe';
   return t;
 }
 
@@ -2468,7 +2662,11 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       HYBRID_LINEAR_TYPES.has(String(raw.model_type)) !== HYBRID_LINEAR_TYPES.has(String(inner.model_type))) {
     throw new Error('최상위와 text_config의 model_type 계열이 서로 달라요 — 계산하지 않습니다');
   }
-  const isHybridLinear = HYBRID_LINEAR_TYPES.has(String(inner.model_type ?? raw.model_type ?? ''));
+  // 래퍼와 본체의 계열이 다르면 어느 쪽 구조인지 알 수 없다 — 검증 프로필을 쓰지 않는다.
+  const profile = raw !== inner && raw.model_type && inner.model_type && familyOf(raw.model_type) !== familyOf(inner.model_type)
+    ? undefined
+    : verifiedStructure(familyOf(inner.model_type || raw.model_type), inner);
+  const isHybridLinear = HYBRID_LINEAR_TYPES.has(String(inner.model_type ?? raw.model_type ?? '')) || Boolean(profile?.match.linear_num_key_heads);
 
   // 멀티모달 래퍼(text_config) 자체는 막지 않는다 — 판정 대상은 *텍스트 본체의 메모리 레이아웃*이고,
   // 가중치는 safetensors 전체 크기(비전 타워 포함)로 잡히므로 전체 체크포인트 기준으로 정합하다.
@@ -2494,7 +2692,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   }
   const mtpField = (key) => (c[key] != null ? c[key] : (raw !== inner ? raw[key] : undefined)) || 0;
   const mtpLayerCount = Math.max(mtpField('num_nextn_predict_layers'), mtpField('mtp_num_hidden_layers')) || undefined;
-  if ((c.num_loops || 1) !== 1) {
+  if ((c.num_loops || 1) !== 1 && !profile?.fields.layerLoops) {
     throw new Error('반복 레이어(num_loops) 아키텍처는 아직 지원하지 않아요');
   }
   // DeepSeek-V4 계열(deepseek_v4 · deepseek_v41)만 압축·인덱스 키를 deepseekCompressedKv로 모델링한다. 같은 키를 쓰는
@@ -2510,7 +2708,8 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   }
   // Mamba/SSM 블록 스케줄(Nemotron-H류)은 layer_types가 아니라 layers_block_type을 쓴다.
   // 이걸 못 보면 전 레이어를 full attention으로 계산해 KV를 수 배 과대 산정한다(실증: Nemotron-3.5-Lightning 52L 중 attention 6L).
-  if (Array.isArray(c.layers_block_type) || Array.isArray(c.block_types) || c.ssm_state_size || c.mamba_num_heads) {
+  const verifiedSsm = profile?.match.ssm_state_size !== undefined;
+  if (Array.isArray(c.layers_block_type) || Array.isArray(c.block_types) || (!verifiedSsm && (c.ssm_state_size || c.mamba_num_heads))) {
     throw new Error('Mamba/SSM 블록 스케줄 아키텍처는 아직 지원하지 않아요');
   }
   // MLA + 선형/그룹 하이브리드(bailing_hybrid류) — MLA 균일 경로로 계산하면 틀린다.
@@ -2541,7 +2740,8 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       !ENGINE_READ_KEYS.has(k) &&
       !BENIGN_STRUCTURAL_KEYS.has(k) &&
       !(c.kv_lora_rank && MLA_ONLY_KEYS.has(k)) &&
-      !(familyKeys && familyKeys.has(k))
+      !(familyKeys && familyKeys.has(k)) &&
+      !(profile && (Object.hasOwn(profile.match, k) || profile.extra.includes(k)))
   );
   if (unknownStructural.length) {
     throw new Error(
@@ -2590,8 +2790,8 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   const kvHeads = c.num_key_value_heads ?? attnHeads ?? 1;
   const headDim = c.head_dim ?? (c.hidden_size && attnHeads ? Math.round(c.hidden_size / attnHeads) : 128);
 
-  // muse_spark: 층별 배열 두 개는 KV와 무관하지만, 층 수와 어긋난 배열은 다른 구조의 config다.
-  if (modelType === 'muse_spark') {
+  // muse_spark · muse_glimmer: 층별 배열은 KV와 무관하지만, 층 수와 어긋난 배열은 다른 구조의 config다.
+  if (modelType === 'muse_spark' || modelType === 'muse_glimmer') {
     const perLayer = (k, ok) => {
       if (c[k] != null && !(Array.isArray(c[k]) && c[k].length === layerCount && c[k].every(ok))) {
         throw new Error(`config의 ${k}가 층 수만큼의 올바른 값 배열이 아니에요 — 계산하지 않습니다`);
@@ -2599,6 +2799,13 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     };
     perLayer('layer_rope_theta', (v) => Number.isFinite(v) && v >= 0);
     perLayer('mlp_layer_types', (v) => v === 'sparse' || v === 'dense');
+  }
+  if (modelType === 'flint' && c.no_rope_layer_indices != null &&
+      !(Array.isArray(c.no_rope_layer_indices) && c.no_rope_layer_indices.every((i) => Number.isInteger(i) && i >= 0 && i < layerCount))) {
+    throw new Error('config의 no_rope_layer_indices가 층 번호 배열이 아니에요 — 계산하지 않습니다');
+  }
+  if (modelType === 'minicpm5_moe' && c.use_gated_attention != null && typeof c.use_gated_attention !== 'boolean') {
+    throw new Error('config의 use_gated_attention 값이 참/거짓이 아니에요 — 계산하지 않습니다');
   }
 
   // DeepSeek-V4 계열: 창·압축 캐시는 compressedKv 하나로 나간다 — sliding_window를 일반 슬라이딩 경로에 넣지 않는다.
@@ -2669,7 +2876,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     Number.isSafeInteger(c.vocab_size_per_layer_input * c.hidden_size_per_layer_input * layerCount);
   const pleParams = pleWellFormed
     ? (c.vocab_size_per_layer_input * c.hidden_size_per_layer_input * layerCount) / 1e9
-    : undefined;
+    : profile?.fields.pleParams;
 
   // MLA(Multi-head Latent Attention) 감지 — kv_lora_rank 있으면 압축 KV 경로(GLM-5.2/GLM-4.7-Flash 등).
   // ⚠ DeepSeek-V4류(kv_lora_rank 부재 + MQA/compressor)는 MLA 아님 → compressedKv 경로(deepseekCompressedKv).
@@ -2845,7 +3052,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     ? pleProfiles.find((p) =>
       layerCount === p.layerCount && c.hidden_size === p.hiddenSize && c.intermediate_size === p.intermediateSize &&
       c.vocab_size_per_layer_input === p.vocabSizePerLayerInput && c.hidden_size_per_layer_input === p.hiddenSizePerLayerInput)
-    : undefined;
+    : !pleWellFormed && profile?.fields.pleParams ? profile : undefined; // Qwen4 n-gram 표 — 구조 값 전체가 이미 pinned config와 같다
   const pleBody = pinnedPle && plePosInt(c.vocab_size) ? checkpointSanityParams(c, layerCount) : null;
   const pleParamsProvenance = Boolean(resolvedEvidence) ||
     (parameterSource === 'uniform-checkpoint' && Number.isSafeInteger(totalSize) && totalSize > 0);
@@ -2882,12 +3089,17 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   const ggufTwins = MODELS.filter((m) => m.ggufFileBytes && m.ggufFileSource &&
     (m.nativeFp4Params || undefined) === (nativeFp4Params || undefined) &&
     sameCounts(m.ggufFileSource.parameters) && sameShape(m.ggufFileSource.config));
-  const ggufFileBytes = ggufTwins.length
-    ? ggufTwins.reduce((acc, m) => {
-      for (const [tier, bytes] of Object.entries(m.ggufFileBytes)) acc[tier] = Math.max(acc[tier] || 0, bytes);
-      return acc;
-    }, {})
-    : undefined;
+  const largestTierBytes = (field) => {
+    const rows = ggufTwins.filter((m) => m[field]);
+    return rows.length
+      ? rows.reduce((acc, m) => {
+        for (const [tier, bytes] of Object.entries(m[field])) acc[tier] = Math.max(acc[tier] || 0, bytes);
+        return acc;
+      }, {})
+      : undefined;
+  };
+  const ggufFileBytes = largestTierBytes('ggufFileBytes');
+  const ggufGpuResidentBytes = largestTierBytes('ggufGpuResidentBytes');
 
   return {
     name: id.split('/').pop(),
@@ -2903,8 +3115,9 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       ? (ggufTwins.length && !nativeFp4Params ? Math.max(+totalParams.toFixed(1), +totalParams.toFixed(3)) : +totalParams.toFixed(1))
       : null,
     activeParams: null, // MoE 활성 파라미터는 config로 정확 산출 어려움 → 속도만 근사
-    layerCount,
-    fullAttnLayers,
+    layerCount: layerCount * (profile?.fields.layerLoops || 1), // 반복 레이어: 바퀴마다 자기 KV — KV를 갖는 층 수
+    ...(profile?.fields.layerLoops ? { layerLoops: profile.fields.layerLoops } : {}),
+    fullAttnLayers: profile?.fields.fullAttnLayers ?? fullAttnLayers,
     globalAttnLayers,
     linearAttn,
     kvHeads,
@@ -2921,6 +3134,10 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     nativeFp4Params,
     fp4ReleaseBytes: nativeFp4Params ? totalSize : undefined, // nativeFp4FromEvidence가 이 바이트로 등식을 확인했다
     ggufFileBytes,
+    ...(ggufGpuResidentBytes ? { ggufGpuResidentBytes } : {}),
+    ...(profile?.fields.indexerKeyDim ? { indexerKeyDim: profile.fields.indexerKeyDim } : {}),
+    ...(profile?.fields.recurrentStateBytes ? { recurrentStateBytes: profile.fields.recurrentStateBytes } : {}),
+    ...(profile?.fields.pleKind ? { pleKind: profile.fields.pleKind } : {}),
     mtpLayerCount,
     pleParams: pleParams ? +pleParams.toFixed(3) : undefined,
     pleOffloadVerified,
@@ -3060,8 +3277,8 @@ export function resolveByName(list, query, opts) {
 export const resolveLocalModel = (query, opts) => resolveByName(LOCAL_MODELS, query, opts);
 export const resolveGpuByName = (query, opts) => resolveByName(GPUS, query, opts);
 
-export const DATA_UPDATED = '2026-11';
+export const DATA_UPDATED = '2026-12';
 
 // 이 엔진 스냅샷의 버전 — package.json version과 같이 올린다.
 // 소비처(v2 영수증 /api/r 등)가 자기 package.json 버전을 엔진 버전으로 표시하던 드리프트를 막는 단일 출처.
-export const ENGINE_VERSION = '2.23.1';
+export const ENGINE_VERSION = '2.24.0';

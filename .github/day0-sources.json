@@ -72,6 +72,14 @@
     {
       "namespace": "sarvamai",
       "identityEvidenceUrl": "https://huggingface.co/sarvamai"
+    },
+    {
+      "namespace": "nvidia",
+      "identityEvidenceUrl": "https://huggingface.co/nvidia"
+    },
+    {
+      "namespace": "Nanbeige",
+      "identityEvidenceUrl": "https://huggingface.co/Nanbeige"
     }
   ],
   "pipelineTags": [

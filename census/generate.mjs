@@ -60,7 +60,7 @@ const header = {
   assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform; one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
   definitions: {
     predicted_total_to_run_gb: 'Total memory required to RUN: weights + KV cache + linear-attention state + runtime overhead + OS/GPU reserve. This is what the verdict uses. (used_gb is its v1 alias.)',
-    linear_state_gb: 'Fixed recurrent state of hybrid linear-attention (Gated DeltaNet) layers. Unlike KV cache this does NOT grow with context — it is a constant per sequence. Exactly 0 for standard full/sliding attention models.',
+    linear_state_gb: 'Fixed recurrent state of hybrid linear-attention (Gated DeltaNet) and Mamba2 layers. Unlike KV cache this does NOT grow with context — it is a constant per sequence. Exactly 0 for standard full/sliding attention models.',
     predicted_resident_weights_gb: 'Predicted resident model weights incl. non-quantized parts (+12% of the quantized weights; one GB10 unit counts GGUF weights at file size, +0%) — compare against idle_resident measurements.',
     measurement_kind: 'What the measured number is: idle_resident (resident weights floor, e.g. oMLX actual_size) / load_peak / generation_peak / system_total_peak / allocation_floor (the runtime\'s own logged allocations or a per-process nvidia-smi snapshot — a floor without OS share, CUDA context or host memory the source does not show). Only system_total_peak is directly comparable to predicted_total_to_run_gb; idle_resident readings SHOULD be lower than the total — that is not a prediction error.',
     measurement_match: 'same_ctx = measured at this row’s ctx; different_ctx = measured under a different context length (KV portion not directly comparable).',
@@ -115,7 +115,8 @@ const minDevice = LOCAL_MODELS.map((m) => {
 
 // PLE 전제 공개 — Gemma 4 e2b/e4b GPU 행은 pinned llama.cpp/GGUF 입력층 host 배치에 근거해 PLE 텐서를 제외한다.
 // 수치는 엔진에서 유도한다(카탈로그 pleParams·simulate().pleOffloadGB) — 문서 리터럴 하드코딩 금지(드리프트 방지).
-const pleModels = LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true);
+const pleModels = LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true && m.pleKind !== 'ngram');
+const ngramModels = LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true && m.pleKind === 'ngram');
 const pleExcludedGB = (m, bpw) => simulate(m, gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), 8192, { weightBpw: bpw, kvBits: 16 }).pleOffloadGB.toFixed(2);
 const pleShort = (m) => m.name.replace('Gemma 4 ', '');
 // 통합 메모리 GPU 행(GB10)은 host 버퍼도 같은 풀이라 PLE를 차감하지 않는다 — '모든 GPU 행'이라고 쓰면 거짓이 된다.
@@ -132,6 +133,8 @@ const gb10Disclosure = gb10OneUnit.length === 0 ? '' : `\n- **Structural premise
 const unifiedRowsPhrase = unifiedGpuNames.length ? `the GB10 unified-memory rows (${unifiedGpuNames.join(', ')}) and ` : '';
 const pleDisclosure = pleModels.length === 0 ? '' : `- **Structural premise disclosed — \`ple-llamacpp-non-gpu-residency\`**: every discrete-GPU row for ${pleModels.map((m) => `\`${m.name}\``).join(' and ')} excludes the per-layer-embedding (PLE) tensor — ${pleModels.map((m) => `${m.pleParams}B of ${pleShort(m)}'s ${m.totalParams}B`).join(' and ')} parameters — from \`predicted_param_gb\`, \`predicted_resident_weights_gb\`, \`predicted_total_to_run_gb\`, \`free_gb\`, \`max_context\` and the verdict, because the pinned llama.cpp/GGUF path assigns that input-layer tensor to CPU/host buffers rather than the discrete GPU's memory pool. So \`params_b\` × bytes-per-weight will not reconcile against those columns for those rows (at Q4_K_M the excluded weights are ${pleModels.map((m) => `~${pleExcludedGB(m, 4.8944)} GB for ${pleShort(m)}`).join(' and ')}; at FP16 ${pleModels.map((m) => `~${pleExcludedGB(m, 16)} GB`).join(' and ')}). The excluded bytes still need host/system memory that this census neither budgets nor verifies; a runtime that loads PLE onto the accelerator invalidates those rows; ${unifiedRowsPhrase}the Mac rows (Apple unified memory) count the full weights. No row treats SSD/NVMe streaming, expert paging or swap as capacity. Premise text and pinned sources: [Structural premises](https://github.com/click6067-ship-it/fitllm-engine#structural-premises).
 `;
+// Qwen4 n-gram 표 — PLE와 같은 입력층 host 배치. 제외한 크기는 공개 파일의 텐서 바이트(simulate().pleOffloadGB).
+const ngramDisclosure = ngramModels.map((m) => `- **Structural premises disclosed — \`ngram-table-llamacpp-non-gpu-residency\`, \`sparse-attention-index-keys\`**: every discrete-GPU row for \`${m.name}\` excludes its n-gram embedding table (${m.pleParams}B of ${m.totalParams}B parameters; ~${pleExcludedGB(m, 4.8944)} GB at Q4_K_M, ~${pleExcludedGB(m, 16.0005)} GB at FP16) for the same placement reason, so that much host memory is needed as well and is not budgeted; ${unifiedRowsPhrase}the Mac rows count the table. \`kv_cache_gb\` includes the raw and pooled index keys llama.cpp allocates on the ${m.fullAttnLayers} sparse-attention layers.\n`).join('');
 
 const md = `# Local LLM Fit Census v1 — ${generated}
 
@@ -156,7 +159,7 @@ ${minDevice}
 
 - [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus ~12% runtime weight overhead** (non-quantized parts, buffers; none on one GB10 unit, where GGUF weights count at file size) — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
 - **Measurements are typed** (from [\`fixtures/measured.json\`](../fixtures/README.md), community PRs): \`measurement_kind\` says what was measured. \`idle_resident\` readings (e.g. oMLX \`actual_size\`) are a resident-weights **floor** — compare them to \`predicted_resident_weights_gb\`, not to the total; only \`system_total_peak\` is comparable to \`predicted_total_to_run_gb\`. An idle_resident value below the predicted total is expected, not an over-prediction. Ledger holds ${measured.length} entr${measured.length === 1 ? 'y' : 'ies'}; ${(() => { const j = rows.filter((r) => r.measured_peak_gb != null).length; return `${j} join this census (exact model+device+quant match required — the rest cover models/devices outside the catalog or carry unconfirmed attribution)`; })()}.
-${pleDisclosure}${gb10Disclosure}${clusterDisclosure}${dsDisclosure}
+${pleDisclosure}${ngramDisclosure}${gb10Disclosure}${clusterDisclosure}${dsDisclosure}
 All figures are estimates; real usage varies with runtime, driver and OS state. Verdicts: ✅ fits comfortably · ⚠️ tight · ❌ won't fit.
 `;
 writeFileSync(OUT + 'README.md', md);
