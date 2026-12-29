@@ -97,7 +97,8 @@ if (!TOP) {
   const modelInput = positional[MEASURE ? 1 : 0] || '';
   // 해석은 엔진 정본만 쓴다 — CLI와 웹(fitllm.run)이 같은 질의에 다른 모델을 답하면 안 된다.
   // 모호하면 임의로 고르지 않고 후보를 보여주고 exit 2 (fail-closed).
-  const mr = resolveLocalModel(modelInput);
+  // 붙여넣은 Hugging Face 주소는 org/model로 줄여 카탈로그부터 찾는다(org/model을 직접 준 것과 같은 답).
+  const mr = resolveLocalModel(parseHfId(modelInput) || modelInput);
   if (mr.status === 'ambiguous') {
     console.error(`ambiguous model: "${modelInput}" — ${mr.total} matches: ${mr.candidates.map((c) => c.name).join(', ')}${mr.total > mr.candidates.length ? ', …' : ''}`);
     console.error('pass one exactly — refusing to guess which model you meant.');
@@ -339,7 +340,7 @@ if (has('--json')) {
     const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, weightBpw, EN);
     console.log(`  → ${fix.text}`);
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
-    console.log(`  (checked before a ~${fmtGB(s.param)} GB download; engines that overflow to RAM or stream from SSD are not calculated)`);
+    console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that overflow to RAM or stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.

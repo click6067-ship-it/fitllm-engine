@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import {
   GPUS, GPU_QUANTS, LOCAL_MODELS, MODELS, calcKVCache, calcLinearState, calcMaxContext, calcParamMemory, clusterKvModel, gpuDevice,
   parseHfConfig, simulate, simulateStack,
@@ -181,4 +182,31 @@ test('a pasted Qwen4 derivative loses the n-gram deduction when its checkpoint c
   const m = parseHfConfig('x/qwen4-shrunk', config, small * 2, { revision, safetensorsParameters: { BF16: small }, safetensorsTotal: small });
   assert.equal(m.pleOffloadVerified, false);
   assert.equal(simulate(m, gpu('RTX 5090'), 8192, { weightBpw: bpw('Q4_K_M'), kvBits: 16 }).pleOffloadGB, 0);
+});
+
+test('a renamed repo with the same tensors gets the catalog row\'s Mac size correction', () => {
+  const row = byName('Muse-Glimmer-1.5-30B');
+  const copy = parse('Muse-Glimmer-1.5-30B', undefined, 'someone/renamed-checkpoint');
+  assert.notEqual(copy.name, row.name);
+  for (const bits of [4, 8, 16]) {
+    const want = simulate(row, 32, 131072, { weightBpw: bits, kvBits: 16 });
+    const got = simulate(copy, 32, 131072, { weightBpw: bits, kvBits: 16 });
+    assert.ok(got.used >= want.used && got.used - want.used < 0.1, `${bits}-bit ${got.used} vs ${want.used}`); // 붙여넣은 모델은 파라미터를 0.1B로 올림한다
+    assert.equal(got.verdict, want.verdict, `${bits}-bit`);
+  }
+});
+
+test('Qwen4 with another n-gram table padding is not treated as the verified structure', () => {
+  assert.equal(FIX['Qwen4-35B-A3B'].config.text_config.make_ngram_vocab_size_divisible_by, 512);
+  assert.throws(() => parse('Qwen4-35B-A3B', withText('Qwen4-35B-A3B', { make_ngram_vocab_size_divisible_by: 1 << 28 })));
+});
+
+test('CLI: an official Hugging Face link resolves to the catalog row, and the download size is the whole file', () => {
+  const run = (...args) => spawnSync(process.execPath, [new URL('../bin/fitllm.mjs', import.meta.url).pathname, ...args], { encoding: 'utf8' });
+  const link = run('https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B', '--gpu', 'RTX 5090');
+  assert.equal(link.status, 0, link.stderr);
+  assert.match(link.stdout, /Nemotron-Cascade-3-30B-A3B on RTX 5090/);
+  const qwen = run('Qwen4-35B-A3B', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M');
+  assert.equal(qwen.status, 1);
+  assert.match(qwen.stdout, /checked before a ~34\.\d GB download/);
 });

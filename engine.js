@@ -1605,6 +1605,10 @@ const quantAdjust = {
   //   (joaoalvarenga@c715f005 · Duckets@f6a1924d 동일) · 8bit netprojects/…-MLX-8bit@214f0e66 33,440,982,375 B(merge-pt/…-oQ8e@6ea90ab4 +164 B).
   'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 }, // 실측 1.000 / 1.123 / 1.311
 };
+// 텐서 목록이 카탈로그 행과 같은 체크포인트(이름만 다른 미러·파인튜닝)는 파서가 적어 둔 그 행의 보정을 쓴다.
+function quantAdjustOf(model, bits) {
+  return quantAdjust[model.quantAdjustRow ?? model.name]?.[bits] || 1.0;
+}
 
 // Exact Gemma text-family identity:
 // https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json
@@ -1825,7 +1829,7 @@ export function calcParamMemory(model, bits, device) {
   // 매치 안 돼 multiplier=1.0 — 이는 *의도*다: GGUF bpw는 블록 스케일 등 실측 오버헤드를 이미 포함하므로
   // Apple 보정을 또 곱하면 이중계상. ⚠️ 단 기준 bpw는 Llama-3.1-8B 실측이라 소형모델은 임베딩 비중↑로
   // 약간 과소추정될 수 있음(v1 근사 — 모델별 .gguf 실크기 보정은 v2, spec §6).
-  const multiplier = (quantAdjust[model.name] && quantAdjust[model.name][bits]) || 1.0;
+  const multiplier = quantAdjustOf(model, bits);
   return { totalGB: baseTotalGB * multiplier, activeGB: baseActiveGB ? baseActiveGB * multiplier : null };
 }
 
@@ -1874,7 +1878,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const { weightBpw, kvBits } = toQuant(bitsOrQuant);
   const attnLayers = model.fullAttnLayers || model.layerCount; // 하이브리드: 풀어텐션 레이어만 KV
   const kbpe = kvBits / 8;    // KV 원소 바이트(GPU 기본 F16=16)
-  const quantMultiplier = (quantAdjust[model.name] && quantAdjust[model.name][weightBpw]) || 1.0;
+  const quantMultiplier = quantAdjustOf(model, weightBpw);
   const paramBytes = weightBytes(model, weightBpw, device) * quantMultiplier; // PLE: GPU면 상주분만 · Engram FP8 하한 · 출시 FP4 상한
   const linearStateBytes = calcLinearState(model).totalBytes; // ctx 무관 고정 → 예산에서 먼저 뺀다
   const budget =
@@ -2343,9 +2347,9 @@ const VERIFIED_STRUCTURES = Object.freeze({
       linear_num_key_heads: 16, linear_num_value_heads: 32, linear_key_head_dim: 128, linear_value_head_dim: 128, linear_conv_kernel_dim: 4,
       indexer_head_dim: 128, indexer_kv_heads: 1, indexer_n_heads: 4, indexer_compress_ratio: 4, indexer_budget: 2048,
       ple_layer_ids: [2], ple_embed_dim: 2048, ple_conv_kernel_size: 4, heads_per_ngram: 8, ngram_size: 3, ngram_vocab_size_base: 10000000,
-      split_ngram_parts: 128, hc_count: 4, num_experts: 256, moe_intermediate_size: 512,
+      make_ngram_vocab_size_divisible_by: 512, split_ngram_parts: 128, hc_count: 4, num_experts: 256, moe_intermediate_size: 512,
     },
-    extra: ['full_attention_interval', 'mamba_ssm_dtype', 'mtp_num_hidden_layers', 'make_ngram_vocab_size_divisible_by'],
+    extra: ['full_attention_interval', 'mamba_ssm_dtype', 'mtp_num_hidden_layers'],
     fields: { indexerKeyDim: 256, recurrentStateBytes: 294912, pleParams: 20.480458752, pleKind: 'ngram' },
   },
   // https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/1839e48bbb22c1991b1b7ff53122a26d981fc82d/config.json
@@ -3100,6 +3104,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   };
   const ggufFileBytes = largestTierBytes('ggufFileBytes');
   const ggufGpuResidentBytes = largestTierBytes('ggufGpuResidentBytes');
+  const quantAdjustRow = ggufTwins.find((m) => quantAdjust[m.name])?.name; // Mac(MLX) 크기 보정도 같은 텐서 목록이면 같다
 
   return {
     name: id.split('/').pop(),
@@ -3135,6 +3140,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     fp4ReleaseBytes: nativeFp4Params ? totalSize : undefined, // nativeFp4FromEvidence가 이 바이트로 등식을 확인했다
     ggufFileBytes,
     ...(ggufGpuResidentBytes ? { ggufGpuResidentBytes } : {}),
+    ...(quantAdjustRow ? { quantAdjustRow } : {}),
     ...(profile?.fields.indexerKeyDim ? { indexerKeyDim: profile.fields.indexerKeyDim } : {}),
     ...(profile?.fields.recurrentStateBytes ? { recurrentStateBytes: profile.fields.recurrentStateBytes } : {}),
     ...(profile?.fields.pleKind ? { pleKind: profile.fields.pleKind } : {}),
