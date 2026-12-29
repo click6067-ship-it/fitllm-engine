@@ -338,7 +338,8 @@ if (has('--json')) {
   if (s.verdict === 'no') {
     const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, weightBpw, EN);
     console.log(`  → ${fix.text}`);
-    console.log(`  (this just saved you a ~${fmtGB(s.param)} GB download that would have OOM'd)`); // 절약 영수증
+    // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
+    console.log(`  (checked before a ~${fmtGB(s.param)} GB download; engines that overflow to RAM or stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
