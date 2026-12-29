@@ -285,7 +285,7 @@ test('RED: layer-count inflation that passes the residual-body floor and cross-p
 });
 
 test('catalog rows and plain GQA are unchanged by the parser guard', () => {
-  assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b']);
+  assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B']); // Qwen4 = n-gram 표(december-models.test.mjs)
   const rows = {
     'Gemma 4 e2b': { totalParams: 5.1, activeParams: 2.3, pleParams: 2.349, layerCount: 35, kvHeads: 1, hiddenSize: 1536,
       sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.6634, verdict: 'yes', maxContext: 33050 } },

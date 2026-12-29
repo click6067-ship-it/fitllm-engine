@@ -40,21 +40,31 @@ const GGUF_BYTES = {
     FP16: [13792639168, 13792637760],
   },
 };
-const FP4_ROWS = ['gpt-oss-20b', 'gpt-oss-120b', 'DeepSeek-V4.1-Flash-1017', 'DeepSeek-V4-Flash', 'DeepSeek-V4-Pro'];
+const FP4_ROWS = ['gpt-oss-20b', 'gpt-oss-120b', 'DeepSeek-V4.1-Flash-1017', 'DeepSeek-V4-Flash', 'DeepSeek-V4-Pro', 'DeepSeek-V4.1-Flash-1214'];
 
-test('catalog: exactly the five FP4-release rows carry nativeFp4Params, equal to the HF logical count of their FP4 tensors', () => {
+test('catalog: exactly the six FP4-release rows carry nativeFp4Params, equal to the HF logical count of their FP4 tensors', () => {
   assert.deepEqual(LOCAL_MODELS.filter((m) => m.nativeFp4Params).map((m) => m.name), FP4_ROWS);
   const handCounts = {
     'gpt-oss-20b': 24 * 32 * (2880 * 5760 + 2880 * 2880), // HF U8 19,110,297,600
     'gpt-oss-120b': 36 * 128 * (2880 * 5760 + 2880 * 2880), // HF U8 114,661,785,600
     'DeepSeek-V4.1-Flash-1017': (40 * 384 + 3 * 128) * 3 * 5120 * 2304, // HF I8 557,171,343,360
     'DeepSeek-V4-Flash': (43 + 1) * 256 * 3 * 4096 * 2048, // HF I8 283,467,841,536
+    'DeepSeek-V4.1-Flash-1214': (40 * 384 + 3 * 128) * 3 * 5120 * 2304, // 1017과 같은 텐서 수
     'DeepSeek-V4-Pro': 1572763336704, // HF I8
   };
   for (const [name, count] of Object.entries(handCounts)) assert.equal(Math.round(byName(name).nativeFp4Params * 1e9), count, name);
   // FP8 출시본(GLM-5.3 · Nex-N2.5-Pro)은 이 부류가 아니다 — GGUF에 FP8 타입이 없어 단계별로 다시 쓴다
   assert.equal(byName('GLM-5.3').nativeFp4Params, undefined);
   assert.equal(byName('Nex-N2.5-Pro').nativeFp4Params, undefined);
+});
+
+test('DeepSeek-V4.1-Flash-1214: the public Q8_0 and BF16 GGUFs stay under the counted weights, within 1.5%', () => {
+  // unsloth/DeepSeek-V4.1-Flash-1214-GGUF@d84dcdef7b153330554f89c54070152486b12b8f (분할 9개 합, UD- 제외)
+  const m = byName('DeepSeek-V4.1-Flash-1214');
+  for (const [t, file] of [['Q8_0', 514520947494], ['FP16', 698846431494]]) {
+    const w = weightBytes(m, tier(t), gpu('RTX 4090'));
+    assert.ok(w >= file && w <= file * 1.015, `${t}: ${w} vs ${file}`);
+  }
 });
 
 test('gpt-oss: each GGUF tier counts the largest public file of that tier; only F16 is above the release, by its F32 small tensors (2.21.4: 9.5–257% over)', () => {
@@ -121,7 +131,7 @@ test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 still does not; 2
 });
 
 test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on every device kind and tier, except the published GGUF floor of that exact tier', () => {
-  const multiplier = { 'Gemma 4 e2b': { 16: 1.0, 8: 1.15, 4: 1.39 }, 'Gemma 4 e4b': { 16: 1.0, 8: 1.11, 4: 1.29 }, 'Gemma 4 31b': { 16: 1.02, 8: 1.1, 4: 1.2 }, 'Gemma 4 26b A4B': { 16: 1.01, 8: 1.1, 4: 1.2 } };
+  const multiplier = { 'Gemma 4 e2b': { 16: 1.0, 8: 1.15, 4: 1.39 }, 'Gemma 4 e4b': { 16: 1.0, 8: 1.11, 4: 1.29 }, 'Gemma 4 31b': { 16: 1.02, 8: 1.1, 4: 1.2 }, 'Gemma 4 26b A4B': { 16: 1.01, 8: 1.1, 4: 1.2 }, 'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 } };
   const devices = [gpu('RTX 4090'), gpu('DGX Spark 128GB'), gpu('4× DGX Spark 128GB'), appleDevice(64), undefined];
   const bitsList = [...GPU_QUANTS.map((q) => q.bpw), 4, 8, 16];
   let checked = 0;
@@ -131,9 +141,9 @@ test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on
         // 2.21.4 calcParamMemory 원문 식(PLE 차감 · Engram 하한 · quantAdjust 포함)
         const ple = d && d.type === 'gpu' && !d.unifiedMemory && m.pleOffloadVerified === true && m.pleParams && m.pleParams < m.totalParams ? m.pleParams : 0;
         const floor = m.engramParams ? m.engramParams * 1e9 * Math.max(0, 8.25 - bits) / 8 : 0;
-        // 공개 GGUF 하한(gguf-file-floor.test.mjs) — 그 단계 bpw 요청에만, PLE를 host에 두는 경로는 제외
+        // 공개 GGUF 하한(gguf-file-floor.test.mjs) — 그 단계 bpw 요청에만. PLE를 host에 두는 경로는 상주 몫(Qwen4만 있음)을 쓴다
         const q = GPU_QUANTS.find((x) => x.bpw === bits);
-        const published = q && m.ggufFileBytes && !ple ? m.ggufFileBytes[q.tier] || 0 : 0;
+        const published = (q && (ple ? m.ggufGpuResidentBytes : m.ggufFileBytes)?.[q.tier]) || 0;
         const expected = (Math.max((m.totalParams - ple) * 1e9 * (bits / 8) + floor, published) / GIB) * ((multiplier[m.name] && multiplier[m.name][bits]) || 1.0);
         assert.equal(calcParamMemory(m, bits, d).totalGB, expected, `${m.name} ${bits} ${d?.type}`);
         checked++;

@@ -912,6 +912,7 @@ test('namespaceAllowlistCoversCatalogVendors: 카탈로그에 행이 있는 벤�
   // 카탈로그 그룹 → 그 모델이 실제로 사는 HF 네임스페이스(전부 라이브 확인).
   const vendorByGroup = {
     Aion: 'microsoft', Mellum: 'JetBrains', Flint: 'RecursiveSI', Sarvam: 'sarvamai',
+    Qwen4: 'Qwen', Nemotron: 'nvidia', Nanbeige: 'Nanbeige',
     DeepSeek: 'deepseek-ai',
     Muse: 'meta-models',
     Nex: 'nex-agi',

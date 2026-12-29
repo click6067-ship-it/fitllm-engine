@@ -1,6 +1,6 @@
 {
  "date": "2026-10-23",
- "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs. 2026-11-28 additions use the same tier matching, with explicitly pinned model-specific community sources where no reference publisher has a standard tier (Xylolabs/AtomicChat for Aion, Do0rMaMu for Sarvam; no AD/DSpark/modified variants).",
+ "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs. 2026-11-28 additions use the same tier matching, with explicitly pinned model-specific community sources where no reference publisher has a standard tier (Xylolabs/AtomicChat for Aion, Do0rMaMu for Sarvam; no AD/DSpark/modified variants). 2026-12-29 additions: six rows, same publishers and exclusions; Qwen4 per_layer_token_embd bytes read from the headers of all 16 reference files.",
  "largestReferenceFile": {
   "GLM-4.7-Flash": {
    "Q4_K_M": {
@@ -829,6 +829,168 @@
     "source": "Do0rMaMu/sarvam-105b-1711-GGUF@fae8df4c12e8acb539ff175f7c8a692f31574e27",
     "file": "Q8_0/sarvam-105b-1711-Q8_0-00001-of-00003.gguf + Q8_0/sarvam-105b-1711-Q8_0-00002-of-00003.gguf + Q8_0/sarvam-105b-1711-Q8_0-00003-of-00003.gguf"
    }
+  },
+  "Qwen4-35B-A3B": {
+   "Q4_K_M": {
+    "bytes": 37308182816,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 43149517088,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 53339214112,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 59997164000,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf"
+   },
+   "FP16": {
+    "bytes": 112810988064,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-bf16/Qwen4-35B-A3B-bf16-00001-of-00004.gguf"
+   }
+  },
+  "Muse-Glimmer-1.5-30B": {
+   "Q4_K_M": {
+    "bytes": 19246235712,
+    "source": "ggml-org/Muse-Glimmer-1.5-30B-GGUF@4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa",
+    "file": "Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 20105595520,
+    "source": "bartowski/Muse-Glimmer-1.5-30B-GGUF@3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+    "file": "Muse-Glimmer-1.5-30B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 23414442880,
+    "source": "bartowski/Muse-Glimmer-1.5-30B-GGUF@3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+    "file": "Muse-Glimmer-1.5-30B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 29612982848,
+    "source": "mradermacher/Muse-Glimmer-1.5-30B-GGUF@10464a081845b8491078ea325e1efb283a3732ed",
+    "file": "Muse-Glimmer-1.5-30B.Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 55725535584,
+    "source": "bartowski/Muse-Glimmer-1.5-30B-GGUF@3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+    "file": "Muse-Glimmer-1.5-30B-bf16/Muse-Glimmer-1.5-30B-bf16-00001-of-00002.gguf"
+   }
+  },
+  "MiniCPM5-15B-A2.5B": {
+   "Q4_K_M": {
+    "bytes": 9775936800,
+    "source": "bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a",
+    "file": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 11634537760,
+    "source": "bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a",
+    "file": "MiniCPM5-15B-A2.5B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 13330609440,
+    "source": "bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a",
+    "file": "MiniCPM5-15B-A2.5B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 15971711008,
+    "source": "openbmb/MiniCPM5-15B-A2.5B-GGUF@b88a7997e986940c7c55bb6f584ff73d2322ae66",
+    "file": "MiniCPM5-15B-A2.5B-Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 30028199968,
+    "source": "openbmb/MiniCPM5-15B-A2.5B-GGUF@b88a7997e986940c7c55bb6f584ff73d2322ae66",
+    "file": "MiniCPM5-15B-A2.5B-BF16.gguf"
+   }
+  },
+  "Nanbeige4.3-3B": {
+   "Q4_K_M": {
+    "bytes": 2793675360,
+    "source": "Nanbeige/Nanbeige4.3-3B-GGUF@fe50591c889c2beeb957f0bc39a9bec23783846f",
+    "file": "Nanbeige4.3-3B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 2986997184,
+    "source": "mradermacher/Nanbeige4.3-3B-GGUF@ec4196805fb2768eb6169dbbf442b22079212633",
+    "file": "Nanbeige4.3-3B.Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 3722832480,
+    "source": "Nanbeige/Nanbeige4.3-3B-GGUF@fe50591c889c2beeb957f0bc39a9bec23783846f",
+    "file": "Nanbeige4.3-3B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 4434787776,
+    "source": "mradermacher/Nanbeige4.3-3B-GGUF@ec4196805fb2768eb6169dbbf442b22079212633",
+    "file": "Nanbeige4.3-3B.Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 8343846336,
+    "source": "mradermacher/Nanbeige4.3-3B-GGUF@ec4196805fb2768eb6169dbbf442b22079212633",
+    "file": "Nanbeige4.3-3B.f16.gguf"
+   }
+  },
+  "Flint v1.1": {
+   "Q4_K_M": {
+    "bytes": 25346651424,
+    "source": "bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74",
+    "file": "flint-v1.1-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 30809732384,
+    "source": "bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74",
+    "file": "flint-v1.1-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 35199071520,
+    "source": "bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74",
+    "file": "flint-v1.1-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 42350360320,
+    "source": "unsloth/flint-v1.1-GGUF@3a53d35c54c9cc25c24d535df4d262e10ab04b33",
+    "file": "flint-v1.1-Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 79625762624,
+    "source": "unsloth/flint-v1.1-GGUF@3a53d35c54c9cc25c24d535df4d262e10ab04b33",
+    "file": "BF16/flint-v1.1-BF16-00001-of-00003.gguf"
+   }
+  },
+  "Nemotron-Cascade-3-30B-A3B": {
+   "Q4_K_M": {
+    "bytes": 24725747968,
+    "source": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
+    "file": "Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 26212523776,
+    "source": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
+    "file": "Nemotron-Labs-Cascade-3-30B-A3B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 33553505536,
+    "source": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
+    "file": "Nemotron-Labs-Cascade-3-30B-A3B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 33585503712,
+    "source": "mradermacher/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@95640b406dab1806a7bc7302ad03bb28a31315fb",
+    "file": "Nemotron-Labs-Cascade-3-30B-A3B.Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 63181512416,
+    "source": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
+    "file": "Nemotron-Labs-Cascade-3-30B-A3B-bf16/Nemotron-Labs-Cascade-3-30B-A3B-bf16-00001-of-00002.gguf"
+   }
   }
  },
  "pleResidentMax": {
@@ -904,6 +1066,43 @@
     "perLayerTokenEmbdBytes": 5637144576,
     "source": "unsloth/gemma-4-E4B-it-GGUF@bfc15c382204943c3a8fff0c750b94ae2364d7a3",
     "file": "gemma-4-E4B-it-BF16.gguf"
+   }
+  },
+  "Qwen4-35B-A3B": {
+   "Q4_K_M": {
+    "bytes": 23227867424,
+    "fileBytes": 37308182816,
+    "perLayerTokenEmbdBytes": 14080315392,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 27789173024,
+    "fileBytes": 43149517088,
+    "perLayerTokenEmbdBytes": 15360344064,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 31578726688,
+    "fileBytes": 53339214112,
+    "perLayerTokenEmbdBytes": 21760487424,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 38236676576,
+    "fileBytes": 59997164000,
+    "perLayerTokenEmbdBytes": 21760487424,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf"
+   },
+   "FP16": {
+    "bytes": 71850070560,
+    "fileBytes": 112810988064,
+    "perLayerTokenEmbdBytes": 40960917504,
+    "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
+    "file": "Qwen4-35B-A3B-bf16/Qwen4-35B-A3B-bf16-00001-of-00004.gguf"
    }
   }
  },

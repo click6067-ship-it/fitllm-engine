@@ -4,6 +4,9 @@ function attentionBasis(model) {
     kvLayers: model.fullAttnLayers ?? model.layerCount,
     kvHeads: model.kvHeads,
     kvHeadDim: model.kvHeadDim,
+    ...(model.layerLoops ? { layerLoops: model.layerLoops } : {}), // totalLayers = 가중치 층 × 바퀴 수
+    ...(model.indexerKeyDim ? { indexKeyElementsPerLayerToken: model.indexerKeyDim } : {}),
+    ...(model.recurrentStateBytes ? { extraRecurrentStateBytes: model.recurrentStateBytes } : {}),
   };
 
   if (model.linearAttn) {

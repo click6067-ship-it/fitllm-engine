@@ -65,7 +65,9 @@ test('rows that share a tensor list share the same floors (Qwen 3.6 27B · Qwen 
   assert.deepEqual(a.ggufFileBytes, b.ggufFileBytes);
   const sources = LOCAL_MODELS.filter((m) => m.ggufFileSource).map((m) => JSON.stringify(m.ggufFileSource));
   const dupes = sources.filter((s, i) => sources.indexOf(s) !== i);
-  assert.equal(dupes.length, 2, 'only the Qwen 27B pair and the Spark 4B pair share a tensor list');
+  assert.equal(dupes.length, 3, 'only the Qwen 27B pair, the Spark 4B pair and the Flint pair share a tensor list');
+  assert.deepEqual(byName('Flint v1.1').ggufFileSource, byName('Flint').ggufFileSource);
+  assert.deepEqual(byName('Flint v1.1').ggufFileBytes, byName('Flint').ggufFileBytes);
   // Spark X2.5 · X2.6 — 배포 파일은 달라도(X2.6 공식 Q4_K_M은 BF16 임베딩) 텐서 목록이 같아 큰 쪽을 함께 쓴다
   const x25 = byName('Spark-X2.5-4B');
   const x26 = byName('Spark-X2.6-4B');
@@ -80,8 +82,11 @@ test('PLE rows: on a discrete GPU the resident weights stay above every referenc
     for (const [t, { bytes, fileBytes, perLayerTokenEmbdBytes }] of Object.entries(tiers)) {
       assert.equal(bytes, fileBytes - perLayerTokenEmbdBytes);
       const resident = weightBytes(m, tier(t), gpu('RTX 4060 Ti 8GB'));
-      assert.equal(resident, (m.totalParams - m.pleParams) * 1e9 * (tier(t) / 8), `${name} ${t}: discrete path uses no floor`);
-      assert.ok(resident >= bytes, `${name} ${t}: resident ${(resident / GIB).toFixed(3)} < ${(bytes / GIB).toFixed(3)}`);
+      const formula = (m.totalParams - m.pleParams) * 1e9 * (tier(t) / 8);
+      const floor = m.ggufGpuResidentBytes?.[t]; // Qwen4만 — 공식보다 1% 넘게 큰 단계의 상주 몫(december-models.test.mjs)
+      if (floor) assert.equal(floor, bytes, `${name} ${t}: floor = largest resident share`);
+      assert.ok(Math.abs(resident - (floor ?? formula)) < 1e-3, `${name} ${t}: discrete path uses the formula or the resident floor`);
+      assert.ok(resident * (m.ggufGpuResidentBytes ? TOLERANCE : 1) >= bytes, `${name} ${t}: resident ${(resident / GIB).toFixed(3)} < ${(bytes / GIB).toFixed(3)}`);
     }
   }
   // GB10은 같은 풀이라 PLE까지 센다 — 파일 전체가 하한(e2b Q4_K_M bartowski 3.22 GiB > 공식 2.91)

@@ -26,7 +26,7 @@ test('verified PLE excludes GPU weights only under the pinned path while an inve
   const invented = { ...verified, name: 'Invented PLE', pleOffloadVerified: false };
   assert.deepEqual(
     LOCAL_MODELS.filter((model) => model.pleOffloadVerified === true).map((model) => model.name),
-    ['Gemma 4 e2b', 'Gemma 4 e4b'],
+    ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B'],
   );
   const verifiedResult = simulate(verified, gpu, 8192, { weightBpw: 16, kvBits: 16 });
   const inventedResult = simulate(invented, gpu, 8192, { weightBpw: 16, kvBits: 16 });
