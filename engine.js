@@ -1448,14 +1448,17 @@ export function getOsOverhead(ram) {
 }
 
 // 5:1 인터리브(슬라이딩 윈도우): 로컬 레이어(5/6)는 윈도우만, 글로벌(1/6)은 전체 컨텍스트 KV 유지.
+// Explicit layer_types counts win over the ratio fallback — including 0 global layers
+// (an all-sliding config) and a sliding count below layerCount (linear layers hold no KV,
+// so localLayers is not always layerCount - globalLayers).
 export function slidingSplit(model) {
-  let globalLayers;
-  if (model.globalAttnLayers) {
-    globalLayers = model.globalAttnLayers; // HF config의 full_attention 레이어 수(명시)
-  } else {
-    const ratio = model.slidingPattern ? parseInt(model.slidingPattern.split(':')[0]) : 5;
-    globalLayers = Math.max(1, Math.round(model.layerCount / (ratio + 1)));
+  if (model.globalAttnLayers != null || model.slidingAttnLayers != null) {
+    const globalLayers = model.globalAttnLayers ?? Math.max(0, model.layerCount - model.slidingAttnLayers);
+    const localLayers = model.slidingAttnLayers ?? Math.max(0, model.layerCount - globalLayers);
+    return { globalLayers, localLayers };
   }
+  const ratio = model.slidingPattern ? parseInt(model.slidingPattern.split(':')[0]) : 5;
+  const globalLayers = Math.max(1, Math.round(model.layerCount / (ratio + 1)));
   return { globalLayers, localLayers: model.layerCount - globalLayers };
 }
 
@@ -2839,7 +2842,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   }
 
   // layer_types로 full attention 레이어 수 파악 (하이브리드/슬라이딩 정확도)
-  let fullAttnLayers, globalAttnLayers, linearAttn;
+  let fullAttnLayers, globalAttnLayers, slidingAttnLayers, linearAttn;
   if (Array.isArray(c.layer_types)) {
     const linearCount = c.layer_types.filter((t) => String(t).includes('linear')).length;
     if (linearCount > 0) {
@@ -2860,9 +2863,13 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       };
     }
     const full = c.layer_types.filter((t) => String(t).includes('full')).length;
-    if (full > 0 && full < layerCount) {
-      if (sliding > 0) globalAttnLayers = full; // 슬라이딩: full = 글로벌 레이어
-      else fullAttnLayers = full; // 하이브리드 linear: full만 KV 보유
+    if (sliding > 0) {
+      // Record both counts exactly as declared: full may be 0 (all-sliding), and any
+      // remaining linear layers hold no KV, so neither count can be derived from the other.
+      globalAttnLayers = full;
+      slidingAttnLayers = c.layer_types.filter((t) => String(t).includes('sliding')).length;
+    } else if (full > 0 && full < layerCount) {
+      fullAttnLayers = full; // 하이브리드 linear: full만 KV 보유
     }
   }
 
@@ -2889,12 +2896,12 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
 
   // 슬라이딩 패턴 라벨은 layer_types 실카운트로 유도한다(gcd 약분 sliding:full). 종래엔 슬라이딩이면 무조건 '5:1'
   // (Gemma 4 관례)이라 Laguna(30:10)·Spark(27:9) 같은 3:1 배치에도 '5:1'이 붙었다. 라벨은 표시·감사용이고
-  // KV 계산은 globalAttnLayers(실카운트)를 쓰므로 바이트는 불변. 카운트를 못 얻는 경우(full 0 또는 전층)는
-  // slidingSplit이 실제로 5:1 비율로 나누므로 라벨도 '5:1'을 유지한다 — 계산과 라벨이 어긋나지 않게.
+  // KV 계산은 globalAttnLayers(실카운트)를 쓰므로 바이트는 불변. full이 0인 전층 슬라이딩도
+  // 실카운트 그대로 '1:0'으로 적는다 — '5:1'로 적으면 없는 글로벌 레이어를 광고하게 된다.
   let slidingPattern;
   if (sliding && !mlaKvLoraRank) {
     const slidingCount = Array.isArray(c.layer_types) ? c.layer_types.filter((t) => String(t).includes('sliding')).length : 0;
-    slidingPattern = globalAttnLayers && slidingCount ? slidingPatternLabel(slidingCount, globalAttnLayers) : '5:1';
+    slidingPattern = slidingCount ? slidingPatternLabel(slidingCount, globalAttnLayers ?? 0) : '5:1';
   }
 
   // 파라미터 수: safetensors total_size(저장 dtype 바이트)에서 역산, 없으면 이름 추정
@@ -3124,6 +3131,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     ...(profile?.fields.layerLoops ? { layerLoops: profile.fields.layerLoops } : {}),
     fullAttnLayers: profile?.fields.fullAttnLayers ?? fullAttnLayers,
     globalAttnLayers,
+    slidingAttnLayers,
     linearAttn,
     kvHeads,
     kvHeadDim: headDim,

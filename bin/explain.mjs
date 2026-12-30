@@ -1,7 +1,10 @@
 function attentionBasis(model) {
   const basis = {
     totalLayers: model.layerCount,
-    kvLayers: model.fullAttnLayers ?? model.layerCount,
+    // Parsed sliding configs carry exact counts; linear layers in the same stack hold no KV.
+    kvLayers: model.slidingAttnLayers != null
+      ? (model.globalAttnLayers ?? 0) + model.slidingAttnLayers
+      : model.fullAttnLayers ?? model.layerCount,
     kvHeads: model.kvHeads,
     kvHeadDim: model.kvHeadDim,
     ...(model.layerLoops ? { layerLoops: model.layerLoops } : {}), // totalLayers = 가중치 층 × 바퀴 수
@@ -13,6 +16,7 @@ function attentionBasis(model) {
     return {
       kind: 'hybrid-linear',
       ...basis,
+      ...(model.slidingWindow ? { slidingWindow: model.slidingWindow, slidingLayers: model.slidingAttnLayers, globalLayers: model.globalAttnLayers } : {}),
       linearAttention: {
         layers: model.linearAttn.layers,
         numKHeads: model.linearAttn.numKHeads,
