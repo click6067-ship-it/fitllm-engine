@@ -1914,8 +1914,8 @@ const LLAMACPP_MASK_BYTES = 2;
 const LLAMACPP_KV_BLOCK = 32;
 const LLAMACPP_KV_BLOCK_SCALE = { 8: 34 / 32, 4: 18 / 16 };
 const padCells = (n) => Math.ceil(n / LLAMACPP_PAD) * LLAMACPP_PAD;
-// 문맥이 배치보다 짧으면 배치가 준다: n_ubatch = min(n_ctx, 512) — 256칸짜리 문맥만 해당한다(llama-context.cpp, 같은 커밋)
-const ubatchOf = (cells) => Math.min(LLAMACPP_UBATCH, Math.max(cells, LLAMACPP_PAD));
+// 문맥이 배치보다 짧으면 배치도 그만큼 준다: n_ubatch = min(요청한 토큰 수, 512) — 칸은 그 뒤에 256 단위로 올린다(llama-context.cpp, 같은 커밋)
+const ubatchOf = (ctx) => Math.min(LLAMACPP_UBATCH, Math.max(1, ctx));
 function isSingleDiscreteCard(device) {
   return Boolean(device && device.type === 'gpu' && !device.unifiedMemory && (device.gpuCount || 1) === 1);
 }
@@ -1927,16 +1927,16 @@ function cacheStaysF16(model, kvBits, device) {
   return widths.some((w) => w > 0 && w % LLAMACPP_KV_BLOCK !== 0);
 }
 const cacheBitsOf = (model, kvBits, device) => (cacheStaysF16(model, kvBits, device) ? 16 : kvBits);
-function computeBufferGB(model, cells) {
+function computeBufferGB(model, ctx) {
   const source = model.ggufFileSource?.config; // 카탈로그 행은 GGUF 파일이 나온 config에서 읽는다
   const vocab = model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize;
   const hidden = model.hiddenSize || source?.hidden_size;
   if (!(vocab > 0 && hidden > 0)) return LLAMACPP_COMPUTE_UNKNOWN_GB;
-  return ((vocab + 2 * hidden) * ubatchOf(cells) * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
+  return ((vocab + 2 * hidden) * ubatchOf(ctx) * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
 }
-// 계산 버퍼 + 어텐션 마스크 — cells = 256칸 단위로 올린 문맥
-function oneCardBufferGB(model, cells) {
-  return computeBufferGB(model, cells) + (cells * ubatchOf(cells) * LLAMACPP_MASK_BYTES) / 1024 ** 3;
+// 계산 버퍼 + 어텐션 마스크(256 단위로 올린 칸 × 배치)
+function oneCardBufferGB(model, ctx) {
+  return computeBufferGB(model, ctx) + (padCells(ctx) * ubatchOf(ctx) * LLAMACPP_MASK_BYTES) / 1024 ** 3;
 }
 // 그래픽카드 한 장에서 llama.cpp가 실제로 잡는 KV 바이트 — 문맥은 256칸 단위로, 슬라이딩 층은 창 + 배치를 256칸 단위로 올리고, 캐시 정밀도로
 // 저장하는 원소에만 블록 스케일을 센다(DeepSeek의 FP32 상태·인덱서 작업 공간은 그대로). 판정과 최대 문맥 역산이 같은 함수를 쓴다.
@@ -1959,7 +1959,7 @@ export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
   if (isSingleDiscreteCard(device)) {
     paramOverhead = 0;
     kvOverhead = (oneCardKvBytes(km, ctx, kvBits) - kv.totalBytes) / 1024 ** 3;
-    activationOverhead = oneCardBufferGB(model, padCells(ctx));
+    activationOverhead = oneCardBufferGB(model, ctx);
   } else {
     const paramMem = calcParamMemory(model, quant.weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
     paramOverhead = paramMem * weightOverheadRatio(device);
@@ -1991,16 +1991,16 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const linearStateBytes = calcLinearState(model).totalBytes; // ctx 무관 고정 → 예산에서 먼저 뺀다
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
   const usable = device.memoryGB * 1024 ** 3 * (1 - device.headroomRatio) - paramBytes;
-  if (isSingleDiscreteCard(device)) { // 256칸 단위로 잡히므로 들어가는 칸 묶음 수를 이분 탐색한다 — 판정과 같은 함수
+  if (isSingleDiscreteCard(device)) { // 문맥이 길어질수록 줄지 않는 합이라 들어가는 가장 긴 문맥을 이분 탐색한다 — 판정과 같은 함수
     const room = usable - device.reserveGB * 1024 ** 3 - linearStateBytes;
-    const fits = (blocks) => oneCardKvBytes(km, blocks * LLAMACPP_PAD, kvBits) + oneCardBufferGB(model, blocks * LLAMACPP_PAD) * 1024 ** 3 <= room;
+    const fits = (ctx) => oneCardKvBytes(km, ctx, kvBits) + oneCardBufferGB(model, ctx) * 1024 ** 3 <= room;
     let low = 0;
-    let high = Math.ceil(model.maxContext / LLAMACPP_PAD);
+    let high = model.maxContext;
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
       if (fits(mid)) low = mid; else high = mid - 1;
     }
-    return Math.min(low * LLAMACPP_PAD, model.maxContext);
+    return low;
   }
   const budget = usable - paramBytes * weightOverheadRatio(device) - device.reserveGB * 1024 ** 3 - linearStateBytes;
   if (!(budget > 0)) return 0; // NaN(정밀도 값이 잘못됨)도 0

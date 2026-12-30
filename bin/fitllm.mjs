@@ -143,7 +143,12 @@ if (gpuName) {
     }
     found.push(gr.match);
   }
-  const count = Math.min(Math.max(parseInt(flag('--count'), 10) || 1, 1), 8);
+  const countRaw = flag('--count');
+  if (countRaw != null && !/^[1-8]$/.test(countRaw)) { // 0·x를 1장으로, 9를 8장으로 바꿔 답하지 않는다
+    console.error(`--count must be an integer from 1 to 8 (got "${countRaw}")`);
+    process.exit(2);
+  }
+  const count = countRaw != null ? Number(countRaw) : 1;
   const list = [];
   for (let i = 0; i < count; i++) list.push(...found);
   try {
@@ -179,8 +184,12 @@ if (gpuName) {
 } else { console.error('need --gpu "<name>", --mac <GB>, or --detect'); process.exit(2); }
 
 // ── quant / ctx / kv ──
-const kvRaw = parseInt(flag('--kv'), 10);
-const kvBits = [16, 8, 4].includes(kvRaw) ? kvRaw : 16;
+const kvRaw = flag('--kv');
+if (kvRaw != null && !['16', '8', '4'].includes(kvRaw)) { // 'q8'을 16비트로 바꿔 답하지 않는다
+  console.error(`--kv must be 16, 8 or 4 (got "${kvRaw}")`);
+  process.exit(2);
+}
+const kvBits = kvRaw != null ? Number(kvRaw) : 16;
 const rawQ = flag('--quant');
 
 // --ctx 지정 시 16 이상의 정수만 — 음수/0/비수치는 KV를 0으로 만들어 거짓 FITS와 파싱 불가 영수증을 낸다.

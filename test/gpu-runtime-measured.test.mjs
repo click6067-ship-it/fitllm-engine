@@ -208,19 +208,25 @@ test('압축할 수 없는 캐시: 헤드 폭이 32의 배수가 아니면 llama
   for (const x of LOCAL_MODELS) assert.equal((simulate(x, card('RTX 4090'), 4096, { weightBpw: 4, kvBits: 8 }).structuralAssumptions || []).find((a) => a.id === id), undefined, x.name);
 });
 
-test('256칸짜리 문맥은 배치도 256이다 — n_ubatch = min(n_ctx, 512)', () => {
-  // llama-context.cpp: n_batch = min(n_ctx, n_batch), n_ubatch = min(n_batch, n_ubatch). Qwen 3.6 27B: 어휘 248,320 · 폭 5,120
+test('512토큰보다 짧은 문맥은 배치도 그만큼 짧다 — 배치는 요청한 토큰 수로 줄고, 칸은 그 뒤에 256 단위로 올린다', () => {
+  // llama-context.cpp: n_batch = min(n_ctx, n_batch), n_ubatch = min(n_batch, n_ubatch), 그다음 n_ctx = GGML_PAD(n_ctx, 256).
+  // Qwen 3.6 27B: 어휘 248,320 · 폭 5,120 · 캐시 토큰당 64 KiB
   const m = byName('Qwen 3.6 27B');
   const q = { weightBpw: bpwOf('Q6_K'), kvBits: 16 };
   const ov = (ctx) => calcRuntimeOverhead(m, ctx, q, card('RTX 4090')).activationOverheadGB * GiB;
   const bytes = (batch, cells) => (248320 + 2 * 5120) * batch * 4 + 64 * MiB + cells * batch * 2;
-  assert.equal(ov(256), bytes(256, 256));
-  assert.equal(ov(100), bytes(256, 256));
-  assert.equal(ov(257), bytes(512, 512));
+  for (const [ctx, batch, cells] of [[100, 100, 256], [256, 256, 256], [257, 257, 512], [511, 511, 512], [512, 512, 512], [513, 512, 768]]) {
+    assert.equal(ov(ctx), bytes(batch, cells), `${ctx} tokens`);
+  }
+  // 판정과 최대 문맥도 같은 셈을 쓴다: 512칸 캐시(32 MiB)와 고정분을 뺀 자리를 토큰 하나 몫((어휘 + 2 × 폭) × 4 B + 마스크 512칸 × 2 B)으로 나눈다
   const d = card('RTX 4090', 'linux-display');
-  assert.equal(simulate(m, d, 256, q).verdict, 'tight');
-  assert.equal(simulate(m, d, 257, q).verdict, 'no');
-  assert.equal(calcMaxContext({ ...m, maxContext: 262144 }, { ...d, headroomRatio: 0 }, q), 256);
+  const s = simulate(m, d, 8192, q);
+  const room = (d.memoryGB - d.reserveGB - s.param - s.linearState) * GiB - 32 * MiB - 64 * MiB;
+  const most = Math.floor(room / ((248320 + 2 * 5120) * 4 + 512 * 2));
+  assert.ok(most > 257 && most < 512, String(most));
+  assert.equal(simulate(m, d, most, q).verdict, 'tight');
+  assert.equal(simulate(m, d, most + 1, q).verdict, 'no');
+  assert.equal(calcMaxContext(m, { ...d, headroomRatio: 0 }, q), most);
 });
 
 test('손계산: DeepSeek의 고정 작업 공간·FP32 상태에는 캐시 블록 스케일을 곱하지 않는다', () => {
@@ -266,7 +272,7 @@ test('최대 문맥: 한 장짜리 카드 전부에서 판정과 같은 식을 �
         if (max < 1) { assert.notEqual(simulate(m, d, 1, q).verdict, 'yes', `${m.name} ${g.name}`); continue; }
         assert.equal(simulate(m, d, max, q).verdict, 'yes', `${m.name} @ ${g.name} ${tier}/${kvBits} max ${max}`);
         if (max < m.maxContext) {
-          assert.equal(max % 256, 0, `${m.name} @ ${g.name}: ${max}`); // 256칸 단위로 잡히므로 최대 문맥도 그 단위다
+          assert.ok(max < 512 || max % 256 === 0, `${m.name} @ ${g.name}: ${max}`); // 256칸 단위로 잡히므로 최대 문맥도 그 단위다(배치가 줄어드는 512토큰 미만은 예외)
           assert.notEqual(simulate(m, d, max + 1, q).verdict, 'yes', `${m.name} @ ${g.name} ${tier}/${kvBits} max+1`);
         }
         checked++;

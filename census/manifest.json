@@ -15,8 +15,8 @@
   "source": "https://github.com/click6067-ship-it/fitllm-engine/tree/master/census"
  },
  "sha256": {
-  "census-v1.json": "39d3b010f50c0e2ad7d6002e0ec7816baef1e868fe6b9608c3d8f77c389b8423",
-  "census-v1.csv": "baf00a98eab6c1b00035cab04ed399a6cbc58804b7c99a2f82d374a16f285635"
+  "census-v1.json": "445ca8e875f4d80e924b4190d0f0c934fe4e0167507570939b6ae0ae2bf1bf84",
+  "census-v1.csv": "edf873c7c41f26783e85cb2381f29d0728c46de8ff3b83cc6079493c7a24c543"
  },
  "engine": {
   "name": "fitllm-engine",

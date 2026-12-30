@@ -18,7 +18,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 **What it did.** Setups that run were answered "won't fit", mostly 27B–35B models on 24 GB cards. Qwen3.8-27B with a 64K context used 19.8 GiB on an RTX 4090; FitLLM said 27.2 GiB and "won't fit". In a public set of 220 runs that finished with every layer on one card, 19 were answered "won't fit". Engine 2.21.5 had made this worse in October by raising the weights to the largest public file while the 12% stayed: its notes list Qwen3.6-27B at 32K on a 24 GB card as a new "won't fit", and that setup runs in 17.8 GiB on a card without a display.
 
-**The fix.** For one graphics card the engine now counts what llama.cpp allocates: a compute buffer sized from the model's vocabulary and width, 1 KiB per token for the attention mask, the context rounded up to a multiple of 256 tokens, the 512 extra cells a sliding-window cache keeps for the current batch, and the real size of 8-bit and 4-bit caches (8.5 and 4.5 bits per value).
+**The fix.** For one graphics card the engine now counts what llama.cpp allocates: a compute buffer sized from the model's vocabulary and width, 1 KiB per token for the attention mask (both for the default 512-token batch), the context rounded up to a multiple of 256 tokens, the 512 extra cells a sliding-window cache keeps for the current batch, and the real size of 8-bit and 4-bit caches (8.5 and 4.5 bits per value).
 
 **How it was checked.**
 
@@ -34,7 +34,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 - The compute buffer is at or above the one in 15 public llama.cpp logs, from Llama 3.2 1B to Gemma 3 27B, and within 0.25 GiB of each. Twelve logs are from graphics cards and three from a GB10 and two Jetson boards. They check this one buffer, not whether a setup fits.
 - Of the 220 public one-card runs, 4 are still answered "won't fit" (it was 19). All four are Qwen3.8-27B Q6_K on 24 GB cards, where the file they used is 1.8 GiB smaller than the largest one.
 - The other direction: 51 runs in the same set kept experts in system RAM; the set does not say whether they would have failed without it. None is answered "fits", before or after. 48 are "won't fit", and 3 (gpt-oss-20b on 12 GB cards with a 512-token context) moved to "tight". Data: Local LLM Advisor (localllmadvisor.com), CC BY 4.0, [stored here](test/fixtures/local-llm-advisor-runs-2026-12-30.json).
-- Compared with 2.24.0 over 741,690 combinations of card, model, file type, cache type and context, 27,952 answers changed and none became stricter. Macs, several cards and DGX Spark did not change, except for the two Gemma 4 models in the next section.
+- Compared with 2.24.0 over 741,690 combinations of card, model, file type, cache type and context, 27,952 answers changed and none became stricter. For catalog models, Macs, several cards and DGX Spark did not change, except for the two Gemma 4 models in the next section.
 - One existing conformance vector was wrong for the same reason and changed: Llama 3.1 8B Q4_K_M at 8K on an 8 GB card with Windows, from "won't fit" to "tight".
 
 **What the new number assumes.** llama.cpp, Ollama or LM Studio with flash attention on, the default batch size and one chat slot. llama-server and LM Studio open four slots by default, which costs sliding-window and hybrid models more (about 2.3 GiB for Gemma 4 31B, 0.4 GiB for Qwen3.6-27B); those answers say so. vLLM is not covered.
@@ -56,6 +56,10 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 ### Caches that llama.cpp cannot quantize were counted as quantized
 
 For a pasted Hugging Face model whose attention head width is not a multiple of 32 (OpenLLaMA 3B v2 has 100), FitLLM answered with an 8-bit or 4-bit cache that llama.cpp refuses to start with. It is now counted at 16-bit and the answer says so; the command line refuses the request with exit 2. Catalog models were not affected. Found in the same review.
+
+### Command line: unknown option values were replaced without a word
+
+`--kv q8` was read as a 16-bit cache and `--count 0` as one card, so the answer was for a setup you did not ask about. Both options now stop with exit 2 and list the values they accept. Found in the same review.
 
 ## 2.21.5 — 2026-10-23
 

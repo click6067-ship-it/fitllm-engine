@@ -211,8 +211,9 @@ Total = Parameters (quantization-adjusted)
 **One graphics card (GGUF in llama.cpp, Ollama or LM Studio).** Since 2.25.0 the runtime share is counted from the buffers llama.cpp allocates, not from percentages:
 
 - weights: the GGUF file as described above, nothing added on top;
-- compute buffer: (vocabulary + 2 × hidden size) × 512 tokens (256 when the context is that short) × 4 bytes + a 64 MiB margin, which is 0.26–0.58 GiB for the catalog models (0.8 GiB when a model's vocabulary is unknown);
-- attention mask: 1 KiB per token of context;
+- compute buffer: (vocabulary + 2 × hidden size) × the 512-token batch × 4 bytes + a 64 MiB margin, which is 0.26–0.58 GiB for the catalog models (0.8 GiB when a model's vocabulary is unknown);
+- attention mask: 1 KiB per token of context at that batch size;
+- a context shorter than 512 tokens shrinks the batch, and with it both of these;
 - KV cache: the context rounded up to a multiple of 256 tokens, as llama.cpp does; a sliding-window layer keeps its window plus one 512-token batch, also rounded up to 256;
 - 8-bit and 4-bit caches: their real block size, 8.5 and 4.5 bits per value. llama.cpp cannot quantize the cache of a model whose attention head width is not a multiple of 32, so that one is counted at 16-bit.
 

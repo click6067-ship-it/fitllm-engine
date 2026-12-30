@@ -189,3 +189,22 @@ test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names 
   // 맥(MLX)은 이 제한이 없다
   assert.equal(run('--mac', '32', '--quant', '8', '--kv', '8').status, 0);
 });
+
+// README 계약: 잘못된 입력은 exit 2. '--kv q8'은 말없이 16비트로, '--count 0'은 1장으로 바뀌어 묻지 않은 설정의 답에 exit 0이 나갔다.
+test('--kv and --count stop with exit 2 on a value they do not know', () => {
+  const cli = (...args) => spawnSync(process.execPath, [BIN, 'Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', ...args], { encoding: 'utf8' });
+  for (const [name, bad, message] of [
+    ...['q8', 'true', '5', '0', '-8', '16.5', '8bit'].map((v) => ['--kv', v, `--kv must be 16, 8 or 4 (got "${v}")`]),
+    ...['0', '-1', 'x', '2.5', '9', '2x'].map((v) => ['--count', v, `--count must be an integer from 1 to 8 (got "${v}")`]),
+  ]) {
+    for (const extra of [[], ['--json']]) {
+      const r = cli(name, bad, ...extra);
+      assert.equal(r.status, 2, `${name} ${bad}: ${r.stdout}`);
+      assert.equal(r.stdout, '', `${name} ${bad}: no verdict for a setup nobody asked for`);
+      assert.ok(r.stderr.includes(message), r.stderr);
+    }
+  }
+  const top = spawnSync(process.execPath, [BIN, '--top', '3', '--gpu', 'RTX 4090', '--kv', 'q8'], { encoding: 'utf8' });
+  assert.equal(top.status, 2, top.stdout);
+  for (const ok of [['--kv', '16'], ['--kv', '8'], ['--kv', '4'], ['--count', '1'], ['--count', '8']]) assert.equal(cli(...ok).status, 0, ok.join(' '));
+});
