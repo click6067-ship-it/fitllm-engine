@@ -93,14 +93,17 @@ test('pinned official E2B/E4B configs keep the baseline outputs, the full offici
   const expected = {
     E2B: {
       totalParams: 5.1, pleParams: 2.349, layerCount: 35, kvHeads: 1, globalAttnLayers: 7, slidingPattern: '4:1',
-      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.7263, verdict: 'yes', maxContext: 27456 },
-      gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 8.1263, verdict: 'yes', maxContext: 131072 },
+      // 2.25.0 손계산: 5.1241 + KV 0.123 + 배치 칸 512 × 28층 × 1,024 B = 0.0137 + 계산 버퍼 (262,144 + 1,536 × 2) × 2 KiB + 64 MiB = 0.5684 + 마스크 0.0078 + reserve 0.6 = 6.4370
+      //   최대 문맥: 8 × 0.95 − 5.1241 − 0.5684 − 0.6 = 1.3075 GiB → 1,024칸까지 0.0420, 그 뒤 토큰당 전역 7층 × 2,048 + 마스크 1,024 = 15,360 B
+      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.437, verdict: 'yes', maxContext: 89489 },
+      gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 7.837, verdict: 'yes', maxContext: 131072 },
       apple64: { param: 4.7497, used: 13.6362, verdict: 'yes' },
     },
     E4B: {
       totalParams: 8, pleParams: 2.819, layerCount: 42, kvHeads: 2, globalAttnLayers: 7, slidingPattern: '5:1',
-      gpu3060: { param: 9.6504, kv: 0.2529, pleOffloadGB: 5.2508, used: 11.945, verdict: 'no', maxContext: 0 },
-      gpu4090: { param: 9.6504, pleOffloadGB: 5.2508, used: 13.345, verdict: 'yes', maxContext: 131072 },
+      // 9.6504 + 0.2529 + 배치 칸 512 × 35층 × 2,048 B = 0.0342 + 계산 버퍼 (262,144 + 2,560 × 2) × 2 KiB + 64 MiB = 0.5723 + 0.0078 + 0.6 = 11.1176
+      gpu3060: { param: 9.6504, kv: 0.2529, pleOffloadGB: 5.2508, used: 11.1176, verdict: 'no', maxContext: 0 },
+      gpu4090: { param: 9.6504, pleOffloadGB: 5.2508, used: 12.5176, verdict: 'yes', maxContext: 131072 },
       apple64: { param: 7.4506, used: 16.7358, verdict: 'yes' },
     },
   };
@@ -288,9 +291,9 @@ test('catalog rows and plain GQA are unchanged by the parser guard', () => {
   assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B']); // Qwen4 = n-gram 표(december-models.test.mjs)
   const rows = {
     'Gemma 4 e2b': { totalParams: 5.1, activeParams: 2.3, pleParams: 2.349, layerCount: 35, kvHeads: 1, hiddenSize: 1536,
-      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.6634, verdict: 'yes', maxContext: 33050 } },
+      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.3823, verdict: 'yes', maxContext: 131072 } }, // 카탈로그 행은 KV를 가진 층만 센다(KV 0.0684)
     'Gemma 4 e4b': { totalParams: 8, activeParams: 4.5, pleParams: 2.819, layerCount: 42, kvHeads: 2, hiddenSize: 2560,
-      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 11.8193, verdict: 'no', maxContext: 0 } },
+      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 11.0082, verdict: 'no', maxContext: 0 } },
   };
   for (const [name, { sim: expectedSim, ...fields }] of Object.entries(rows)) {
     const model = LOCAL_MODELS.find((m) => m.name === name);
@@ -361,12 +364,12 @@ test('RED: malformed vocab_size cannot lower the PLE residual-body floor', () =>
     assert.equal(sim.maxContext, 0, `${label} 12GB maxContext`);
   }
   // E2B 공식 체크포인트 + 문자열 vocab_size: 종래 verified true(8GB param 5.1241·verdict yes·pleOffloadGB 4.3754)
-  // → 9.4995 GiB 전체 상주(8GB에서 no). 12GB에서는 전체 상주 5.1B FP16이 기준 사본과 같은 'tight'다 — 차감 0이 요점.
+  // → 9.4995 GiB 전체 상주(8GB에서 no). 12GB에서는 전체 상주 5.1B FP16도 11.04 GiB로 들어간다(2.24.0은 tight) — 차감 0이 요점.
   const e2bString = parseHfConfig('google/gemma-4-E2B-it', { ...subset('E2B'), vocab_size: '262144' }, checkpointBytes('E2B'));
   matchObject(e2bString, { totalParams: 5.1, pleParams: 2.349 }, 'E2B vocab_size="262144"');
   const e2bSim = expectClosedOn12GB(e2bString, 'E2B vocab_size="262144"');
   close(e2bSim.param, 9.4995, 4, 'E2B string 12GB param');
-  assert.equal(e2bSim.verdict, 'tight', 'E2B string 12GB verdict');
+  assert.equal(e2bSim.verdict, 'yes', 'E2B string 12GB verdict');
   assert.equal(simulate(e2bString, gpu3060, 8192, FP16).verdict, 'no', 'E2B string 8GB verdict');
   // 비안전 정수(±2^53)는 임베딩 항이 자릿수째 무너져 기존 체크포인트 자릿수 게이트가 먼저 거부한다(throw) — 수치 fit 없음.
   // E2B의 -1·1.5도 같은 게이트(잔여 body ~1.2B vs 5.1B)에 걸린다. 이 거부는 유지되어야 하며 verified true로 열리면 안 된다.

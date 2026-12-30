@@ -107,9 +107,13 @@ test('verdicts only move toward "won\'t fit": the 2026-10-23 trigger rows', () =
   // 들어간다고 하던 조합 중 공개 파일로는 안 들어가는 것 — 고친 뒤에는 그 파일 기준으로 답한다
   const nexPro = simulate(byName('Nex-N2.5-Pro'), gpu('4× DGX Spark 128GB'), 131072, { weightBpw: tier('Q5_K_M'), kvBits: 16 });
   assert.equal(+(nexPro.param).toFixed(2), 284.62); // bartowski Q5_K_M 305,612,552,288 B (공식 263.47)
-  const gemma31 = simulate(byName('Gemma 4 31b'), gpu('RTX 4090'), 8192, { weightBpw: tier('Q4_K_M'), kvBits: 16 });
+  const gemma31 = simulate(byName('Gemma 4 31b'), gpu('RTX 4090'), 16384, { weightBpw: tier('Q4_K_M'), kvBits: 16 });
   assert.equal(+(gemma31.param).toFixed(2), 18.25); // bartowski Q4_K_M 19,598,489,952 B (공식 17.49, lmstudio 17.40 · unsloth 17.07)
-  assert.equal(gemma31.verdict, 'no');
+  // 2.25.0, 16K: 18.25 + KV(2.03 + 배치 칸 0.39) + 계산 버퍼·마스크 0.60 + Windows reserve 2.0 = 23.27 → 여유 0.73 < 1.2 → 빠듯. 하한이 없으면 22.51 → 넉넉
+  //   (8K는 2.21.5–2.24.0에서 12% 몫 때문에 'no'였다. 같은 구성이 RTX 4090에서 19.49 GiB로 돌았고(fixtures/measured.json) 이제 22.64 'yes'다)
+  assert.equal(gemma31.verdict, 'tight');
+  assert.equal(simulate({ ...byName('Gemma 4 31b'), ggufFileBytes: undefined }, gpu('RTX 4090'), 16384, { weightBpw: tier('Q4_K_M'), kvBits: 16 }).verdict, 'yes');
+  assert.equal(simulate(byName('Gemma 4 31b'), gpu('RTX 4090'), 8192, { weightBpw: tier('Q4_K_M'), kvBits: 16 }).verdict, 'yes');
 });
 
 test('HF live parse inherits the floors only for the exact tensor list, and merges rows that share it', () => {

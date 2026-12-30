@@ -26,6 +26,15 @@ test('test_typed_metric_pairing', () => {
   assert.match(markdown, /verified=2/);
 });
 
+test('whole-card readings taken in another environment are excluded with the reason, not scored against the Windows reserve', () => {
+  const reading = { model: 'A', device: 'GPU', quant: 'Q4', ctx: 8192, measuredPeakGB: 12, unit: 'GiB', measurementKind: 'system_total_peak', evidenceLevel: 'verified', runtime: 'r1 1.0' };
+  const report = buildAccuracyReport(census, [{ ...reading, environment: 'linux-headless' }, { ...reading, environment: 'windows-display' }]);
+  assert.equal(report.included.length, 1);
+  assert.deepEqual(report.excluded.map((e) => e.reason), ['measured on linux-headless; census rows assume windows-display']);
+  // 상주 가중치는 디스플레이 몫과 무관하다
+  assert.equal(buildAccuracyReport(census, [{ ...reading, measurementKind: 'idle_resident', environment: 'linux-headless' }]).included.length, 1);
+});
+
 test('test_public_claim_gate', () => {
   const report = buildAccuracyReport(census, []);
   assert.equal(report.claimGate.allowed, false);

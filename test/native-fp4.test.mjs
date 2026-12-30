@@ -112,7 +112,7 @@ test('GB10 one unit: gpt-oss-120b fits at 4-bit and 8-bit (2.21.4 said 8-bit doe
   assert.ok(structuralAssumptions(m, spark).some((a) => a.id === 'native-fp4-expert-weights'));
 });
 
-test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 still does not; 2.21.4 said tight / no', () => {
+test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 is tight; 2.21.4 said tight / no / no', () => {
   for (const name of ['RTX 4060 Ti 16GB', 'RTX 5060 Ti 16GB']) {
     const d = gpu(name);
     const m = byName('gpt-oss-20b');
@@ -121,11 +121,13 @@ test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 still does not; 2
     const f16 = simulate(m, d, 8192, { weightBpw: tier('FP16'), kvBits: 16 });
     assert.equal(+q4.param.toFixed(2), 10.87); // 2.21.4: 11.91 — bartowski Q4_K_M 11,673,418,816 B
     assert.equal(q4.verdict, 'yes', name); // 2.21.4: tight (15.80 of 16)
-    assert.equal(+q4.used.toFixed(2), 14.64);
+    // 10.87 + KV 0.19 + 배치 칸 640 × 24,576 B = 0.01 + 계산 버퍼 (201,088 + 2,880 × 2) × 2 KiB + 64 MiB = 0.46 + 마스크 0.01 + Windows reserve 2.0 (2.24.0: 14.64)
+    assert.equal(+q4.used.toFixed(2), 13.54);
     assert.equal(+q8.param.toFixed(2), 11.28); // 2.21.4: 20.68 — unsloth Q8_0 12,109,567,168 B
     assert.equal(q8.verdict, 'yes', name); // 2.21.4: no (25.63)
-    assert.equal(+q8.used.toFixed(2), 15.1);
-    assert.equal(f16.verdict, 'no', name); // F16 파일 12.85 GiB + 12% + Windows reserve 2.0 → 16.85
+    assert.equal(+q8.used.toFixed(2), 13.95); // 2.24.0: 15.10
+    assert.equal(+f16.used.toFixed(2), 15.52); // F16 파일 12.85 GiB + 같은 몫 2.67 (2.24.0: 12% 몫 포함 16.85 → no)
+    assert.equal(f16.verdict, 'tight', name);
     assert.ok(calcMaxContext(m, d, { weightBpw: tier('Q4_K_M'), kvBits: 16 }) > 16384);
   }
 });

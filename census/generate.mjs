@@ -9,7 +9,11 @@ import { LOCAL_MODELS, GPUS, MACBOOK_RAM_GROUPS, GPU_QUANTS, gpuDevice, simulate
 // CENSUS_OUT: 결정성 검증(census/check.mjs)이 임시 디렉터리로 재생성할 때 사용. 기본 = 이 디렉터리(커밋 산출물).
 const OUT = process.env.CENSUS_OUT ? process.env.CENSUS_OUT.replace(/\/?$/, '/') : new URL('./', import.meta.url).pathname;
 const measured = JSON.parse(readFileSync(new URL('../fixtures/measured.json', import.meta.url), 'utf8'));
-const measuredMap = new Map(measured.map((m) => [[m.model, m.device, m.quant].join('|'), m]));
+// 같은 모델·장비·양자화 실측이 여럿이면 이 행과 같은 문맥에서 잰 것을 붙인다(없으면 원장의 마지막 것).
+const measuredFor = (model, device, quant, ctx) => {
+  const same = measured.filter((m) => m.model === model && m.device === device && m.quant === quant);
+  return same.find((m) => m.ctx === ctx) || same.at(-1);
+};
 
 const devices = [
   ...GPUS.map((g) => ({ platform: 'gpu', name: g.name, memoryGB: g.vramGB, arg: gpuDevice(g) })),
@@ -24,7 +28,7 @@ for (const m of LOCAL_MODELS) {
       const ctx = Math.min(8192, m.maxContext);
       const s = simulate(m, d.arg, ctx, { weightBpw: q.bpw, kvBits: 16 });
       const maxCtx = calcMaxContext(m, d.arg, { weightBpw: q.bpw, kvBits: 16 });
-      const meas = measuredMap.get([m.name, d.name, q.id].join('|'));
+      const meas = measuredFor(m.name, d.name, q.id, ctx);
       const ov = calcRuntimeOverhead(m, ctx, { weightBpw: q.bpw, kvBits: 16 }, s.device);
       rows.push({
         model: m.name, params_b: m.totalParams, device: d.name, platform: d.platform, memory_gb: d.memoryGB,
@@ -33,7 +37,7 @@ for (const m of LOCAL_MODELS) {
         used_gb: +s.used.toFixed(2),                                        // v1 하위호환 별칭 = predicted_total_to_run_gb
         predicted_total_to_run_gb: +s.used.toFixed(2),                      // 판정 기준: weights+KV+runtime+reserve
         predicted_param_gb: +s.param.toFixed(2),                            // 순수 가중치(양자화 bpw 기준)
-        predicted_resident_weights_gb: +(s.param + ov.paramOverheadGB).toFixed(2), // 상주 가중치 예측(비양자 임베딩 등 +12%) — idle_resident 실측과 비교하는 컬럼
+        predicted_resident_weights_gb: +(s.param + ov.paramOverheadGB).toFixed(2), // 상주 가중치 예측(맥·여러 장·GB10 묶음 +12%, 카드 한 장·GB10 한 대 +0%) — idle_resident 실측과 비교하는 컬럼
         kv_cache_gb: +s.kv.toFixed(2), linear_state_gb: +s.linearState.toFixed(3), runtime_dynamic_gb: +s.rtDyn.toFixed(2), reserve_gb: +s.reserve.toFixed(2),
         free_gb: +s.free.toFixed(2), max_context: maxCtx,
         // 실측 — 타입 없이 예측 옆에 붙이지 않는다(resident 바닥값을 total과 직접 비교하면 오독).
@@ -57,11 +61,11 @@ if (process.env.CENSUS_DATE && !/^\d{4}-\d{2}-\d{2}$/.test(process.env.CENSUS_DA
 const generated = process.env.CENSUS_DATE || new Date().toISOString().slice(0, 10);
 const header = {
   version: 1, schema_version: 2, generated, engine_data: DATA_UPDATED, verdicts: rows.length,
-  assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform; one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
+  assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform (graphics cards: Windows with a display); rows for one graphics card count the buffers llama.cpp allocates (one chat slot, flash attention on, default batch) and GGUF weights at file size; one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
   definitions: {
     predicted_total_to_run_gb: 'Total memory required to RUN: weights + KV cache + linear-attention state + runtime overhead + OS/GPU reserve. This is what the verdict uses. (used_gb is its v1 alias.)',
     linear_state_gb: 'Fixed recurrent state of hybrid linear-attention (Gated DeltaNet) and Mamba2 layers. Unlike KV cache this does NOT grow with context — it is a constant per sequence. Exactly 0 for standard full/sliding attention models.',
-    predicted_resident_weights_gb: 'Predicted resident model weights incl. non-quantized parts (+12% of the quantized weights; one GB10 unit counts GGUF weights at file size, +0%) — compare against idle_resident measurements.',
+    predicted_resident_weights_gb: 'Predicted resident model weights. One graphics card and one GB10 unit count GGUF weights at file size (+0%); Macs, several cards and GB10 clusters add 12% for non-quantized parts — compare against idle_resident measurements.',
     measurement_kind: 'What the measured number is: idle_resident (resident weights floor, e.g. oMLX actual_size) / load_peak / generation_peak / system_total_peak / allocation_floor (the runtime\'s own logged allocations or a per-process nvidia-smi snapshot — a floor without OS share, CUDA context or host memory the source does not show). Only system_total_peak is directly comparable to predicted_total_to_run_gb; idle_resident readings SHOULD be lower than the total — that is not a prediction error.',
     measurement_match: 'same_ctx = measured at this row’s ctx; different_ctx = measured under a different context length (KV portion not directly comparable).',
     units: 'Predicted *_gb columns are GiB-based (1024³), matching nvidia-smi/Activity Monitor style labels; measured_unit records the measurement’s own unit if reported.',
@@ -157,8 +161,8 @@ ${minDevice}
 
 ## Full data
 
-- [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus ~12% runtime weight overhead** (non-quantized parts, buffers; none on one GB10 unit, where GGUF weights count at file size) — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
-- **Measurements are typed** (from [\`fixtures/measured.json\`](../fixtures/README.md), community PRs): \`measurement_kind\` says what was measured. \`idle_resident\` readings (e.g. oMLX \`actual_size\`) are a resident-weights **floor** — compare them to \`predicted_resident_weights_gb\`, not to the total; only \`system_total_peak\` is comparable to \`predicted_total_to_run_gb\`. An idle_resident value below the predicted total is expected, not an over-prediction. Ledger holds ${measured.length} entr${measured.length === 1 ? 'y' : 'ies'}; ${(() => { const j = rows.filter((r) => r.measured_peak_gb != null).length; return `${j} join this census (exact model+device+quant match required — the rest cover models/devices outside the catalog or carry unconfirmed attribution)`; })()}.
+- [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus ~12% runtime weight overhead** on Macs, several cards and GB10 clusters (none on one graphics card or one GB10 unit, where GGUF weights count at file size) — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
+- **Measurements are typed** (from [\`fixtures/measured.json\`](../fixtures/README.md), community PRs): \`measurement_kind\` says what was measured. \`idle_resident\` readings (e.g. oMLX \`actual_size\`) are a resident-weights **floor** — compare them to \`predicted_resident_weights_gb\`, not to the total; only \`system_total_peak\` is comparable to \`predicted_total_to_run_gb\` (the RTX 4090 readings were taken on Linux with no display attached; these rows budget 2.0 GB for Windows with a display, 1.4 GB more). An idle_resident value below the predicted total is expected, not an over-prediction. Ledger holds ${measured.length} entr${measured.length === 1 ? 'y' : 'ies'}; ${(() => { const j = rows.filter((r) => r.measured_peak_gb != null).length; return `${j} join this census (exact model+device+quant match required — the rest cover models/devices outside the catalog or carry unconfirmed attribution)`; })()}.
 ${pleDisclosure}${ngramDisclosure}${gb10Disclosure}${clusterDisclosure}${dsDisclosure}
 All figures are estimates; real usage varies with runtime, driver and OS state. Verdicts: ✅ fits comfortably · ⚠️ tight · ❌ won't fit.
 `;

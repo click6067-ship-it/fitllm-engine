@@ -20,11 +20,11 @@ export const MODELS = [
     // Exact tensor count: HF API at pinned revision; 30B-A3B class corroboration: official model card.
     // https://huggingface.co/api/models/zai-org/GLM-4.7-Flash/revision/7dd20894a642a0aa287e9827cb1a1f7f91386b67
     // https://huggingface.co/zai-org/GLM-4.7-Flash
-    totalParams: 31.2, activeParams: 3, layerCount: 47, kvHeads: 20, kvHeadDim: 256, attnHeads: 20, hiddenSize: 2048,
+    totalParams: 31.2, activeParams: 3, layerCount: 47, kvHeads: 20, kvHeadDim: 256, attnHeads: 20, hiddenSize: 2048, vocabSize: 154880,
     numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 202752, benchmarks: null,
     desc: 'MoE · MLA · ~31B / ~3B active · 64 experts(top-4) · 압축 KV(576/tok/layer) · 최대 202K' }, // config.json: zai-org/GLM-4.7-Flash
   { name: 'GLM-5.2', group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
-    totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144,
+    totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit)' }, // config.json+index(1.5TB÷2 bf16): zai-org/GLM-5.2
 
@@ -134,7 +134,7 @@ export const MODELS = [
   },
   // --- Qwen3.5 하이브리드 linear (AgentWorld) — 40레이어 중 full 10 + linear 30(DeltaNet), KV는 full 10만 ---
   { name: 'Qwen-AgentWorld-35B-A3B', group: 'Qwen3.5', added: '2026-07-09', tags: ['moe'],
-    totalParams: 34.7, activeParams: 3.0, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048,
+    totalParams: 34.7, activeParams: 3.0, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048, vocabSize: 248320,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config.json linear_* 필드
     numExperts: 256, expertsPerToken: 8, maxContext: 262144, benchmarks: null,
     desc: 'MoE · ~34.7B / ~3B active · 하이브리드(full 10 + linear 30) · KV는 10레이어만 · 최대 256K' }, // config.json+index: Qwen/Qwen-AgentWorld-35B-A3B
@@ -283,7 +283,7 @@ export const MODELS = [
     ggufFileSource: { parameters: { BF16: 3212749824 }, config: { num_hidden_layers: 28, hidden_size: 3072, intermediate_size: 8192, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 128256, tie_word_embeddings: true } }, // meta-llama/Llama-3.2-3B-Instruct@0cb88a4 수 · config는 gated라 unsloth/Llama-3.2-3B-Instruct@006f5dc 미러(같은 수)
     desc: 'Dense · 3.2B · 28레이어 · GQA(24/8) · 최대 128K' }, // meta-llama/Llama-3.2-3B-Instruct (gated) ↔ unsloth 미러
   { name: 'Llama-3.1-8B-Instruct', group: 'Llama', added: '2026-07-09', tags: ['dense'],
-    totalParams: 8.0, activeParams: 8.0, layerCount: 32, kvHeads: 8, kvHeadDim: 128, attnHeads: 32, hiddenSize: 4096,
+    totalParams: 8.0, activeParams: 8.0, layerCount: 32, kvHeads: 8, kvHeadDim: 128, attnHeads: 32, hiddenSize: 4096, vocabSize: 128256,
     maxContext: 131072, benchmarks: null,
     desc: 'Dense · 8.0B · 32레이어 · GQA(32/8) · 최대 128K' }, // meta-llama/Llama-3.1-8B-Instruct (gated) ↔ unsloth/Meta-Llama-3.1-8B-Instruct 미러
 
@@ -438,6 +438,7 @@ export const MODELS = [
     kvHeadDim: 256,
     attnHeads: 64,
     hiddenSize: 8192,
+    vocabSize: 248320,
     linearAttn: { layers: 69, numKHeads: 16, numVHeads: 128, headKDim: 128, headVDim: 128, convKernel: 4 }, // 모델카드 "128 for V, 16 for QK, Head Dim 128"
     numExperts: 512,
     expertsPerToken: 10, // 모델카드 "10 Routed + 1 Shared"
@@ -601,7 +602,7 @@ export const MODELS = [
   //  벤치마크 미기입(엔진 원칙). ?m= 인덱스 26 — append-only, 표시 순서는 MODEL_GROUP_ORDER('GLM').
   // ==========================================================================
   { name: 'GLM-5.3', group: 'GLM', added: '2026-09-06', tags: ['moe', 'mla'],
-    totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144,
+    totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     officialParams: 744, // HF 카드(@aca966e)엔 미기재 · 공식 GitHub 모델 표 "GLM-5.3 | 744B-A40B" — https://github.com/zai-org/GLM-5/blob/83c03d317378f86f0a012f7c4cd48b6243c7e69b/README.md · AWS Bedrock 모델 카드 "744B total parameters" — https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-3.html (저장 텐서 753B는 MTP 층 포함)
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit) · GLM-5.2와 같은 base(post-training만 차이)' },
@@ -836,7 +837,7 @@ export const MODELS = [
   {
     name: 'Muse Spark Open', group: 'Muse', added: '2026-10-18', tags: ['moe', 'vlm'],
     aliases: ['Muse-Spark-Open-816B-A42B', 'meta-models/Muse-Spark-Open-816B-A42B'],
-    totalParams: 822.0, activeParams: 42, layerCount: 62, kvHeads: 16, kvHeadDim: 64, attnHeads: 128, hiddenSize: 8192,
+    totalParams: 822.0, activeParams: 42, layerCount: 62, kvHeads: 16, kvHeadDim: 64, attnHeads: 128, hiddenSize: 8192, vocabSize: 202048,
     officialParams: 816, // 모델카드 "816B total / 42B active"(원본 gated, 미러 사본) — https://huggingface.co/unsloth/Muse-Spark-Open-816B-A42B/blob/49cade7b0c6ed297f0434229ac67eea5f9ae1220/README.md · 공식 레포 ID …-816B-A42B
     numExperts: 256, expertsPerToken: 8, maxContext: 1048576,
     slidingWindow: 2048, slidingPattern: '23:8', globalAttnLayers: 16, // layer_types: sliding 46 : full 16
@@ -916,7 +917,7 @@ export const MODELS = [
   // https://huggingface.co/sarvamai/sarvam-105b-1711-bf16/blob/a57c9d7a039433d097809c065ab6e71890950fd5/README.md
   {
     name: 'Sarvam-105B-1711-BF16', group: 'Sarvam', added: '2026-11-28', tags: ['moe'], aliases: ['sarvamai/sarvam-105b-1711-bf16'], officialParams: 105,
-    totalParams: 106.031767424, activeParams: 10.3, layerCount: 32, kvHeads: 64, kvHeadDim: 192, attnHeads: 64, hiddenSize: 4096,
+    totalParams: 106.031767424, activeParams: 10.3, layerCount: 32, kvHeads: 64, kvHeadDim: 192, attnHeads: 64, hiddenSize: 4096, vocabSize: 262144,
     maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
     benchmarks: null, desc: 'MoE · BF16 source with compressed MLA (512+64) · excludes optional DSpark draft · 160K',
   },
@@ -1681,6 +1682,10 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'native-fp4-expert-weights',
     statement: 'This release ships its expert weights in FP4 (4-bit E2M1 values plus one E8M0 scale per 32, 4.25 bits — the MXFP4 layout). At any weight precision above 4.25 bits they are counted at that shipped size, because llama.cpp GGUF builds (native MXFP4 type) and MLX MXFP4 builds keep them as released; only the other weights follow the chosen quantization. The weights are never counted below the largest public GGUF file of the chosen tier where those are known (gpt-oss), and otherwise never below the released checkpoint itself. Builds that re-expand the experts to 8 or 16 bits are larger without adding precision and are not what this counts; below 4.25 bits the experts are counted at the chosen precision.',
   }),
+  slidingOneSlot: Object.freeze({
+    id: 'sliding-window-one-slot',
+    statement: 'The sliding-window cache is counted for one chat slot: the window plus one 512-token batch, which is what llama.cpp allocates with -np 1 and what Ollama uses by default. llama-server and LM Studio open four slots by default and then keep four windows (about 2.3 GiB more for Gemma 4 31B at 16-bit). If memory is short, start llama-server with -np 1 or set Max Concurrent Predictions to 1 in LM Studio.',
+  }),
   mtp: Object.freeze({
     id: 'mtp-ordinary-generation',
     statement: 'KV memory assumes ordinary non-speculative generation; an MTP draft context is not included.',
@@ -1711,6 +1716,18 @@ function pleDeductionApplies(device) {
   return Boolean(device && device.type === 'gpu' && !device.unifiedMemory);
 }
 
+// 대화 슬롯 수가 판정을 바꿀 만한 모델인가 — 네 슬롯(llama-server --parallel auto = 4 · LM Studio 기본 4)은 창 3개를 더 잡는다.
+// 16비트에서 그 몫이 0.25 GiB(24GB 카드의 1%)를 넘을 때만 전제로 밝힌다(gpt-oss 창 128칸은 0.01 GiB라 소음일 뿐이다).
+//   https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/tools/server/server.cpp (n_parallel = 4, kv_unified = true)
+//   https://lmstudio.ai/docs/app/advanced/parallel-requests ("By default, Max Concurrent Predictions is set to 4")
+//   https://github.com/ollama/ollama/blob/16d307bab08134bb7c56d7b13aee7c225b4172b7/server/sched.go (numParallel = max(OLLAMA_NUM_PARALLEL, 1))
+const SLOT_PREMISE_MIN_GB = 0.25;
+function slotCountMatters(model, device) {
+  if (!isSingleDiscreteCard(device) || !(model.slidingWindow > 0) || model.compressedKv || model.mlaKvLoraRank) return false;
+  const threeWindows = 2 * model.kvHeads * model.kvHeadDim * 2 * slidingSplit(model).localLayers * model.slidingWindow * 3;
+  return threeWindows / 1024 ** 3 > SLOT_PREMISE_MIN_GB;
+}
+
 export function structuralAssumptions(model, device) {
   const result = [];
   if (model.mlaKvLoraRank) result.push(STRUCTURAL_ASSUMPTIONS.mla);
@@ -1720,6 +1737,7 @@ export function structuralAssumptions(model, device) {
     result.push(model.pleKind === 'ngram' ? STRUCTURAL_ASSUMPTIONS.pleNgram : STRUCTURAL_ASSUMPTIONS.ple);
   }
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
+  if (slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.slidingOneSlot);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
   if (device?.unifiedMemory) result.push(STRUCTURAL_ASSUMPTIONS.unified);
   if (device?.clusterUnits > 1) result.push(STRUCTURAL_ASSUMPTIONS.cluster);
@@ -1836,7 +1854,7 @@ export function calcParamMemory(model, bits, device) {
   return { totalGB: baseTotalGB * multiplier, activeGB: baseActiveGB ? baseActiveGB * multiplier : null };
 }
 
-// 런타임 오버헤드: 양자화 메타(12%) + KV 블록 padding(15%) + 활성화 버퍼 + 고정 2GB
+// 런타임 오버헤드 — 그래픽카드 한 장은 llama.cpp가 잡는 버퍼(아래 2.25.0), 그 밖은 양자화 메타(12%) + KV 블록 padding(15%) + 활성화 버퍼 + 고정 2GB
 // ⚠ 이 상수들을 특정 숫자에 맞추려 하지 말 것. 예전 주석은 'Qwen3.6 35B @130K @8bit →
 // 이론 43GB, 실제 ~54GB'라고 적었으나 그 '실제 54GB'를 뒷받침하는 측정 픽스처가 없고
 // (system_total_peak 0행), 엔진은 그 시나리오에서 49.94 GiB를 낸다. 2026-09-03 조사: 54는
@@ -1850,19 +1868,83 @@ export function calcParamMemory(model, bits, device) {
 // KV padding 15%·활성화 몫·reserve의 런타임 2 GiB는 그대로 둔다(호스트 쪽 버퍼·CUDA 컨텍스트는 위 로그에 안 잡힌다).
 // 근거 범위 = flash attention을 켠 llama.cpp·Ollama(둘 다 기본값 auto: llama.cpp common/common.h flash_attn_type,
 //   ollama llm/llama_server.go LlamaServerFlashAttention). flash attention을 끈 경로(KQ 점수 전체 보유)·vLLM은 전제 문구로 밝힌다.
-// 디스크리트 GPU·맥·GB10 클러스터(vLLM·TensorRT-LLM)는 실측이 없어 12%를 유지한다.
+// 여러 장(디스크리트)·맥·GB10 클러스터(vLLM·TensorRT-LLM)는 비교할 실측이 모자라 12%·15%를 유지한다.
 const WEIGHT_OVERHEAD_RATIO = 0.12;
-function weightOverheadRatio(device) {
-  return device?.unifiedMemory && clusterUnitsOf(device) === 1 ? 0 : WEIGHT_OVERHEAD_RATIO;
+const KV_OVERHEAD_RATIO = 0.15;
+const ACTIVATION_GB_PER_TOKEN = 0.00003;
+//
+// 그래픽카드 한 장(GGUF · llama.cpp 계열) — 2.25.0부터 비율로 얹지 않고 llama.cpp가 실제로 잡는 버퍼를 센다. 2.24.0까지의 12%·15%·토큰당
+// 31.5 KiB는 근거가 없었고, RTX 4090에서 19.79 GiB로 돈 Qwen3.8-27B 64K를 27.23 GiB "안 맞음"이라고 답했다.
+//  · 가중치 몫 0: GGUF 파일 크기가 블록 스케일·비양자 텐서를 이미 담고 있다.
+//  · 계산 버퍼 (어휘 + 폭 × 2) × ubatch 512 × 4 B + 64 MiB: 배치 전체의 출력 점수(F32)와 그 입력 두 장이 버퍼의 최고점이다(llama-context.cpp
+//      n_outputs_pp = min(n_tokens, n_outputs_max), 기본값 = 배치 전체). 공개 로그와 소수점까지 맞는다 — Llama 3.1 8B 258.5 MiB = (128,256 + 4,096) × 2 KiB,
+//      Qwen3.6-27B 505.0 = (248,320 + 5,120 × 2) × 2 KiB. 64 MiB는 구조별 나머지(최대 18 MiB, #23546)를 덮는 여유다. 로그 15건 = test/gpu-runtime-measured.test.mjs.
+//      어휘나 폭을 모르는 구조는 로그의 최댓값 804.02 MiB(https://github.com/ggml-org/llama.cpp/issues/23094)를 올린 0.8 GiB로 센다.
+//  · 어텐션 마스크: 문맥 × ubatch 512 × F16 2 B = 토큰당 1 KiB(flash attention 켬). 실측 기울기: Qwen3.6-27B 65 KiB/토큰 = KV 64 + 1.
+//      2026-05-29 이전 빌드는 마스크를 F32로 들고 F16 사본을 더 만든다(토큰당 3 KiB, https://github.com/ggml-org/llama.cpp/pull/23764) — 어휘가 작은 모델의
+//      256K 문맥이면 0.2 GiB쯤 더 쓴다(#19345).
+//  · KV 덧붙는 몫 = 실제 칸·형식의 차이만: 슬라이딩 층은 창이 아니라 PAD(창 + ubatch, 256)칸을 잡고(Gemma 4 31B 1,536칸 = 1,200 MiB —
+//      아래 증거 묶음의 메모리 부족 로그와 같은 값), 8비트·4비트 캐시는 Q8_0(32원소 34 B)·Q4_0(18 B) 블록이다.
+//      https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/src/llama-kv-cache-iswa.cpp (size_swa)
+//      https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/src/llama-graph.cpp (kq_mask)
+//      https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/src/llama-context.cpp (n_outputs_pp)
+//      https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/ggml/src/ggml-common.h (block_q8_0 · block_q4_0)
+//      https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/common/common.h (n_ubatch 512 · n_parallel 1 · flash_attn auto)
+//  · 실측: RTX 4090 12건(원본 로그로 재계산, fixtures/measured.json) + 공개 실행 271건(test/fixtures/local-llm-advisor-runs-2026-12-30.json).
+// 대화 슬롯 하나 기준이다 — 여러 슬롯이면 슬라이딩 캐시가 슬롯마다 창 하나씩 늘어난다(전제 sliding-window-one-slot).
+const LLAMACPP_UBATCH = 512;
+const LLAMACPP_KV_PAD = 256;
+const LLAMACPP_COMPUTE_MARGIN_GB = 64 / 1024;
+const LLAMACPP_COMPUTE_UNKNOWN_GB = 0.8;
+const LLAMACPP_MASK_GB_PER_TOKEN = (LLAMACPP_UBATCH * 2) / 1024 ** 3;
+const LLAMACPP_KV_BLOCK_SCALE = { 8: 34 / 32, 4: 18 / 16 };
+function isSingleDiscreteCard(device) {
+  return Boolean(device && device.type === 'gpu' && !device.unifiedMemory && (device.gpuCount || 1) === 1);
+}
+function computeBufferGB(model) {
+  const source = model.ggufFileSource?.config; // 카탈로그 행은 GGUF 파일이 나온 config에서 읽는다
+  const vocab = model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize;
+  const hidden = model.hiddenSize || source?.hidden_size;
+  if (!(vocab > 0 && hidden > 0)) return LLAMACPP_COMPUTE_UNKNOWN_GB;
+  return ((vocab + 2 * hidden) * LLAMACPP_UBATCH * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
+}
+// 런타임 몫의 단일 진실원 — 판정(calcRuntimeOverhead)과 최대 문맥 역산(calcMaxContext)이 같은 항을 쓴다.
+//   kvExtra = 구조 KV에 덧붙는 비율 · slidingCells = 슬라이딩 층이 잡는 최대 칸 수(null = 창 그대로) · *GB = GiB
+function runtimeTerms(model, kvBits, device) {
+  if (isSingleDiscreteCard(device)) {
+    const window = model.slidingWindow || 0;
+    return {
+      weightRatio: 0,
+      kvExtra: (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1) - 1,
+      slidingCells: window > 0 ? Math.ceil((window + LLAMACPP_UBATCH) / LLAMACPP_KV_PAD) * LLAMACPP_KV_PAD : null,
+      baseGB: computeBufferGB(model),
+      perTokenGB: LLAMACPP_MASK_GB_PER_TOKEN,
+    };
+  }
+  return {
+    weightRatio: device?.unifiedMemory && clusterUnitsOf(device) === 1 ? 0 : WEIGHT_OVERHEAD_RATIO,
+    kvExtra: KV_OVERHEAD_RATIO,
+    slidingCells: null,
+    baseGB: 0,
+    perTokenGB: ACTIVATION_GB_PER_TOKEN,
+  };
+}
+// 슬라이딩 층이 창 밖에 더 잡는 칸(배치 몫)의 바이트 — calcKVCache는 구조 값(창)까지만 센다.
+function slidingBatchBytes(model, ctx, kvBits, terms) {
+  if (terms.slidingCells === null || !model.kvHeads || !model.kvHeadDim || !model.layerCount || model.compressedKv || model.mlaKvLoraRank) return 0;
+  const cells = Math.min(ctx, terms.slidingCells) - Math.min(ctx, model.slidingWindow);
+  return 2 * model.kvHeads * model.kvHeadDim * (kvBits / 8) * slidingSplit(model).localLayers * cells * (1 + terms.kvExtra);
 }
 export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
   ctx = Math.max(0, Math.floor(Number(ctx)) || 0); // 음수/NaN 가드 (활성화 버퍼 ctx 비례)
   const { weightBpw, kvBits } = toQuant(bitsOrQuant); // weight↔KV 분리(GGUF: KV padding이 weight bpw 오염 금지)
   const paramMem = calcParamMemory(model, weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
-  const kvMem = calcKVCache(clusterKvModel(model, device), ctx, kvBits).totalGB; // 클러스터: 복제된 KV까지
-  const paramOverhead = paramMem * weightOverheadRatio(device);
-  const kvOverhead = kvMem * 0.15;
-  const activationOverhead = ctx * 0.00003 * clusterUnitsOf(device); // 활성화 버퍼는 대마다 생긴다
+  const km = clusterKvModel(model, device); // 클러스터: 복제된 KV까지
+  const kvMem = calcKVCache(km, ctx, kvBits).totalGB;
+  const terms = runtimeTerms(model, kvBits, device);
+  const paramOverhead = paramMem * terms.weightRatio;
+  const kvOverhead = kvMem * terms.kvExtra + slidingBatchBytes(km, ctx, kvBits, terms) / 1024 ** 3;
+  const activationOverhead = terms.baseGB + ctx * terms.perTokenGB * clusterUnitsOf(device); // 활성화 버퍼는 대마다 생긴다
   // GPU는 고정 reserve가 device.envReserveGB로 분리됨 → 런타임 fixed=0 (simulate의 rtDyn과 일치, 이중차감 금지)
   const fixedOverhead = device && device.type === 'gpu' ? 0 : 2.0;
   return {
@@ -1884,15 +1966,16 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const quantMultiplier = quantAdjustOf(model, weightBpw);
   const paramBytes = weightBytes(model, weightBpw, device) * quantMultiplier; // PLE: GPU면 상주분만 · Engram FP8 하한 · 출시 FP4 상한
   const linearStateBytes = calcLinearState(model).totalBytes; // ctx 무관 고정 → 예산에서 먼저 뺀다
+  const terms = runtimeTerms(model, kvBits, device); // calcRuntimeOverhead와 같은 항
   const budget =
-    device.memoryGB * 1024 ** 3 * (1 - device.headroomRatio) - paramBytes - paramBytes * weightOverheadRatio(device) - device.reserveGB * 1024 ** 3 - linearStateBytes;
+    device.memoryGB * 1024 ** 3 * (1 - device.headroomRatio) - paramBytes - paramBytes * terms.weightRatio - device.reserveGB * 1024 ** 3 - linearStateBytes - terms.baseGB * 1024 ** 3;
   if (budget <= 0) return 0;
-  const overhead = 1.15; // KV 블록 할당 padding
+  const overhead = 1 + terms.kvExtra; // KV 블록 할당 padding
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
   const perLocal = 2 * km.kvHeads * km.kvHeadDim * kbpe * overhead;
   const perGlobal = 2 * (km.globalKvHeads || km.kvHeads) * (km.globalHeadDim || km.kvHeadDim) * kbpe * overhead;
   if (perLocal <= 0) return 0;
-  const actPerTok = 0.00003 * 1024 ** 3 * clusterUnitsOf(device); // 활성화 버퍼(simulate와 동일) — ctx 비례라 토큰당 비용에 포함, 클러스터는 대마다
+  const actPerTok = terms.perTokenGB * 1024 ** 3 * clusterUnitsOf(device); // 활성화 버퍼(simulate와 동일) — ctx 비례라 토큰당 비용에 포함, 클러스터는 대마다
 
   // DeepSeek-V4 계열: 고정분(창·압축기 상태)을 먼저 빼고 토큰당 비용으로 나눈다 (calcKVCache 압축 분기와 동일 식)
   if (model.compressedKv) {
@@ -1910,7 +1993,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
 
   if ((model.slidingWindow || 0) > 0) {
     const { globalLayers, localLayers } = slidingSplit(model);
-    const w = model.slidingWindow;
+    const w = terms.slidingCells ?? model.slidingWindow; // 로컬 층이 자라는 구간의 끝(한 장: 창 + 배치)
     const perTokWithin = perLocal * localLayers + perGlobal * globalLayers; // ctx ≤ window: 전 레이어 증가
     const baseWithAct = (perTokWithin + actPerTok) * w; // 윈도우 내 KV + 활성화
     if (budget <= baseWithAct) {
@@ -3138,6 +3221,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     globalHeadDim: c.global_head_dim || undefined,
     attnHeads,
     hiddenSize: c.hidden_size,
+    ...(Number.isSafeInteger(c.vocab_size) && c.vocab_size > 0 ? { vocabSize: c.vocab_size } : {}), // 계산 버퍼(computeBufferGB)
     numExperts,
     expertsPerToken,
     mlaKvLoraRank,
@@ -3295,4 +3379,4 @@ export const DATA_UPDATED = '2026-12';
 
 // 이 엔진 스냅샷의 버전 — package.json version과 같이 올린다.
 // 소비처(v2 영수증 /api/r 등)가 자기 package.json 버전을 엔진 버전으로 표시하던 드리프트를 막는 단일 출처.
-export const ENGINE_VERSION = '2.24.0';
+export const ENGINE_VERSION = '2.25.0';

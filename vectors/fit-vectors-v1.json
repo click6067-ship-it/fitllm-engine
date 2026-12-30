@@ -1,6 +1,6 @@
 {
-  "version": "1.11.0",
-  "generated": "2026-10-23",
+  "version": "1.12.0",
+  "generated": "2026-12-30",
   "source": "Derived independently from official HuggingFace config.json values; pinned by fitllm unit tests. An implementation conforms if every vector passes.",
   "vectors": [
     {
@@ -149,7 +149,8 @@
       "ctx": 8192,
       "weightBpw": 4.8944,
       "kvBits": 16,
-      "expect": "no"
+      "expect": "tight",
+      "note": "weights 8.0e9 x 4.8944 / 8 B = 4.56 GiB + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + compute buffer (vocabulary 128,256 + 2 x width 4,096) x 512 x 4 B + 64 MiB = 0.32 + mask 0.008 + reserve 2.0 = 7.89 of 8 -> tight. Until 1.11.0 this anchor said no: 12% of the weights, 15% of the KV and 0.00003 GiB per token gave 8.50"
     },
     {
       "id": "v-e2b-ple-fp16-3060-8gb-headless",
@@ -538,6 +539,66 @@
       "kvBits": 16,
       "expect": "tight",
       "note": "weights = max(283.467841536e9 shipped FP4 experts x 4.25 / 8 + (290.9e9 - 283.467841536e9) x 8.5008 / 8 = 147.61, released checkpoint 159,617,149,040 B = 148.66) = 148.66 GiB + KV 1.4616 GiB per unit (incl. the 0.5 GiB indexer workspace) x 2 units (the single KV head, the compressed caches and the workspace are per tensor-parallel rank) = 2.92 + overhead (0.12 x weights 17.84 + 0.15 x KV 0.44 + 147456 x 0.00003 x 2 units 8.85) 27.12 + reserve 2 x 13.31 = 205.32 -> free 50.68 < 51.2 headroom -> tight. Counting the KV once gives free 52.36 -> yes; the Q8_0 average on all 290.9e9 weights gives no (361.26 of 256)"
+    },
+    {
+      "id": "v-qwen38-27b-4090-q4-64k",
+      "kind": "verdict",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": "tight",
+      "note": "one graphics card, llama.cpp buffers instead of percentages: weights = largest public Q4_K_M file 19,095,766,304 B = 17.78 GiB with nothing added + KV 16 full-attention layers x 2 x 4 heads x 256 x 2 B x 65,536 tokens = 4.00 + linear state 0.14 + compute buffer (vocabulary 248,320 + 2 x width 5,120) x 512 x 4 B + 64 MiB = 0.556 + attention mask 65,536 x 512 x 2 B = 0.0625 + reserve 0.6 = 23.15 of 24 -> free 0.85 < 1.2 headroom -> tight. Measured on this card: 20,266 MiB = 19.79 GiB with a 15.93 GiB file (fixtures/measured.json). Adding 12% of the weights, 15% of the KV and 0.00003 GiB per token gives 27.23 -> no; no compute buffer at all gives 22.53 -> yes"
+    },
+    {
+      "id": "v-gemma31b-4090-q4-64k-kv8",
+      "kind": "verdict",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 8,
+      "expect": "yes",
+      "note": "weights = largest public Q4_K_M file 19,598,489,952 B = 18.25 GiB + KV 2.89 (global 2.5 + local window 1,024 cells 0.39) + sliding batch cells 512 x 409,600 B = 0.195 and the Q8_0 cache block scale (34 bytes per 32 elements, x 1.0625), together 0.39 + compute buffer (vocabulary 262,144 + 2 x width 5,376) x 512 x 4 B + 64 MiB = 0.583 + mask 0.0625 + reserve 0.6 = 22.78 of 24 -> free 1.22 >= 1.2 headroom -> yes. Measured on this card: 21,956 MiB = 21.44 GiB. A flat 0.8 GiB buffer gives 22.99 -> tight; the old percentages give 26.33 -> no"
+    },
+    {
+      "id": "v-gemma31b-4090-q4-64k-f16",
+      "kind": "verdict",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": "no",
+      "note": "the run that failed: llama.cpp b10453 could not allocate the 1,200 MiB sliding cache (50 layers x 2 x 16 heads x 256 x 2 B x (1,024 window + 512 batch) = 1,258,291,200 B) on an RTX 4090. 18.25 + KV 5.78 + batch cells 0.39 + compute buffer 0.583 + mask 0.0625 + reserve 0.6 = 25.67 of 24 -> no"
+    },
+    {
+      "id": "v-gemma31b-5090-q6k-256k-kv4",
+      "kind": "verdict",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 5090",
+        "env": "linux-headless"
+      },
+      "ctx": 262144,
+      "weightBpw": 6.5633,
+      "kvBits": 4,
+      "expect": "no",
+      "note": "the Q4_0 cache keeps an 18-byte block per 32 elements, so a 4-bit cache is 4.5 bits: weights = largest public Q6_K file 24.89 GiB + KV 5.20 x 1.125 = 5.85 + batch cells 0.11 + compute buffer 0.583 + mask 0.25 + reserve 0.6 = 32.28 of 32 -> no. Counting exactly 4 bits gives 31.62 -> tight"
     }
   ]
 }

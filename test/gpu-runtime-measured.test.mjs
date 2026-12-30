@@ -1,0 +1,209 @@
+// 그래픽카드 한 장 — 공개 실측이 회귀 기준이다 (2.25.0 보정).
+// 2.24.0까지는 가중치 12% + KV 15% + 토큰당 31.5 KiB를 런타임 몫으로 얹었다. GGUF 파일 크기는 블록 스케일을 이미 담고 있고,
+// llama.cpp가 실제로 더 잡는 것은 계산 버퍼(한 장·기본 배치에서 0.25–0.8 GiB)라서 27B–31B 모델이 24GB 카드에서 "안 맞음"으로 나왔다.
+// 네 가지를 고정한다.
+// ① 총량: 디스플레이가 꺼진 카드에서 잰 전체 VRAM보다 계산이 작지 않고, 실제로 돈 구성을 "안 맞음"이라고 하지 않는다.
+// ② 반대쪽: 실제로 메모리 부족이 난 구성과 전문가 층을 RAM으로 내려야 했던 구성은 계속 "안 맞음"이다.
+// ③ 손계산: 계산 버퍼·슬라이딩 캐시·양자화 캐시의 크기는 llama.cpp 소스의 식 그대로다.
+// ④ 범위: 여러 장·GB10·맥은 이 보정의 대상이 아니다(비교할 실측이 없거나 방향이 다르다).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  GPUS, GPU_QUANTS, LOCAL_MODELS, appleDevice, calcKVCache, calcMaxContext, calcRuntimeOverhead, combineGpus, gpuDevice, simulate, slidingSplit,
+} from '../engine.js';
+
+const GiB = 1024 ** 3;
+const card = (name, env = 'linux-headless') => gpuDevice(GPUS.find((g) => g.name === name), env);
+const byName = (name) => LOCAL_MODELS.find((m) => m.name === name);
+const bpwOf = (tier) => GPU_QUANTS.find((q) => q.tier === tier).bpw;
+const near = (actual, expected, tol, label) => assert.ok(Math.abs(actual - expected) <= tol, `${label}: ${actual} vs ${expected}`);
+const measured = JSON.parse(readFileSync(new URL('../fixtures/measured.json', import.meta.url), 'utf8'))
+  .filter((m) => m.device === 'RTX 4090' && m.measurementKind === 'system_total_peak');
+const open = JSON.parse(readFileSync(new URL('./fixtures/local-llm-advisor-runs-2026-12-30.json', import.meta.url), 'utf8'));
+
+test('원장: RTX 4090 전체 VRAM 실측 — 단위·범위·출처가 적혀 있다', () => {
+  assert.ok(measured.length >= 9, `${measured.length} rows`);
+  for (const m of measured) {
+    assert.equal(m.unit, 'GiB', m.caseId);
+    assert.equal(m.includesOsReserve, true, m.caseId);
+    assert.ok(m.caseId && m.modelRevision && m.scope && m.reporter, m.caseId);
+  }
+});
+
+test('총량: 카드에서 잰 VRAM보다 작게 계산하지 않고, 돈 구성을 "안 맞음"이라고 하지 않는다', () => {
+  for (const m of measured) {
+    const s = simulate(byName(m.model), card(m.device), m.ctx, { weightBpw: bpwOf(m.quant), kvBits: m.kvBits });
+    assert.ok(s.used >= m.measuredPeakGB, `${m.caseId}: ${s.used.toFixed(2)} < measured ${m.measuredPeakGB}`);
+    assert.notEqual(s.verdict, 'no', `${m.caseId}: ran at ${m.measuredPeakGB} GiB but we say ${s.used.toFixed(2)} of ${s.memoryGB}`);
+  }
+});
+
+test('메모리 부족: Gemma 4 31B Q4_K_M · 64K · 16비트 캐시는 RTX 4090에서 계속 "안 맞음"', () => {
+  // cudaMalloc이 1,200 MiB KV 버퍼를 못 잡고 실패했다. 같은 64K를 8비트 캐시로는 돌렸다(위 원장 행).
+  const s = simulate(byName('Gemma 4 31b'), card('RTX 4090'), 65536, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 });
+  assert.equal(s.verdict, 'no', s.used.toFixed(2));
+});
+
+test('공개 실행 기록: 카드에 다 올려 돌린 220건 중 "안 맞음"은 파일 크기 차이로 설명되는 것만 남는다', () => {
+  const full = open.rows.filter((r) => r[5] === 'full');
+  assert.equal(full.length, 220);
+  const wrong = full.map(([gpu, model, quant, ctx, fileGiB]) => ({ gpu, model, quant, ctx, fileGiB, s: simulate(byName(model), card(gpu), ctx, { weightBpw: bpwOf(quant), kvBits: 16 }) })).filter((r) => r.s.verdict === 'no');
+  // 2.24.0은 19건, 2.25.0은 4건. 남는 행은 우리가 기준으로 삼는 가장 큰 공개 파일이 실제로 쓴 파일보다 1.5 GiB 넘게 큰 Qwen 3.8 27B Q6_K뿐이다.
+  assert.ok(wrong.length <= 4, wrong.map((r) => `${r.gpu} ${r.model} ${r.quant} ${r.ctx}`).join('; '));
+  for (const r of wrong) {
+    assert.equal(`${r.model} ${r.quant}`, 'Qwen 3.8 27B Q6_K');
+    assert.ok(r.s.param - r.fileGiB > 1.5, `${r.gpu}: file ${r.fileGiB} vs counted ${r.s.param.toFixed(2)}`);
+  }
+});
+
+test('공개 실행 기록: 전문가 층을 RAM에 둔 51건을 "넉넉"이라고 하지 않고, 4K 이상 문맥은 전부 "안 맞음"이다', () => {
+  const ram = open.rows.filter((r) => r[5] === 'experts-in-ram');
+  assert.equal(ram.length, 51);
+  for (const [gpu, model, quant, ctx] of ram) {
+    const s = simulate(byName(model), card(gpu), ctx, { weightBpw: bpwOf(quant), kvBits: 16 });
+    // 카드마다 배치를 하나로 정해 모든 길이를 돌린 기록이라, 512토큰 행은 "다 올리면 안 들어간다"는 증거가 아니다
+    // (12GB 카드의 gpt-oss-20b 3건: 우리 답은 11.95 / 12 "빠듯" — #15789 로그로 더하면 10,949 + 398 + CUDA 약 394 MiB).
+    assert.notEqual(s.verdict, 'yes', `${gpu} ${model} ${quant} ${ctx}: ${s.used.toFixed(2)} of ${s.memoryGB}`);
+    if (ctx > 512) assert.equal(s.verdict, 'no', `${gpu} ${model} ${quant} ${ctx}: ${s.used.toFixed(2)} of ${s.memoryGB}`);
+  }
+});
+
+test('손계산: 런타임 몫 = 계산 버퍼 (어휘 + 폭 × 2) × 512 × 4 B + 64 MiB, 어텐션 마스크 1 KiB/토큰, 가중치 몫은 0', () => {
+  // 버퍼에서 가장 큰 것은 배치 512개의 출력 점수(어휘 × 512 × F32)와 그 입력·정규화 결과(폭 × 512 × F32 두 장)다.
+  // 마스크 = 문맥 × ubatch 512 × F16 2 B = 1,024 B/토큰(llama-graph.cpp build_attn_inp_kq_mask, flash attention 켬)
+  const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
+  const MiB = 1024 ** 2;
+  for (const [name, vocab, hidden] of [['Qwen 3.6 27B', 248320, 5120], ['Llama-3.1-8B-Instruct', 128256, 4096], ['Gemma 4 31b', 262144, 5376], ['Muse-Glimmer-1.5-30B', 202048, 6656]]) {
+    for (const ctx of [8192, 131072]) {
+      const ov = calcRuntimeOverhead(byName(name), ctx, q, card('RTX 4090'));
+      assert.equal(ov.paramOverheadGB, 0);
+      near(ov.activationOverheadGB, ((vocab + 2 * hidden) * 2048 + 64 * MiB + ctx * 1024) / GiB, 1e-9, `${name} ctx ${ctx}`);
+    }
+  }
+  // 전 층이 문맥만큼 잡는 모델 + 16비트 캐시 = KV에 덧붙는 몫이 없다
+  assert.equal(calcRuntimeOverhead(byName('Qwen 3.6 27B'), 32768, q, card('RTX 4090')).kvOverheadGB, 0);
+});
+
+// 한 장 · 전 층 GPU · flash attention 켬 · ubatch 512로 뜬 공개 로그의 "CUDA0 compute buffer size" (github.com/ggml-org/llama.cpp/issues/N)
+//   [이슈, 모델, 어휘, 폭, 문맥, MiB]. 23546은 전문가 가중치만 RAM, 22786은 43층 중 40층이 GPU다.
+const COMPUTE_BUFFER_LOGS = [
+  [8935, 'Llama 3.1 8B', 128256, 4096, 16128, 258.5], [13727, 'Llama 3.1 8B', 128256, 4096, 1024, 258.5],
+  [9949, 'Llama 3.1 8B', 128256, 4096, 131072, 416.0], [18466, 'Llama 3.1 8B', 128256, 4096, 132096, 419.01],
+  [10664, 'Llama 3.2 1B', 128256, 2048, 8192, 254.5], [20866, 'Qwen3 32B', 151936, 5120, 32768, 306.75],
+  [15390, 'gpt-oss-20b', 201088, 2880, 2048, 398.38], [15789, 'gpt-oss-20b', 201088, 2880, 32768, 398.38],
+  [12758, 'Gemma 3 12B', 262144, 3840, 21000, 519.5], [14097, 'Gemma 3 27B', 262144, 5376, 32768, 522.5],
+  [15969, 'Gemma 3 4B', 262208, 2560, 131072, 517.12], [22786, 'Gemma 4 E4B', 262144, 2560, 131072, 538.0],
+  [23577, 'Qwen3.6-27B', 248320, 5120, 148224, 505.0], [23546, 'Qwen3.6-35B-A3B', 248320, 2048, 131072, 511.0],
+  [23094, 'Qwen3.6-35B-A3B', 248320, 2048, 262144, 804.02],
+];
+test('계산 버퍼: 공개 로그 15건보다 작지 않고, 0.25 GiB 넘게 크지도 않다', () => {
+  for (const [issue, name, vocabSize, hiddenSize, ctx, logged] of COMPUTE_BUFFER_LOGS) {
+    const shape = { name, totalParams: 8, layerCount: 32, kvHeads: 8, kvHeadDim: 128, vocabSize, hiddenSize, maxContext: 262144 };
+    const mib = calcRuntimeOverhead(shape, ctx, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, card('RTX 4090')).activationOverheadGB * 1024;
+    assert.ok(mib >= logged, `#${issue} ${name} ${ctx}: ${mib.toFixed(1)} < logged ${logged}`);
+    assert.ok(mib - logged <= 256, `#${issue} ${name} ${ctx}: ${mib.toFixed(1)} vs logged ${logged}`);
+  }
+});
+
+test('계산 버퍼: 카탈로그 모델은 전부 어휘·폭을 알고, 모르는 구조는 로그의 최댓값 0.8 GiB로 센다', () => {
+  const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
+  for (const m of LOCAL_MODELS) {
+    const base = calcRuntimeOverhead(m, 0, q, card('RTX 4090')).activationOverheadGB;
+    assert.ok(base > 0.2 && base < 0.65, `${m.name}: ${base}`); // 0.8이면 어휘나 폭을 못 찾은 것이다
+  }
+  const unknown = { name: 'unknown', totalParams: 8, layerCount: 32, kvHeads: 8, kvHeadDim: 128, maxContext: 131072 };
+  near(calcRuntimeOverhead(unknown, 0, q, card('RTX 4090')).activationOverheadGB, 0.8, 1e-9, 'unknown shape');
+});
+
+test('작은 모델: 8GB 카드의 Llama 3.1 8B Q4_K_M 2K는 "넉넉" — 큰 모델의 버퍼를 물리지 않는다', () => {
+  // 4.56 + KV 0.25 + 버퍼 0.32 + 마스크 0.002 + Windows 2.0 = 7.13. 어휘가 두 배인 모델의 버퍼(0.8)를 물리면 7.61로 "빠듯"이 된다.
+  const s = simulate(byName('Llama-3.1-8B-Instruct'), card('RTX 4060 Ti 8GB', 'windows-display'), 2048, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 });
+  assert.equal(s.verdict, 'yes', s.used.toFixed(2));
+});
+
+test('손계산: 슬라이딩 캐시는 창 + 512칸(256 단위 올림)을 잡는다 — Gemma 4 31B 1,200 MiB', () => {
+  // llama-kv-cache-iswa.cpp: size_swa = GGML_PAD(min(size_base, n_swa × 1 + n_ubatch), 256) = 1,024 + 512 = 1,536칸
+  // 로컬 50층 × 2(K,V) × 16헤드 × 256 × 2 B × 1,536 = 1,258,291,200 B = 1,200 MiB — 메모리 부족 메시지의 크기와 같다
+  const m = byName('Gemma 4 31b');
+  const { localLayers } = slidingSplit(m);
+  const local = 2 * m.kvHeads * m.kvHeadDim * 2 * localLayers;
+  assert.equal(local * 1536, 1200 * 1024 ** 2);
+  const ov = calcRuntimeOverhead(m, 32768, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, card('RTX 4090'));
+  near(ov.kvOverheadGB, local * 512 / GiB, 1e-9, 'extra cells'); // calcKVCache는 창 1,024칸(구조 값)까지만 센다
+  // 문맥이 그보다 짧으면 문맥만큼만 잡는다
+  const short = calcRuntimeOverhead(m, 1200, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, card('RTX 4090'));
+  near(short.kvOverheadGB, local * (1200 - 1024) / GiB, 1e-9, 'short context');
+  assert.equal(calcRuntimeOverhead(m, 512, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, card('RTX 4090')).kvOverheadGB, 0);
+});
+
+test('손계산: 창이 256의 배수가 아니면 올림한다 — Flint 513 + 512 = 1,025 → 1,280칸', () => {
+  const m = byName('Flint');
+  const { localLayers } = slidingSplit(m);
+  const local = 2 * m.kvHeads * m.kvHeadDim * 2 * localLayers;
+  const ov = calcRuntimeOverhead(m, 32768, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, card('RTX 4090'));
+  near(ov.kvOverheadGB, local * (1280 - 513) / GiB, 1e-9, 'padded cells');
+});
+
+test('손계산: 8비트·4비트 캐시는 블록 스케일까지 센다 — Q8_0 34/32 B, Q4_0 18/32 B', () => {
+  const m = byName('Qwen 3.6 27B');
+  for (const [kvBits, scale] of [[8, 34 / 32], [4, 18 / 16]]) {
+    const ov = calcRuntimeOverhead(m, 65536, { weightBpw: bpwOf('Q4_K_M'), kvBits }, card('RTX 4090'));
+    near(ov.kvOverheadGB, calcKVCache(m, 65536, kvBits).totalGB * (scale - 1), 1e-9, `${kvBits}-bit`);
+  }
+});
+
+test('최대 문맥: 한 장짜리 카드 전부에서 판정과 같은 식을 쓴다 — 최대 문맥은 "넉넉", 그 위는 아니다', () => {
+  let checked = 0;
+  for (const g of GPUS.filter((x) => !x.unifiedMemory && !x.count)) {
+    for (const m of LOCAL_MODELS) {
+      for (const [tier, kvBits] of [['Q4_K_M', 16], ['Q4_K_M', 8], ['Q8_0', 4]]) {
+        const q = { weightBpw: bpwOf(tier), kvBits };
+        const d = gpuDevice(g);
+        const max = calcMaxContext(m, d, q);
+        if (max < 1) { assert.notEqual(simulate(m, d, 1, q).verdict, 'yes', `${m.name} ${g.name}`); continue; }
+        assert.equal(simulate(m, d, max, q).verdict, 'yes', `${m.name} @ ${g.name} ${tier}/${kvBits} max ${max}`);
+        if (max < m.maxContext) assert.notEqual(simulate(m, d, max + 1, q).verdict, 'yes', `${m.name} @ ${g.name} ${tier}/${kvBits} max+1`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 2500, `${checked} checked`); // 빈 반복으로 통과하지 않게 — 2.25.0에서 2,712조합
+});
+
+test('전제: 슬라이딩 모델의 한 장 판정은 대화 슬롯 하나 기준이라고 밝힌다', () => {
+  // 네 슬롯(llama-server·LM Studio 기본)이면 창 3개를 더 잡는다: Gemma 4 31B 3 × 1,024칸 × 819,200 B = 2.34 GiB
+  const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
+  const premise = (name, device) => (simulate(byName(name), device, 8192, q).structuralAssumptions || []).find((a) => a.id === 'sliding-window-one-slot');
+  const p = premise('Gemma 4 31b', card('RTX 4090'));
+  assert.ok(p);
+  for (const phrase of ['one chat slot', 'Ollama', 'llama-server', 'LM Studio', 'four', '2.3 GiB', '-np 1']) assert.ok(p.statement.includes(phrase), phrase);
+  // 네 슬롯이어도 0.25 GiB가 안 되는 모델(창 128인 gpt-oss, 소형 Gemma)과 창이 없는 모델에는 붙이지 않는다
+  for (const name of ['gpt-oss-20b', 'Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen 3.6 27B', 'Llama-3.1-8B-Instruct']) assert.equal(premise(name, card('RTX 4090')), undefined, name);
+  // 이 셈을 쓰지 않는 경로에는 붙이지 않는다
+  const r3090 = GPUS.find((g) => g.name === 'RTX 3090');
+  for (const d of [combineGpus([r3090, r3090]), gpuDevice(GPUS.find((g) => g.name === 'DGX Spark 128GB')), appleDevice(64)]) assert.equal(premise('Gemma 4 31b', d), undefined);
+});
+
+test('범위: 여러 장·GB10 묶음·맥은 2.24.0의 런타임 몫 그대로다', () => {
+  const m = byName('Gemma 4 31b');
+  const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
+  const two = GPUS.find((g) => g.name === 'RTX 3090');
+  for (const [label, device, units] of [
+    ['2× RTX 3090', combineGpus([two, two]), 1],
+    ['preset ×N', gpuDevice(GPUS.find((g) => g.count > 1 && !g.unifiedMemory)), 1],
+    ['2× DGX Spark', gpuDevice(GPUS.find((g) => g.name === '2× DGX Spark 128GB')), 2],
+    ['Mac 64GB', appleDevice(64), 1],
+  ]) {
+    const s = simulate(m, device, 32768, q);
+    const ov = calcRuntimeOverhead(m, 32768, q, device);
+    near(ov.paramOverheadGB, s.param * 0.12, 1e-9, label);
+    near(ov.kvOverheadGB, s.kv * 0.15, 1e-9, label);
+    near(ov.activationOverheadGB, 32768 * 0.00003 * units, 1e-9, label);
+  }
+  // GB10 한 대: 가중치 몫 0, 나머지는 2.21.4 그대로(test/gb10-measured.test.mjs)
+  const spark = gpuDevice(GPUS.find((g) => g.name === 'DGX Spark 128GB'));
+  const ov = calcRuntimeOverhead(m, 32768, q, spark);
+  near(ov.kvOverheadGB, simulate(m, spark, 32768, q).kv * 0.15, 1e-9, 'GB10');
+  near(ov.activationOverheadGB, 32768 * 0.00003, 1e-9, 'GB10');
+});
