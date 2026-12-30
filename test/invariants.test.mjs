@@ -76,6 +76,35 @@ test('census: predicted_total_to_run_gb == used_gb, measured rows carry measurem
   }
 });
 
+test('census: a joined reading says which setup it was taken on and how many readings the row stands for', () => {
+  const census = JSON.parse(readFileSync(new URL('../census/census-v1.json', import.meta.url), 'utf8'));
+  const ledger = JSON.parse(readFileSync(new URL('../fixtures/measured.json', import.meta.url), 'utf8'));
+  const joined = census.data.filter((r) => r.measured_peak_gb != null);
+  let readings = 0;
+  for (const r of joined) {
+    const label = `${r.model}|${r.device}|${r.quant}`;
+    const same = ledger.filter((m) => m.model === r.model && m.device === r.device && m.quant === r.quant);
+    assert.equal(r.measured_count, same.length, label);
+    readings += same.length;
+    const shown = same.find((m) => m.measuredPeakGB === r.measured_peak_gb && m.ctx === r.measured_ctx);
+    assert.ok(shown, `${label}: the reading comes from the ledger`);
+    assert.equal(r.measured_kv, { 16: 'F16', 8: 'Q8', 4: 'Q4' }[shown.kvBits], label);
+    assert.equal(r.measured_env, shown.environment ?? null, label);
+    // 그래픽카드 행은 디스플레이가 켜진 Windows(예약 2.0) 기준이다 — 다른 환경에서 잰 값을 같은 조건이라고 하지 않는다
+    const differs = [
+      shown.ctx !== r.ctx && 'ctx', shown.kvBits !== 16 && 'kv', shown.environment && shown.environment !== 'windows-display' && 'env',
+    ].filter(Boolean);
+    assert.equal(r.measurement_match, differs.length ? `different_${differs.join('+')}` : 'same_setup', label);
+  }
+  const card = joined.find((r) => r.model === 'Gemma 4 31b' && r.device === 'RTX 4090');
+  assert.deepEqual([card.measured_ctx, card.measured_env, card.measurement_match, card.measured_count], [8192, 'linux-headless', 'different_env', 4]);
+  // 사람용 문장: 원장 몇 건이 카탈로그와 맞고, 그것이 몇 행에 나타나는가
+  const readme = readFileSync(new URL('../census/README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`The ledger holds ${ledger.length} readings; ${readings} match a model, device and quant in this census and appear on ${joined.length} rows, one reading per row`), `${ledger.length} / ${readings} / ${joined.length}`);
+  for (const col of ['measured_kv', 'measured_env', 'measured_count']) assert.ok(census.definitions[col], `${col} is defined`);
+  for (const value of ['same_setup', 'different_ctx', 'different_kv', 'different_env']) assert.ok(census.definitions.measurement_match.includes(value), value);
+});
+
 // ── PLE(Per-Layer Embeddings) 상주 분리 — 이슈 #7 ──────────────────────────
 // 기대값은 전부 손계산: PLE = vocab_size_per_layer_input 262144 × hidden_size_per_layer_input 256 × L
 // (e2b 35L = 2,348,810,240 → 2.349B / e4b 42L = 2,818,572,288 → 2.819B, config.json 필드 산술)
@@ -97,8 +126,9 @@ test('PLE: Apple unified memory path unchanged (same pool — totalParams stays)
   const e2b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e2b');
   // 회귀 고정: 5.1e9 × 0.5 × quantAdjust 1.39 ÷ 1024³ = 3.3011 GB (변경 전과 동일해야 함)
   assert.ok(Math.abs(calcParamMemory(e2b, 4).totalGB - 3.3011) < 5e-4, 'e2b Mac 4bit param drifted');
+  // 3.3011 × 1.12 + KV 0.0527 × 1.15 + 8192 × 0.00003 + 런타임 2 + macOS 7 = 13.0036 — KV는 캐시를 갖는 전역 3층(폭 512)·지역 12층(2.24.0까지 13.0216)
   const s = simulate(e2b, 16, 8192, { weightBpw: 4, kvBits: 16 });
-  assert.ok(Math.abs(s.used - 13.0216) < 5e-3, `e2b mac16 used drifted: ${s.used}`);
+  assert.ok(Math.abs(s.used - 13.0036) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
   assert.equal(s.pleOffloadGB, 0, 'pleOffloadGB must be 0 on Apple');
 });
 

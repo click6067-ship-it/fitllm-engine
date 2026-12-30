@@ -94,8 +94,9 @@ test('pinned official E2B/E4B configs keep the baseline outputs, the full offici
     E2B: {
       totalParams: 5.1, pleParams: 2.349, layerCount: 35, kvHeads: 1, globalAttnLayers: 7, slidingPattern: '4:1',
       // 2.25.0 손계산: 5.1241 + KV 0.123 + 배치 칸 512 × 28층 × 1,024 B = 0.0137 + 계산 버퍼 (262,144 + 1,536 × 2) × 2 KiB + 64 MiB = 0.5684 + 마스크 0.0078 + reserve 0.6 = 6.4370
-      //   최대 문맥: 8 × 0.95 − 5.1241 − 0.5684 − 0.6 = 1.3075 GiB → 1,024칸까지 0.0420, 그 뒤 토큰당 전역 7층 × 2,048 + 마스크 1,024 = 15,360 B
-      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.437, verdict: 'yes', maxContext: 89489 },
+      //   최대 문맥: 8 × 0.95 − 5.1241 − 0.5684 − 0.6 = 1.3075 GiB → 지역 28층 1,024칸 0.0273을 뺀 뒤 토큰당 전역 7층 × 2,048 + 마스크 1,024 = 15,360 B
+      //   → 89,489칸, llama.cpp가 잡는 256칸 단위로 내리면 89,344. 이 부분집합 config에는 num_kv_shared_layers가 없어서(전체 파일은 거부) 전 층이 캐시를 갖는다
+      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.437, verdict: 'yes', maxContext: 89344 },
       gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 7.837, verdict: 'yes', maxContext: 131072 },
       apple64: { param: 4.7497, used: 13.6362, verdict: 'yes' },
     },
@@ -291,9 +292,9 @@ test('catalog rows and plain GQA are unchanged by the parser guard', () => {
   assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B']); // Qwen4 = n-gram 표(december-models.test.mjs)
   const rows = {
     'Gemma 4 e2b': { totalParams: 5.1, activeParams: 2.3, pleParams: 2.349, layerCount: 35, kvHeads: 1, hiddenSize: 1536,
-      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.3823, verdict: 'yes', maxContext: 131072 } }, // 카탈로그 행은 KV를 가진 층만 센다(KV 0.0684)
+      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.3589, verdict: 'yes', maxContext: 131072 } }, // 5.1241 + KV 0.0527(전역 3층 × 폭 512 · 지역 12층) + 배치 칸 0.0059 + 버퍼 0.5684 + 마스크 0.0078 + 0.6
     'Gemma 4 e4b': { totalParams: 8, activeParams: 4.5, pleParams: 2.819, layerCount: 42, kvHeads: 2, hiddenSize: 2560,
-      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 11.0082, verdict: 'no', maxContext: 0 } },
+      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 10.9945, verdict: 'no', maxContext: 0 } }, // 9.6504 + KV 0.1445(전역 4층 · 지역 20층) + 0.0195 + 0.5723 + 0.0078 + 0.6
   };
   for (const [name, { sim: expectedSim, ...fields }] of Object.entries(rows)) {
     const model = LOCAL_MODELS.find((m) => m.name === name);

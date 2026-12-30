@@ -599,6 +599,132 @@
       "kvBits": 4,
       "expect": "no",
       "note": "the Q4_0 cache keeps an 18-byte block per 32 elements, so a 4-bit cache is 4.5 bits: weights = largest public Q6_K file 24.89 GiB + KV 5.20 x 1.125 = 5.85 + batch cells 0.11 + compute buffer 0.583 + mask 0.25 + reserve 0.6 = 32.28 of 32 -> no. Counting exactly 4 bits gives 31.62 -> tight"
+    },
+    {
+      "id": "gemma31b-one-card-64k-kv8-bytes",
+      "kind": "one_card_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 8,
+      "expect": {
+        "kvBytes": 3520593920,
+        "bufferBytes": 693108736
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Q8_0 stores 32 values in 34 bytes. Global: 10 layers x 2 x 4 heads x 512 x 65,536 cells x 34/32 = 2,852,126,720 B. Sliding: 50 layers x 2 x 16 heads x 256 x (1,024 window + 512 batch) x 34/32 = 668,467,200 B. Buffers: (262,144 + 2 x 5,376) x 2,048 + 67,108,864 = 625,999,872 B + mask 65,536 x 1,024 = 67,108,864 B. Config: google/gemma-4-31B-it"
+    },
+    {
+      "id": "gemma31b-one-card-513-f16-bytes",
+      "kind": "one_card_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 5090",
+        "env": "linux-headless"
+      },
+      "ctx": 513,
+      "weightBpw": 8.5008,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 692060160,
+        "bufferBytes": 626786304
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. llama.cpp rounds the context up to 256 cells, so 513 tokens take 768 cells in every layer (the sliding window is longer than that): (10 x 2 x 4 x 512 + 50 x 2 x 16 x 256) x 2 B x 768 = 692,060,160 B. Buffers: 625,999,872 B + mask 768 x 1,024 = 786,432 B. 513 unrounded cells would give 462,274,560 B"
+    },
+    {
+      "id": "e4b-one-card-128k-kv8-bytes",
+      "kind": "one_card_bytes",
+      "model": "Gemma 4 e4b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4070",
+        "env": "linux-headless"
+      },
+      "ctx": 131072,
+      "weightBpw": 16,
+      "kvBits": 8,
+      "expect": {
+        "kvBytes": 1163132928,
+        "bufferBytes": 748683264
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 18 of 42 layers (num_kv_shared_layers) read an earlier layer's cache, so 4 global and 20 sliding layers own one. Global: 4 x 2 x 2 heads x 512 (global_head_dim) x 131,072 x 34/32 = 1,088 MiB. Sliding: 20 x 2 x 2 x 256 x (512 + 512) x 34/32 = 21.25 MiB. Both are the sizes in the allocation log of https://github.com/ggml-org/llama.cpp/issues/22786. Buffers: (262,144 + 2 x 2,560) x 2,048 + 67,108,864 = 614,465,536 B + mask 134,217,728 B. Config: google/gemma-4-E4B-it"
+    },
+    {
+      "id": "e2b-one-card-128k-f16-bytes",
+      "kind": "one_card_bytes",
+      "model": "Gemma 4 e2b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 3060 8GB",
+        "env": "linux-headless"
+      },
+      "ctx": 131072,
+      "weightBpw": 16,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 817889280,
+        "bufferBytes": 744488960
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 20 of 35 layers share an earlier cache: 3 global x 2 x 1 head x 512 x 2 B x 131,072 = 805,306,368 B + 12 sliding x 2 x 1 x 256 x 2 B x 1,024 = 12,582,912 B. Buffers: (262,144 + 2 x 1,536) x 2,048 + 67,108,864 = 610,271,232 B + mask 134,217,728 B. Config: google/gemma-4-E2B-it"
+    },
+    {
+      "id": "flint-one-card-32k-f16-bytes",
+      "kind": "one_card_bytes",
+      "model": "Flint",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 32768,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 1031274496,
+        "bufferBytes": 416546816
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. A 513-token window plus one 512-token batch is 1,025, rounded up to 1,280 cells: 14 global x 2 x 4 x 128 x 2 B x 32,768 = 939,524,096 B + 35 sliding x 2 x 4 x 128 x 2 B x 1,280 = 91,750,400 B. Buffers: (150,144 + 2 x 2,048) x 2,048 + 67,108,864 = 382,992,384 B + mask 33,554,432 B. Config: RecursiveSI/flint"
+    },
+    {
+      "id": "qwen36-27b-one-card-100001-kv4-bytes",
+      "kind": "one_card_bytes",
+      "model": "Qwen 3.6 27B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 100001,
+      "weightBpw": 4.8944,
+      "kvBits": 4,
+      "expect": {
+        "kvBytes": 1844969472,
+        "bufferBytes": 699138048
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Q4_0 stores 32 values in 18 bytes and 100,001 tokens take 100,096 cells: 16 full-attention layers x 2 x 4 heads x 256 x 100,096 x 18/32 = 1,844,969,472 B (the fixed state of the 48 linear layers is a separate line). Buffers: (248,320 + 2 x 5,120) x 2,048 + 67,108,864 = 596,639,744 B + mask 100,096 x 1,024 = 102,498,304 B. Config: Qwen/Qwen3.6-27B"
+    },
+    {
+      "id": "dsv4-flash-one-card-64k-kv4-bytes",
+      "kind": "one_card_bytes",
+      "model": "DeepSeek-V4-Flash",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 4,
+      "expect": {
+        "kvBytes": 677511168,
+        "bufferBytes": 415760384
+      },
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Only what is stored at the cache precision takes the Q4_0 block scale: (3,440 elements per token x 65,536 + windows 128 x 512 x 44) x 18/32 = 128,434,176 B; the fp32 compressor state 12,206,080 B and the 512 MiB indexer workspace stay as they are. Buffers: (129,280 + 2 x 4,096) x 2,048 + 67,108,864 = 348,651,520 B + mask 67,108,864 B. The model does not fit such a card; the vector pins the arithmetic"
     }
   ]
 }

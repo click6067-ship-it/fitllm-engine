@@ -2,7 +2,7 @@
 // Conformance runner — an implementation conforms if every vector passes.
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
-import { LOCAL_MODELS, GPUS, gpuDevice, simulate, calcKVCache, calcLinearState } from '../engine.js';
+import { LOCAL_MODELS, GPUS, gpuDevice, simulate, calcKVCache, calcLinearState, calcRuntimeOverhead } from '../engine.js';
 
 const { vectors, version } = JSON.parse(readFileSync(new URL('./fit-vectors-v1.json', import.meta.url), 'utf8'));
 const byModel = (n) => LOCAL_MODELS.find((m) => m.name === n);
@@ -16,6 +16,13 @@ for (const v of vectors) {
     else if (v.kind === 'kv_per_token_bytes') assert.equal(calcKVCache(model, v.ctx ?? 1, v.kvBits).kvPerToken, v.expect);
     else if (v.kind === 'linear_state_bytes') assert.equal(calcLinearState(model).totalBytes, v.expect);
     else if (v.kind === 'verdict') assert.equal(simulate(model, toDevice(v.device), v.ctx, { weightBpw: v.weightBpw, kvBits: v.kvBits }).verdict, v.expect);
+    else if (v.kind === 'one_card_bytes') { // what llama.cpp allocates next to the weights on one graphics card, term by term
+      const quant = { weightBpw: v.weightBpw, kvBits: v.kvBits };
+      const s = simulate(model, toDevice(v.device), v.ctx, quant);
+      const extra = calcRuntimeOverhead(model, v.ctx, quant, s.device);
+      const bytes = (gib) => Math.round(gib * 1024 ** 3);
+      assert.deepEqual({ kvBytes: bytes(s.kv + extra.kvOverheadGB), bufferBytes: bytes(extra.activationOverheadGB) }, v.expect);
+    }
     else throw new Error(`unknown kind ${v.kind}`);
     pass++; console.log(`PASS ${v.id}`);
   } catch (e) { fail++; console.error(`FAIL ${v.id}: ${e.message}`); }

@@ -6,7 +6,7 @@
   "attribution": "Data: Local LLM Advisor (localllmadvisor.com)",
   "retrieved": "2026-12-30",
   "changes": "Kept the single-card runs of models in the FitLLM catalog, one row per card, model, quantization, context and placement; renamed models and cards to the FitLLM catalog names; dropped the speed columns.",
-  "conditions": "llama-bench (llama.cpp b11658), CUDA, one card, -ngl 99, flash attention on, ubatch 512, 16-bit KV cache; context = prompt depth + 512 tokens. \"full\" = every tensor offloaded and the run finished; \"experts-in-ram\" = the publisher had to keep expert tensors in system RAM (--n-cpu-moe).",
+  "conditions": "llama-bench (llama.cpp b11658), CUDA, one card, -ngl 99, flash attention on, ubatch 512, 16-bit KV cache; context = prompt depth + 512 tokens. \"full\" = every tensor offloaded and the run finished; \"experts-in-ram\" = the publisher kept expert tensors in system RAM (--n-cpu-moe); the source has no all-on-the-card run of the same setup, so it does not show that one would have failed.",
   "columns": [
     "card",
     "model",
