@@ -10,28 +10,28 @@
 class Fitllm < Formula
   desc "Will this LLM fit on your GPU or Mac? Architecture-accurate memory estimates"
   homepage "https://fitllm.run"
-  version "2.24.0"
+  version "2.25.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.24.0/fitllm-v2.24.0-darwin-arm64"
-      sha256 "6597bcd9c416d63971c07c447dbf4d9da03d696abbe1472984c9401e02c059d8"
+      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.25.0/fitllm-v2.25.0-darwin-arm64"
+      sha256 "7a3d910e5018a716a8530b0c2d4b741b673273e73f07769f78e23db530e3342c"
     end
     on_intel do
-      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.24.0/fitllm-v2.24.0-darwin-x64"
-      sha256 "de860b1d811058283a861f12ca099a3ecb587d6df4247b35e9bf501beeb970cd"
+      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.25.0/fitllm-v2.25.0-darwin-x64"
+      sha256 "ddbf8bd9d9ce066788cd0d11b4eec96cc5d087c6fb59574e0e43078af9cb84e3"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.24.0/fitllm-v2.24.0-linux-arm64"
-      sha256 "fb987f023caf1549834f3cee6010e7efd798571b43dde828840f3cf44180cb53"
+      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.25.0/fitllm-v2.25.0-linux-arm64"
+      sha256 "80e556c52f44062a9874e77c98d039ada2bef323fa9fd009333bfddf8994f676"
     end
     on_intel do
-      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.24.0/fitllm-v2.24.0-linux-x64"
-      sha256 "3055fb49f6040868242a2b4aeb74310a631a409333b64bb12c057c458318e0bf"
+      url "https://github.com/click6067-ship-it/fitllm-engine/releases/download/v2.25.0/fitllm-v2.25.0-linux-x64"
+      sha256 "b57a4afeaea9b6f4267d9de8e3ad04eebf3c8e968f3c2ccd4d66c6b29264085f"
     end
   end
 
