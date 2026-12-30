@@ -267,6 +267,12 @@ const ctx = Math.min(ctxRequested, model.maxContext);
 // ── verdict ──
 const EN = (ko, en) => en; // CLI output is English
 const s = simulate(model, device, ctx, { weightBpw, kvBits });
+if (s.kvBits !== kvBits) { // llama.cpp가 시작하지 않는 캐시 — 16비트로 센 답에 exit 0을 주지 않는다
+  const word = { yes: 'fits', tight: 'is tight', no: "won't fit" }[s.verdict];
+  console.error(`--kv ${kvBits} does not work for ${modelSource?.id || model.name}: its attention head width is not a multiple of 32, so llama.cpp refuses to start with an 8-bit or 4-bit cache.`);
+  console.error(`with --kv 16 it ${word}: ${fmtGB(s.used)} of ${s.memoryGB} GB`);
+  process.exit(2);
+}
 const maxCtx = calcMaxContext(model, device, { weightBpw, kvBits });
 const basis = has('--why') ? buildExplanation({
   model,

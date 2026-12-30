@@ -637,6 +637,24 @@
       "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. llama.cpp rounds the context up to 256 cells, so 513 tokens take 768 cells in every layer (the sliding window is longer than that): (10 x 2 x 4 x 512 + 50 x 2 x 16 x 256) x 2 B x 768 = 692,060,160 B. Buffers: 625,999,872 B + mask 768 x 1,024 = 786,432 B. 513 unrounded cells would give 462,274,560 B"
     },
     {
+      "id": "gemma31b-one-card-256-f16-bytes",
+      "kind": "one_card_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 5090",
+        "env": "linux-headless"
+      },
+      "ctx": 256,
+      "weightBpw": 8.5008,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 230686720,
+        "bufferBytes": 346685440
+      },
+      "note": "A context shorter than the 512-token batch shrinks the batch: llama.cpp takes min(context, 512), so 256 cells use a 256-token batch in the compute buffer and the mask. Cache: (10 x 2 x 4 x 512 + 50 x 2 x 16 x 256) x 2 B x 256 = 230,686,720 B. Buffers: (262,144 + 2 x 5,376) x 256 x 4 + 67,108,864 = 346,554,368 B + mask 256 x 256 x 2 = 131,072 B. A fixed 512-token batch would give 626,262,016 B"
+    },
+    {
       "id": "e4b-one-card-128k-kv8-bytes",
       "kind": "one_card_bytes",
       "model": "Gemma 4 e4b",

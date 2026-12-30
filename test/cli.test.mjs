@@ -169,3 +169,23 @@ test('Hugging Face rejection (architecture or gated) exits 2 with no verdict', (
     }
   }
 });
+
+// 2.25.0 검토: 헤드 폭이 32의 배수가 아닌 모델은 llama.cpp가 8·4비트 캐시로 시작하기를 거부한다. 16비트로 센 답에 "KV Q8 · exit 0"을 주면
+// 종료 코드만 보는 스크립트가 시작하지 않는 설정을 돌린다 — 잘못된 입력(exit 2)으로 끝내고 되는 설정을 알려준다.
+test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names the setting that works', () => {
+  const stub = new URL('./fixtures/hf-fetch-stub.mjs', import.meta.url).href;
+  const run = (...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', 'FP16', '--ctx', '2048', ...args],
+    { encoding: 'utf8', env: { ...process.env, FITLLM_TEST_HF_SCENARIO: 'odd-heads' } });
+  for (const kv of ['8', '4']) for (const extra of [[], ['--json'], ['--why']]) {
+    const r = run('--gpu', 'RTX 3060 12GB', '--kv', kv, ...extra);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(r.stdout, '', 'no verdict for a setup that does not start');
+    assert.match(r.stderr, new RegExp(`--kv ${kv} does not work for openlm-research/open_llama_3b_v2: .*not a multiple of 32.*refuses to start`));
+    assert.match(r.stderr, /with --kv 16 it (fits|is tight|won't fit): [\d.]+ of 12 GB/);
+  }
+  const f16 = run('--gpu', 'RTX 3060 12GB', '--kv', '16');
+  assert.equal(f16.status, 0, f16.stderr);
+  assert.match(f16.stdout, /FITS/);
+  // 맥(MLX)은 이 제한이 없다
+  assert.equal(run('--mac', '32', '--quant', '8', '--kv', '8').status, 0);
+});

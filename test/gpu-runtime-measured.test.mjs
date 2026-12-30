@@ -10,10 +10,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  GPUS, GPU_QUANTS, LOCAL_MODELS, appleDevice, calcKVCache, calcMaxContext, calcRuntimeOverhead, combineGpus, gpuDevice, parseHfConfig, simulate, simulateStack, slidingSplit,
+  GPUS, GPU_QUANTS, LOCAL_MODELS, appleDevice, calcKVCache, calcMaxContext, calcRuntimeOverhead, combineGpus, gpuDevice, parseHfConfig, simulate, simulateStack, slidingSplit, suggestFixGpu,
 } from '../engine.js';
 
 const GiB = 1024 ** 3;
+const MiB = 1024 ** 2;
 const card = (name, env = 'linux-headless') => gpuDevice(GPUS.find((g) => g.name === name), env);
 const byName = (name) => LOCAL_MODELS.find((m) => m.name === name);
 const bpwOf = (tier) => GPU_QUANTS.find((q) => q.tier === tier).bpw;
@@ -111,11 +112,11 @@ test('계산 버퍼: 공개 로그 15건(카드 12 · GB10과 Jetson 3)의 버�
 test('계산 버퍼: 카탈로그 모델은 전부 어휘·폭을 알고, 모르는 구조는 로그의 최댓값 0.8 GiB로 센다', () => {
   const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
   for (const m of LOCAL_MODELS) {
-    const base = calcRuntimeOverhead(m, 0, q, card('RTX 4090')).activationOverheadGB;
+    const base = calcRuntimeOverhead(m, 512, q, card('RTX 4090')).activationOverheadGB - 512 * 1024 / GiB; // 마스크를 뺀 계산 버퍼
     assert.ok(base > 0.2 && base < 0.65, `${m.name}: ${base}`); // 0.8이면 어휘나 폭을 못 찾은 것이다
   }
   const unknown = { name: 'unknown', totalParams: 8, layerCount: 32, kvHeads: 8, kvHeadDim: 128, maxContext: 131072 };
-  near(calcRuntimeOverhead(unknown, 0, q, card('RTX 4090')).activationOverheadGB, 0.8, 1e-9, 'unknown shape');
+  near(calcRuntimeOverhead(unknown, 512, q, card('RTX 4090')).activationOverheadGB, 0.8 + 512 * 1024 / GiB, 1e-9, 'unknown shape');
 });
 
 test('작은 모델: 8GB 카드의 Llama 3.1 8B Q4_K_M 2K는 "넉넉" — 큰 모델의 버퍼를 물리지 않는다', () => {
@@ -187,19 +188,39 @@ test('압축할 수 없는 캐시: 헤드 폭이 32의 배수가 아니면 llama
       assert.equal(s.kv, f16.kv);
       assert.equal(s.verdict, f16.verdict);
       assert.equal(s.maxContext, f16.maxContext);
-      assert.equal(s.kvBits, kvBits, '요청한 값은 그대로 돌려준다');
+      assert.deepEqual([s.kvBits, s.quant.kvBits], [16, 16], '센 정밀도를 돌려준다 — 화면·링크가 만들 수 없는 캐시를 말하지 않는다');
       const p = s.structuralAssumptions.find((a) => a.id === id);
       for (const phrase of ['32', '16-bit', 'refuses to start']) assert.ok(p.statement.includes(phrase), phrase);
       const stack = simulateStack([{ model: m, ctx: 2048, weightBpw: 16, kvBits }], d);
       assert.equal(stack.used, f16.used);
+      assert.equal(stack.parts[0].kvBits, 16);
       assert.ok(stack.structuralAssumptions.some((a) => a.id === id));
     }
   }
+  // 안 되는 캐시로 낮추라고 권하지 않는다
+  const small = { type: 'gpu', gpu: { name: 'test 7GB' }, env: 'linux-headless', memoryGB: 7, reserveGB: 0.6, headroomRatio: 0.05, _os: 0, gpuCount: 1 };
+  assert.equal(simulate(m, small, 2048, { weightBpw: 16, kvBits: 16 }).verdict, 'no');
+  assert.notEqual(suggestFixGpu(m, small, 2048, { weightBpw: 16, kvBits: 16 })?.kind, 'kv');
   // 이 카드에서 "넉넉"이라고 답하던 조합이다
   assert.notEqual(simulate(m, card('RTX 3060 8GB'), 2048, { weightBpw: 16, kvBits: 8 }).verdict, 'yes');
   // 맥은 이 경로가 아니고, 카탈로그 모델의 헤드 폭은 전부 32의 배수다
   assert.equal((simulate(m, appleDevice(32), 2048, 8).structuralAssumptions || []).find((a) => a.id === id), undefined);
   for (const x of LOCAL_MODELS) assert.equal((simulate(x, card('RTX 4090'), 4096, { weightBpw: 4, kvBits: 8 }).structuralAssumptions || []).find((a) => a.id === id), undefined, x.name);
+});
+
+test('256칸짜리 문맥은 배치도 256이다 — n_ubatch = min(n_ctx, 512)', () => {
+  // llama-context.cpp: n_batch = min(n_ctx, n_batch), n_ubatch = min(n_batch, n_ubatch). Qwen 3.6 27B: 어휘 248,320 · 폭 5,120
+  const m = byName('Qwen 3.6 27B');
+  const q = { weightBpw: bpwOf('Q6_K'), kvBits: 16 };
+  const ov = (ctx) => calcRuntimeOverhead(m, ctx, q, card('RTX 4090')).activationOverheadGB * GiB;
+  const bytes = (batch, cells) => (248320 + 2 * 5120) * batch * 4 + 64 * MiB + cells * batch * 2;
+  assert.equal(ov(256), bytes(256, 256));
+  assert.equal(ov(100), bytes(256, 256));
+  assert.equal(ov(257), bytes(512, 512));
+  const d = card('RTX 4090', 'linux-display');
+  assert.equal(simulate(m, d, 256, q).verdict, 'tight');
+  assert.equal(simulate(m, d, 257, q).verdict, 'no');
+  assert.equal(calcMaxContext({ ...m, maxContext: 262144 }, { ...d, headroomRatio: 0 }, q), 256);
 });
 
 test('손계산: DeepSeek의 고정 작업 공간·FP32 상태에는 캐시 블록 스케일을 곱하지 않는다', () => {
@@ -216,7 +237,7 @@ test('정밀도 값: 0·음수·숫자 아님은 어떤 장비에서도 "안 맞
   const m = byName('Llama-3.1-8B-Instruct');
   const r3090 = GPUS.find((g) => g.name === 'RTX 3090');
   for (const d of [card('RTX 3060 8GB', 'windows-display'), combineGpus([r3090, r3090]), gpuDevice(GPUS.find((g) => g.name === 'DGX Spark 128GB')), appleDevice(128)]) {
-    for (const bad of [0, -8, NaN, Infinity, 'q8']) {
+    for (const bad of [0, -8, NaN, Infinity, 'q8', '', true, [8], {}]) {
       for (const q of [{ weightBpw: 4, kvBits: bad }, { weightBpw: bad, kvBits: 16 }]) {
         const s = simulate(m, d, 131072, q);
         assert.equal(s.verdict, 'no', `${JSON.stringify(q)} ${bad}`);

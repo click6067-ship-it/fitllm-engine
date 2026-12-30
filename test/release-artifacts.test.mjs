@@ -22,7 +22,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs) 바이트는 2.14.1 이후 불변이다(아래 SHA) — 벡터가 늘어도 검증 코드는 안 바뀐다는 게 요점.
-const VECTORS_JSON_SHA256 = '1e1dd482d50653ac99f23d2f8c7e27630a221a7445e6d55d0f2664828c954d2b';
+const VECTORS_JSON_SHA256 = 'f1dedc31a20ff8ea29a50fa6b2386cc88ab404a118c06f22ebc078d06d55b411';
 const VECTORS_RUNNER_SHA256 = 'fe7435c2b68848fa30245f1e695f4d0692c323777bc5851c0322ce69b5cd32e7';
 
 test('release version surfaces agree on 2.25.0 and the package contract is unchanged', () => {
@@ -53,15 +53,15 @@ test('release version surfaces agree on 2.25.0 and the package contract is uncha
   assert.equal(read('AGENTS.md').includes('2.14.1'), false);
 });
 
-test('the 60 conformance vectors keep 18/5/4/7/26 kinds; 1.12.0 adds four one-card verdicts and seven byte anchors; no new export paths', () => {
+test('the 61 conformance vectors keep 18/5/4/8/26 kinds; 1.12.0 adds four one-card verdicts and eight byte anchors; no new export paths', () => {
   assert.equal(sha256('vectors/fit-vectors-v1.json'), VECTORS_JSON_SHA256);
   assert.equal(sha256('vectors/run.mjs'), VECTORS_RUNNER_SHA256);
   const { version, vectors } = readJson('vectors/fit-vectors-v1.json');
   assert.equal(version, '1.12.0');
-  assert.equal(vectors.length, 60);
+  assert.equal(vectors.length, 61);
   const kinds = {};
   for (const v of vectors) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, one_card_bytes: 7, verdict: 26 });
+  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, one_card_bytes: 8, verdict: 26 });
   // 2026-12-30 append 된 4개 — 카드 한 장은 llama.cpp가 잡는 버퍼를 센다. 손계산은 note에.
   assert.equal(vectors.find((v) => v.id === 'v-llama31-3060-8gb-q4-8k').expect, 'tight'); // 1.11.0까지 no
   for (const [id, expect] of Object.entries({ 'v-qwen38-27b-4090-q4-64k': 'tight', 'v-gemma31b-4090-q4-64k-kv8': 'yes', 'v-gemma31b-4090-q4-64k-f16': 'no', 'v-gemma31b-5090-q6k-256k-kv4': 'no' })) {
@@ -163,7 +163,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   assert.ok(readme.includes(`**${verdicts}** (${LOCAL_MODELS.length} models incl. draft tier × ${manifest.devices} GPUs/Macs × quant tiers)`), 'README census sentence');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
-  assert.ok(agents.includes('60 byte-exact anchors'));
+  assert.ok(agents.includes('61 byte-exact anchors'));
 });
 
 test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supported, never as universally runnable or more accurate', () => {

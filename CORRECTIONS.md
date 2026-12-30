@@ -4,10 +4,10 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 ## Known, not fixed yet
 
-- **Macs with stock mlx-lm: the estimate is too low for long prompts.** On an M4 Max with 36 GB, Qwen3.8-27B at 4-bit peaked at 19.5, 22.0, 24.4 and 28.2 GiB with 4K, 8K, 32K and 64K contexts ([NVSpool benchmark table](https://github.com/jhdcho/nvspool/blob/75d1cd3dda60aefdc60598e52a27efe76912b8b0/README.md)). For the same four FitLLM counts 17.0, 17.5, 19.9 and 23.2 GiB before the macOS share. Very short prompts, and engines that cap their cache, stayed below our figure in the reports we found, so one constant does not fix it. Until this is modeled, allow about 5 GiB more than we show for prompts of 8K and longer.
+- **Macs with stock mlx-lm: the estimate is too low for long prompts.** On an M4 Max with 36 GB, Qwen3.8-27B at 4-bit peaked at 19.5, 22.0, 24.4 and 28.2 GiB with 4K, 8K, 32K and 64K contexts ([NVSpool benchmark table](https://github.com/jhdcho/nvspool/blob/75d1cd3dda60aefdc60598e52a27efe76912b8b0/README.md)). For the same four FitLLM counts 17.0, 17.5, 19.9 and 23.2 GiB before the macOS share, which is 4.5 to 5.0 GiB too low from 8K on. Very short prompts, and engines that cap their cache, stayed below our figure in the reports we found, so one constant does not fix it. This is one model on one Mac. Until we model it, leave at least that much more room for long prompts.
 - **Several graphics cards still use the old percentages** (12% of the weights, 15% of the KV cache). They are probably too high there as well, but the public logs for such rigs vary too much to calibrate on yet.
 - **The image encoder of vision models is not counted.** With `-hf`, llama.cpp also downloads a model's `mmproj` file and puts it on the card: 1.1 GiB for Gemma 4 31B and 0.9 GiB for Qwen3.6-27B and Qwen3.8-27B at 16-bit, plus its own buffer. If you do not send images, add `--no-mmproj`.
-- **Weights follow the largest public file of a tier.** Files with the same tier name differ between uploaders (Qwen3.6-27B Q4_K_M: 15.4 to 17.8 GiB), so a smaller one can fit where we say it does not. Where the largest file is within 1% of the tier average we count the average, so it can be slightly larger than our figure (0.74% at most).
+- **Weights follow the largest public file of a tier.** Files with the same tier name differ between uploaders (Qwen3.6-27B Q4_K_M: 15.4 to 17.8 GiB), so a smaller one can fit where we say it does not. Where the largest file is less than 1% above the tier average we count the average, so a file can be slightly larger than our figure (0.77% at most).
 - **The 2.0 GiB kept for Windows with a display is an estimate**, not a measurement.
 
 ## 2.25.0 — 2026-12-30
@@ -45,7 +45,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 **What it did.** At 128K with a 16-bit cache, E4B was counted at 1.78 GiB instead of 2.02 (too low) and E2B at 0.89 instead of 0.76 (too high), on every device. Few answers depend on it: over 347,904 combinations of Mac, two cards or DGX Spark with file type, cache type and context, 133 changed, some in each direction.
 
-**The fix.** The cache layers now follow the official configs ([E2B](https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json), [E4B](https://huggingface.co/google/gemma-4-E4B-it/blob/main/config.json)) and give the sizes that two public llama.cpp logs show ([#21325](https://github.com/ggml-org/llama.cpp/issues/21325), [#22786](https://github.com/ggml-org/llama.cpp/issues/22786)). We compared the other catalog models with their official configs and found no second case; Muse Spark Open could not be compared because its config is not public. Found in a review of 2.25.0 before its release.
+**The fix.** The cache layers now follow the official configs ([E2B](https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json), [E4B](https://huggingface.co/google/gemma-4-E4B-it/blob/main/config.json)) and give the sizes that two public llama.cpp logs show ([#21325](https://github.com/ggml-org/llama.cpp/issues/21325), [#22786](https://github.com/ggml-org/llama.cpp/issues/22786)). We compared the other 44 catalog models with their official configs (for the gated Muse Spark Open, with a public copy of the same file) and found no second case. Found in a review of 2.25.0 before its release.
 
 ### Hugging Face configs that mix layer types: some layers were counted wrong
 
@@ -55,7 +55,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 ### Caches that llama.cpp cannot quantize were counted as quantized
 
-For a pasted Hugging Face model whose attention head width is not a multiple of 32 (OpenLLaMA 3B v2 has 100), FitLLM answered with an 8-bit or 4-bit cache that llama.cpp refuses to start with. It is now counted at 16-bit and the answer says so. Catalog models were not affected. Found in the same review.
+For a pasted Hugging Face model whose attention head width is not a multiple of 32 (OpenLLaMA 3B v2 has 100), FitLLM answered with an 8-bit or 4-bit cache that llama.cpp refuses to start with. It is now counted at 16-bit and the answer says so; the command line refuses the request with exit 2. Catalog models were not affected. Found in the same review.
 
 ## 2.21.5 — 2026-10-23
 

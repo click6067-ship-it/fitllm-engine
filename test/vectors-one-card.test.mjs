@@ -10,12 +10,13 @@ import { join } from 'node:path';
 const root = new URL('..', import.meta.url).pathname;
 const source = readFileSync(join(root, 'engine.js'), 'utf8');
 const MUTATIONS = [
-  ['no attention mask', 'const LLAMACPP_MASK_BYTES_PER_CELL = LLAMACPP_UBATCH * 2;', 'const LLAMACPP_MASK_BYTES_PER_CELL = 0;'],
+  ['no attention mask', 'const LLAMACPP_MASK_BYTES = 2;', 'const LLAMACPP_MASK_BYTES = 0;'],
   ['no batch cells in the sliding cache', 'padCells((model.slidingWindow || 0) + LLAMACPP_UBATCH)', 'padCells(model.slidingWindow || 0)'],
   ['8-bit cache without the block scale', '{ 8: 34 / 32, 4: 18 / 16 }', '{ 8: 1, 4: 18 / 16 }'],
   ['4-bit cache without the block scale', '{ 8: 34 / 32, 4: 18 / 16 }', '{ 8: 34 / 32, 4: 1 }'],
   ['no rounding up to 256 cells', 'const padCells = (n) => Math.ceil(n / LLAMACPP_PAD) * LLAMACPP_PAD;', 'const padCells = (n) => n;'],
-  ['no width in the compute buffer', '((vocab + 2 * hidden) * LLAMACPP_UBATCH * 4)', '(vocab * LLAMACPP_UBATCH * 4)'],
+  ['no width in the compute buffer', '((vocab + 2 * hidden) * ubatchOf(cells) * 4)', '(vocab * ubatchOf(cells) * 4)'],
+  ['a 512-token batch in a 256-token context', 'const ubatchOf = (cells) => Math.min(LLAMACPP_UBATCH, Math.max(cells, LLAMACPP_PAD));', 'const ubatchOf = () => LLAMACPP_UBATCH;'],
   ['no compute-buffer margin', 'const LLAMACPP_COMPUTE_MARGIN_GB = 64 / 1024;', 'const LLAMACPP_COMPUTE_MARGIN_GB = 0;'],
   ['12% of the weights again', '    paramOverhead = 0;\n', '    paramOverhead = calcParamMemory(model, quant.weightBpw, device).totalGB * WEIGHT_OVERHEAD_RATIO;\n'],
   ['block scale on DeepSeek fixed buffers', '(ck.stateBytes || 0) + (ck.workspaceBytes || 0)', '((ck.stateBytes || 0) + (ck.workspaceBytes || 0)) * (bpe === 0.5625 ? 1.125 : 1)'],

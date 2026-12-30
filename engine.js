@@ -1445,8 +1445,12 @@ export function combineGpus(gpus, envKey = DEFAULT_ENV) {
 }
 // 인자 정규화: device(number=ram→appleDevice / object=그대로), quant(number=weight·kv동일 / {weightBpw,kvBits})
 function toDevice(d) { return typeof d === 'number' ? appleDevice(d) : d; }
-// 정밀도는 양의 유한한 수만 쓴다 — 0·음수는 음수 메모리로 "들어간다"가 되므로 NaN으로 바꿔 판정을 '안 맞음', 최대 문맥을 0으로 닫는다.
-function precisionOf(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : NaN; }
+// 정밀도는 양의 유한한 수(또는 그렇게 읽히는 문자열)만 쓴다 — 0·음수는 음수 메모리로, true는 1비트로 "들어간다"가 되므로 NaN으로 바꿔 판정을 '안 맞음',
+// 최대 문맥을 0으로 닫는다.
+function precisionOf(v) {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : NaN;
+}
 function toQuant(q) {
   const { weightBpw, kvBits } = typeof q === 'object' && q ? q : { weightBpw: q, kvBits: q };
   return { weightBpw: precisionOf(weightBpw), kvBits: precisionOf(kvBits ?? 16) };
@@ -1906,10 +1910,12 @@ const LLAMACPP_UBATCH = 512;
 const LLAMACPP_PAD = 256;
 const LLAMACPP_COMPUTE_MARGIN_GB = 64 / 1024;
 const LLAMACPP_COMPUTE_UNKNOWN_GB = 0.8;
-const LLAMACPP_MASK_BYTES_PER_CELL = LLAMACPP_UBATCH * 2;
+const LLAMACPP_MASK_BYTES = 2;
 const LLAMACPP_KV_BLOCK = 32;
 const LLAMACPP_KV_BLOCK_SCALE = { 8: 34 / 32, 4: 18 / 16 };
 const padCells = (n) => Math.ceil(n / LLAMACPP_PAD) * LLAMACPP_PAD;
+// 문맥이 배치보다 짧으면 배치가 준다: n_ubatch = min(n_ctx, 512) — 256칸짜리 문맥만 해당한다(llama-context.cpp, 같은 커밋)
+const ubatchOf = (cells) => Math.min(LLAMACPP_UBATCH, Math.max(cells, LLAMACPP_PAD));
 function isSingleDiscreteCard(device) {
   return Boolean(device && device.type === 'gpu' && !device.unifiedMemory && (device.gpuCount || 1) === 1);
 }
@@ -1921,12 +1927,16 @@ function cacheStaysF16(model, kvBits, device) {
   return widths.some((w) => w > 0 && w % LLAMACPP_KV_BLOCK !== 0);
 }
 const cacheBitsOf = (model, kvBits, device) => (cacheStaysF16(model, kvBits, device) ? 16 : kvBits);
-function computeBufferGB(model) {
+function computeBufferGB(model, cells) {
   const source = model.ggufFileSource?.config; // 카탈로그 행은 GGUF 파일이 나온 config에서 읽는다
   const vocab = model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize;
   const hidden = model.hiddenSize || source?.hidden_size;
   if (!(vocab > 0 && hidden > 0)) return LLAMACPP_COMPUTE_UNKNOWN_GB;
-  return ((vocab + 2 * hidden) * LLAMACPP_UBATCH * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
+  return ((vocab + 2 * hidden) * ubatchOf(cells) * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
+}
+// 계산 버퍼 + 어텐션 마스크 — cells = 256칸 단위로 올린 문맥
+function oneCardBufferGB(model, cells) {
+  return computeBufferGB(model, cells) + (cells * ubatchOf(cells) * LLAMACPP_MASK_BYTES) / 1024 ** 3;
 }
 // 그래픽카드 한 장에서 llama.cpp가 실제로 잡는 KV 바이트 — 문맥은 256칸 단위로, 슬라이딩 층은 창 + 배치를 256칸 단위로 올리고, 캐시 정밀도로
 // 저장하는 원소에만 블록 스케일을 센다(DeepSeek의 FP32 상태·인덱서 작업 공간은 그대로). 판정과 최대 문맥 역산이 같은 함수를 쓴다.
@@ -1949,7 +1959,7 @@ export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
   if (isSingleDiscreteCard(device)) {
     paramOverhead = 0;
     kvOverhead = (oneCardKvBytes(km, ctx, kvBits) - kv.totalBytes) / 1024 ** 3;
-    activationOverhead = computeBufferGB(model) + (padCells(ctx) * LLAMACPP_MASK_BYTES_PER_CELL) / 1024 ** 3;
+    activationOverhead = oneCardBufferGB(model, padCells(ctx));
   } else {
     const paramMem = calcParamMemory(model, quant.weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
     paramOverhead = paramMem * weightOverheadRatio(device);
@@ -1982,8 +1992,8 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
   const usable = device.memoryGB * 1024 ** 3 * (1 - device.headroomRatio) - paramBytes;
   if (isSingleDiscreteCard(device)) { // 256칸 단위로 잡히므로 들어가는 칸 묶음 수를 이분 탐색한다 — 판정과 같은 함수
-    const room = usable - device.reserveGB * 1024 ** 3 - linearStateBytes - computeBufferGB(model) * 1024 ** 3;
-    const fits = (blocks) => oneCardKvBytes(km, blocks * LLAMACPP_PAD, kvBits) + blocks * LLAMACPP_PAD * LLAMACPP_MASK_BYTES_PER_CELL <= room;
+    const room = usable - device.reserveGB * 1024 ** 3 - linearStateBytes;
+    const fits = (blocks) => oneCardKvBytes(km, blocks * LLAMACPP_PAD, kvBits) + oneCardBufferGB(model, blocks * LLAMACPP_PAD) * 1024 ** 3 <= room;
     let low = 0;
     let high = Math.ceil(model.maxContext / LLAMACPP_PAD);
     while (low < high) {
@@ -2040,9 +2050,11 @@ export const HEADROOM_RATIO = 0.2; // RAM의 20%는 앱/스파이크용 여유�
 export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   const device = toDevice(deviceOrRam);              // number(ram)→appleDevice / device 객체→그대로
   ctx = Math.min(Math.max(1, Math.floor(Number(ctx)) || 1), model.maxContext || Infinity); // 음수/NaN ctx 가드 — 음수 KV가 판정을 fits로 뒤집는 것 방지 (2026-07-11 감사)
-  const { weightBpw, kvBits } = toQuant(bitsOrQuant); // weight(파라미터) ↔ KV 비트 분리
+  const requested = toQuant(bitsOrQuant); // weight(파라미터) ↔ KV 비트 분리
+  const { weightBpw } = requested;
+  const kvBits = cacheBitsOf(model, requested.kvBits, device); // 실제로 만들어지는 캐시의 정밀도 — 센 값과 돌려주는 값이 같다
   const param = calcParamMemory(model, weightBpw, device).totalGB; // PLE 모델은 GPU에서 상주분만 (residentParamsB)
-  const kv = calcKVCache(clusterKvModel(model, device), ctx, cacheBitsOf(model, kvBits, device)).totalGB; // GB10 클러스터: TP 복제분 포함(그 밖 원래 값)
+  const kv = calcKVCache(clusterKvModel(model, device), ctx, kvBits).totalGB; // GB10 클러스터: TP 복제분 포함(그 밖 원래 값)
   // pinned llama.cpp/GGUF 경로가 입력층 텐서(per_layer_token_embd)를 accelerator가 아닌 CPU/host 버퍼에 배치하므로
   // GPU에 상주하지 않는 PLE 근사 크기. host 메모리는 예산에 넣지 않으며, PLE를 accelerator에 적재하는 런타임에서는
   // 이 추정과 GPU weight 차감이 모두 무효다.
@@ -2069,7 +2081,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
 
   const os = device._os ?? 0; // Apple 표시 호환
   const rt = rtDyn + ov.fixedOverheadGB; // 기존 rt = 동적 + 고정(Apple 2.0 / GPU 0 — calcRuntimeOverhead가 결정)
-  const assumptions = structuralAssumptions(model, device, kvBits);
+  const assumptions = structuralAssumptions(model, device, requested.kvBits);
 
   return {
     model,
@@ -2108,13 +2120,15 @@ export function simulateStack(entries, deviceOrRam) {
   const device = toDevice(deviceOrRam);
   const parts = entries.map(({ model, ctx, ...entryQuant }) => {
     const c = Math.min(Math.max(1, Math.floor(Number(ctx)) || 1), model.maxContext || Infinity); // simulate와 같은 ctx 가드
-    const { weightBpw, kvBits: kb } = toQuant(entryQuant); // simulate와 같은 정밀도 가드
+    const requested = toQuant(entryQuant); // simulate와 같은 정밀도 가드
+    const { weightBpw } = requested;
+    const kb = cacheBitsOf(model, requested.kvBits, device);
     const param = calcParamMemory(model, weightBpw, device).totalGB;
-    const kv = calcKVCache(clusterKvModel(model, device), c, cacheBitsOf(model, kb, device)).totalGB;
+    const kv = calcKVCache(clusterKvModel(model, device), c, kb).totalGB;
     const ov = calcRuntimeOverhead(model, c, { weightBpw, kvBits: kb }, device);
     const rtDyn = ov.paramOverheadGB + ov.kvOverheadGB + ov.activationOverheadGB;
     const linearState = calcLinearState(model).totalGB; // simulate와 같은 항목 — 하이브리드 선형 어텐션 고정 상태(없으면 0)
-    const assumptions = structuralAssumptions(model, device, kb);
+    const assumptions = structuralAssumptions(model, device, requested.kvBits);
     return {
       model, ctx: c, weightBpw, kvBits: kb, param, kv, linearState, rtDyn,
       subtotal: param + kv + linearState + rtDyn,
