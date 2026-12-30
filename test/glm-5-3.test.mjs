@@ -95,6 +95,7 @@ const GLM53_QUANTIZATION = Object.freeze({ quant_method: 'fp8', fmt: 'e4m3', act
 const GLM52_BASELINE_ROW = Object.freeze({
   name: 'GLM-5.2', group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'], // added = 2.21.2 메타데이터(계산 무관)
   totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144,
+  vocabSize: 154880, // 2.25.0 — 카드 한 장의 계산 버퍼에 쓰는 공식 config 값(다른 필드는 2.14.1 그대로)
   numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
   desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit)',
 });
@@ -147,6 +148,7 @@ test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_
     group: 'GLM', tags: ['moe', 'mla'],
     layerCount: SHARED_GEOMETRY.num_hidden_layers,
     hiddenSize: SHARED_GEOMETRY.hidden_size,
+    vocabSize: SHARED_GEOMETRY.vocab_size,
     attnHeads: SHARED_GEOMETRY.num_attention_heads,
     kvHeads: SHARED_GEOMETRY.num_key_value_heads,
     kvHeadDim: SHARED_GEOMETRY.v_head_dim,

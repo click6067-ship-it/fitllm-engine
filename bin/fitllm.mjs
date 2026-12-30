@@ -143,7 +143,12 @@ if (gpuName) {
     }
     found.push(gr.match);
   }
-  const count = Math.min(Math.max(parseInt(flag('--count'), 10) || 1, 1), 8);
+  const countRaw = flag('--count');
+  if (countRaw != null && !/^[1-8]$/.test(countRaw)) { // 0·x를 1장으로, 9를 8장으로 바꿔 답하지 않는다
+    console.error(`--count must be an integer from 1 to 8 (got "${countRaw}")`);
+    process.exit(2);
+  }
+  const count = countRaw != null ? Number(countRaw) : 1;
   const list = [];
   for (let i = 0; i < count; i++) list.push(...found);
   try {
@@ -179,8 +184,12 @@ if (gpuName) {
 } else { console.error('need --gpu "<name>", --mac <GB>, or --detect'); process.exit(2); }
 
 // ── quant / ctx / kv ──
-const kvRaw = parseInt(flag('--kv'), 10);
-const kvBits = [16, 8, 4].includes(kvRaw) ? kvRaw : 16;
+const kvRaw = flag('--kv');
+if (kvRaw != null && !['16', '8', '4'].includes(kvRaw)) { // 'q8'을 16비트로 바꿔 답하지 않는다
+  console.error(`--kv must be 16, 8 or 4 (got "${kvRaw}")`);
+  process.exit(2);
+}
+const kvBits = kvRaw != null ? Number(kvRaw) : 16;
 const rawQ = flag('--quant');
 
 // --ctx 지정 시 16 이상의 정수만 — 음수/0/비수치는 KV를 0으로 만들어 거짓 FITS와 파싱 불가 영수증을 낸다.
@@ -267,6 +276,12 @@ const ctx = Math.min(ctxRequested, model.maxContext);
 // ── verdict ──
 const EN = (ko, en) => en; // CLI output is English
 const s = simulate(model, device, ctx, { weightBpw, kvBits });
+if (s.kvBits !== kvBits) { // llama.cpp가 시작하지 않는 캐시 — 16비트로 센 답에 exit 0을 주지 않는다
+  const word = { yes: 'fits', tight: 'is tight', no: "won't fit" }[s.verdict];
+  console.error(`--kv ${kvBits} does not work for ${modelSource?.id || model.name}: its attention head width is not a multiple of 32, so llama.cpp refuses to start with an 8-bit or 4-bit cache.`);
+  console.error(`with --kv 16 it ${word}: ${fmtGB(s.used)} of ${s.memoryGB} GB`);
+  process.exit(2);
+}
 const maxCtx = calcMaxContext(model, device, { weightBpw, kvBits });
 const basis = has('--why') ? buildExplanation({
   model,

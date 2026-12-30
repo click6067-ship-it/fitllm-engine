@@ -6,13 +6,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { ENGINE_VERSION, GPUS, GPU_QUANTS, LOCAL_MODELS, MACBOOK_RAM_GROUPS } from '../engine.js';
 
-const RELEASE_VERSION = '2.24.0';
+const RELEASE_VERSION = '2.25.0';
 const url = (rel) => new URL(`../${rel}`, import.meta.url);
 const read = (rel) => readFileSync(url(rel), 'utf8');
 const readJson = (rel) => JSON.parse(read(rel));
 const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).digest('hex');
 
-// vectors 바이트 — 1.11.0(2026-10-23): 출시 FP4 전문가(gpt-oss MXFP4 · DeepSeek-V4 FP4)는 4.25 bit 위로 세지 않는다.
+// vectors 바이트 — 1.12.0(2026-12-30): 그래픽카드 한 장 앵커 4개 추가(49 → 53). 기존 49개 중 v-llama31-3060-8gb-q4-8k만 no → tight로 바뀌고 note가 생겼다(7.89 / 8, 이전 셈 8.50). RTX 4090에서 실제로 돈
+// 두 구성(Qwen3.8-27B 64K · Gemma 4 31B 64K 8비트 캐시)은 tight·yes, 메모리 부족이 난 구성은 no, 4비트 캐시의 블록 스케일(4.5 bit)은 5090 256K가 고정한다.
+// 1.11.0(2026-10-23): 출시 FP4 전문가(gpt-oss MXFP4 · DeepSeek-V4 FP4)는 4.25 bit 위로 세지 않는다.
 // 기대값 2개가 바뀌고(gpt-oss-120b 한 대 Q6_K 32K tight → yes, V4-Flash 4대 Q8_0 224K tight → yes) note 5개를 새 손계산으로 고친다.
 // 3개 추가(46 → 49): gpt-oss-120b 한 대 Q8_0 8K yes(평균 bit로 세는 구현은 no) · Laguna S 한 대 Q6_K 128K tight(GB10을 디스크리트로
 // 보는 구현은 yes, 한 대에 12% 몫을 남긴 구현은 no — q6k-32k 벡터가 하던 확인을 넘겨받는다) · V4-Flash 2대 Q8_0 144K tight(KV를 한 번만
@@ -20,10 +22,10 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs) 바이트는 2.14.1 이후 불변이다(아래 SHA) — 벡터가 늘어도 검증 코드는 안 바뀐다는 게 요점.
-const VECTORS_JSON_SHA256 = 'df9ae4f06df1055ad8bf66febfea4a795b7b0b7d6cab1619aa7e750e2fafe7f4';
-const VECTORS_RUNNER_SHA256 = '08692a4704ed9fcabdb9cd796568401538c291aaf20f7f7504026181c6e3ef7b';
+const VECTORS_JSON_SHA256 = 'd9aa484328de442f7f7e9bd530e27bb93f703801ad3b86e705acf4f18327b268';
+const VECTORS_RUNNER_SHA256 = 'fe7435c2b68848fa30245f1e695f4d0692c323777bc5851c0322ce69b5cd32e7';
 
-test('release version surfaces agree on 2.24.0 and the package contract is unchanged', () => {
+test('release version surfaces agree on 2.25.0 and the package contract is unchanged', () => {
   const pkg = readJson('package.json');
   const lock = readJson('package-lock.json');
   assert.equal(pkg.version, RELEASE_VERSION);
@@ -51,15 +53,20 @@ test('release version surfaces agree on 2.24.0 and the package contract is uncha
   assert.equal(read('AGENTS.md').includes('2.14.1'), false);
 });
 
-test('the 49 conformance vectors keep 18/5/4/22 kinds; 1.11.0 counts shipped FP4 experts at their storage; no new export paths', () => {
+test('the 61 conformance vectors keep 18/5/4/8/26 kinds; 1.12.0 adds four one-card verdicts and eight byte anchors; no new export paths', () => {
   assert.equal(sha256('vectors/fit-vectors-v1.json'), VECTORS_JSON_SHA256);
   assert.equal(sha256('vectors/run.mjs'), VECTORS_RUNNER_SHA256);
   const { version, vectors } = readJson('vectors/fit-vectors-v1.json');
-  assert.equal(version, '1.11.0');
-  assert.equal(vectors.length, 49);
+  assert.equal(version, '1.12.0');
+  assert.equal(vectors.length, 61);
   const kinds = {};
   for (const v of vectors) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, verdict: 22 });
+  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, one_card_bytes: 8, verdict: 26 });
+  // 2026-12-30 append 된 4개 — 카드 한 장은 llama.cpp가 잡는 버퍼를 센다. 손계산은 note에.
+  assert.equal(vectors.find((v) => v.id === 'v-llama31-3060-8gb-q4-8k').expect, 'tight'); // 1.11.0까지 no
+  for (const [id, expect] of Object.entries({ 'v-qwen38-27b-4090-q4-64k': 'tight', 'v-gemma31b-4090-q4-64k-kv8': 'yes', 'v-gemma31b-4090-q4-64k-f16': 'no', 'v-gemma31b-5090-q6k-256k-kv4': 'no' })) {
+    assert.ok(vectors.some((v) => v.id === id && v.device.env === 'linux-headless' && v.expect === expect), `missing vector: ${id} (${expect})`);
+  }
   // 2026-10-18 append 된 8개 — 압축 캐시 원소 수(V4.1 1,600 · V4 3,440 · V4-Pro 4,924/토큰), TP 복제, Engram FP8 하한을 고정한다. 손계산은 note에.
   for (const id of ['dsv41-flash-1017-kv-per-token-f16', 'dsv41-flash-1017-kv-1m-f16', 'dsv4-flash-kv-1m-q8', 'dsv4-pro-kv-per-token-f16',
     'muse-spark-open-kv-1m-f16', 'v-dsv41-1017-4xdgxspark128-q4km-8k', 'v-dsv4flash-4xdgxspark128-q8-224k', 'v-dsv41-1017-m3ultra512-4bit-8k']) {
@@ -102,14 +109,14 @@ test('census counts, date, schema, URLs, licence boundary and checksums are deri
   assert.deepEqual(new Set(census.data.map((r) => r.model)), new Set(LOCAL_MODELS.map((m) => m.name)));
   assert.equal(devices, 104);
   assert.equal(census.version, 1);
-  assert.equal(census.schema_version, 2);
+  assert.equal(census.schema_version, 3); // 3 = 실측 조건 열 3개와 measurement_match 새 값(2.25.0)
   assert.match(census.generated, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(LOCAL_MODELS.every((m) => m.added <= census.generated), 'the census includes the latest catalog additions');
   assert.equal(census.verdicts, rows);
   assert.equal(census.data.length, rows);
   assert.ok(census.definitions?.measurement_kind, 'definitions ship the measurement_kind semantics');
   assert.equal(manifest.version, 1);
-  assert.equal(manifest.schema_version, 2);
+  assert.equal(manifest.schema_version, 3);
   assert.equal(manifest.generated, census.generated);
   assert.equal(manifest.rows, rows);
   assert.equal(manifest.devices, devices);
@@ -156,7 +163,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   assert.ok(readme.includes(`**${verdicts}** (${LOCAL_MODELS.length} models incl. draft tier × ${manifest.devices} GPUs/Macs × quant tiers)`), 'README census sentence');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
-  assert.ok(agents.includes('49 byte-exact anchors'));
+  assert.ok(agents.includes('61 byte-exact anchors'));
 });
 
 test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supported, never as universally runnable or more accurate', () => {

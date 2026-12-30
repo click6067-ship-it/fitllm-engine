@@ -72,11 +72,14 @@ test('손계산: GX10 · Qwen3.6-35B-A3B BF16 · 65,536 · KV 8비트', () => {
   assert.equal(+process.toFixed(2), 70.93); // 2.21.3: 77.76 · 2.21.4: 69.94
 });
 
-test('가중치 12% 몫: GB10 한 대만 0, 클러스터·디스크리트·맥은 그대로', () => {
+test('가중치 12% 몫: GB10 한 대와 카드 한 장은 0, 묶음·여러 장·맥은 그대로', () => {
   const qwen = LOCAL_MODELS.find((x) => x.name === 'Qwen 3.6 35B-A3B');
   const q = { weightBpw: 8.5008, kvBits: 16 };
   assert.equal(calcRuntimeOverhead(qwen, 8192, q, device).paramOverheadGB, 0);
-  for (const name of ['2× DGX Spark 128GB', '4× DGX Spark 128GB', 'RTX PRO 6000 Blackwell', 'RTX 4090']) {
+  for (const name of ['RTX PRO 6000 Blackwell', 'RTX 4090']) { // 2.25.0 — 근거는 test/gpu-runtime-measured.test.mjs
+    assert.equal(calcRuntimeOverhead(qwen, 8192, q, gpuDevice(GPUS.find((g) => g.name === name))).paramOverheadGB, 0, name);
+  }
+  for (const name of ['2× DGX Spark 128GB', '4× DGX Spark 128GB', '2× RTX 4090', '4× RTX 3090']) {
     const d = gpuDevice(GPUS.find((g) => g.name === name));
     const ov = calcRuntimeOverhead(qwen, 8192, q, d);
     const s = simulate(qwen, d, 8192, q);

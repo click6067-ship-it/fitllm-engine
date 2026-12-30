@@ -7,6 +7,8 @@ const PAIRS = Object.freeze({
   system_total_peak: 'predicted_total_to_run_gb',
 });
 
+const CENSUS_GPU_ENVIRONMENT = 'windows-display'; // census의 카드 행이 쓰는 기본 환경(reserve 2.0 GiB)
+
 const field = (row, snake, camel) => row[snake] ?? row[camel];
 const normalizedMeasuredGiB = (measurement) => measurement.unit === 'GB'
   ? Number(measurement.measuredPeakGB) / 1.073741824
@@ -56,6 +58,10 @@ export function buildAccuracyReport(census, measurements, competitorRows = []) {
     const predictedMetric = PAIRS[measurement.measurementKind];
     if (!predictedMetric) {
       excluded.push({ measurement, reason: `unsupported measurement kind: ${measurement.measurementKind || 'missing'}` });
+      continue;
+    }
+    if (predictedMetric === 'predicted_total_to_run_gb' && measurement.environment && measurement.environment !== CENSUS_GPU_ENVIRONMENT) {
+      excluded.push({ measurement, reason: `measured on ${measurement.environment}; census rows assume ${CENSUS_GPU_ENVIRONMENT}` });
       continue;
     }
     const row = rows.find((candidate) => sameIdentity(candidate, measurement));

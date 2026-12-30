@@ -169,3 +169,42 @@ test('Hugging Face rejection (architecture or gated) exits 2 with no verdict', (
     }
   }
 });
+
+// 2.25.0 검토: 헤드 폭이 32의 배수가 아닌 모델은 llama.cpp가 8·4비트 캐시로 시작하기를 거부한다. 16비트로 센 답에 "KV Q8 · exit 0"을 주면
+// 종료 코드만 보는 스크립트가 시작하지 않는 설정을 돌린다 — 잘못된 입력(exit 2)으로 끝내고 되는 설정을 알려준다.
+test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names the setting that works', () => {
+  const stub = new URL('./fixtures/hf-fetch-stub.mjs', import.meta.url).href;
+  const run = (...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', 'FP16', '--ctx', '2048', ...args],
+    { encoding: 'utf8', env: { ...process.env, FITLLM_TEST_HF_SCENARIO: 'odd-heads' } });
+  for (const kv of ['8', '4']) for (const extra of [[], ['--json'], ['--why']]) {
+    const r = run('--gpu', 'RTX 3060 12GB', '--kv', kv, ...extra);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(r.stdout, '', 'no verdict for a setup that does not start');
+    assert.match(r.stderr, new RegExp(`--kv ${kv} does not work for openlm-research/open_llama_3b_v2: .*not a multiple of 32.*refuses to start`));
+    assert.match(r.stderr, /with --kv 16 it (fits|is tight|won't fit): [\d.]+ of 12 GB/);
+  }
+  const f16 = run('--gpu', 'RTX 3060 12GB', '--kv', '16');
+  assert.equal(f16.status, 0, f16.stderr);
+  assert.match(f16.stdout, /FITS/);
+  // 맥(MLX)은 이 제한이 없다
+  assert.equal(run('--mac', '32', '--quant', '8', '--kv', '8').status, 0);
+});
+
+// README 계약: 잘못된 입력은 exit 2. '--kv q8'은 말없이 16비트로, '--count 0'은 1장으로 바뀌어 묻지 않은 설정의 답에 exit 0이 나갔다.
+test('--kv and --count stop with exit 2 on a value they do not know', () => {
+  const cli = (...args) => spawnSync(process.execPath, [BIN, 'Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', ...args], { encoding: 'utf8' });
+  for (const [name, bad, message] of [
+    ...['q8', 'true', '5', '0', '-8', '16.5', '8bit'].map((v) => ['--kv', v, `--kv must be 16, 8 or 4 (got "${v}")`]),
+    ...['0', '-1', 'x', '2.5', '9', '2x'].map((v) => ['--count', v, `--count must be an integer from 1 to 8 (got "${v}")`]),
+  ]) {
+    for (const extra of [[], ['--json']]) {
+      const r = cli(name, bad, ...extra);
+      assert.equal(r.status, 2, `${name} ${bad}: ${r.stdout}`);
+      assert.equal(r.stdout, '', `${name} ${bad}: no verdict for a setup nobody asked for`);
+      assert.ok(r.stderr.includes(message), r.stderr);
+    }
+  }
+  const top = spawnSync(process.execPath, [BIN, '--top', '3', '--gpu', 'RTX 4090', '--kv', 'q8'], { encoding: 'utf8' });
+  assert.equal(top.status, 2, top.stdout);
+  for (const ok of [['--kv', '16'], ['--kv', '8'], ['--kv', '4'], ['--count', '1'], ['--count', '8']]) assert.equal(cli(...ok).status, 0, ok.join(' '));
+});
