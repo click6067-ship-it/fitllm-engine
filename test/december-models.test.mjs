@@ -165,6 +165,8 @@ test('the parser opens these structures only for the exact verified values', () 
   rejects('Qwen4-35B-A3B', { extra_attention_state: 1 }, /extra_attention_state/);
   rejects('Nanbeige4.3-3B', { num_loops: 3 }, /num_loops/);
   rejects('Nanbeige4.3-3B', { loop_loss_weights: [1, 1] }, /num_loops/);
+  // the pinned config has no sliding window: counting only one pass of the declared layers would halve the KV (false "fits")
+  rejects('Nanbeige4.3-3B', { sliding_window: 4096, layer_types: Array(22).fill('sliding_attention') }, /num_loops/);
   rejects('Nemotron-Cascade-3-30B-A3B', { hybrid_override_pattern: 'M'.repeat(52) }, /Mamba\/SSM/);
   rejects('Nemotron-Cascade-3-30B-A3B', { ssm_state_size: 64 }, /Mamba\/SSM/);
   rejects('Nemotron-Cascade-3-30B-A3B', { layers_block_type: ['mamba'] }, /Mamba\/SSM/);

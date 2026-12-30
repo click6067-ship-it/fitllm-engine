@@ -2357,7 +2357,7 @@ const VERIFIED_STRUCTURES = Object.freeze({
   },
   // https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/1839e48bbb22c1991b1b7ff53122a26d981fc82d/config.json
   nanbeige: {
-    match: { num_hidden_layers: 22, num_loops: 2, loop_loss_weights: [], hidden_size: 3072, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, kv_channels: 128 },
+    match: { num_hidden_layers: 22, num_loops: 2, loop_loss_weights: [], hidden_size: 3072, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, kv_channels: 128, sliding_window: null },
     extra: [],
     fields: { layerLoops: 2 },
   },
