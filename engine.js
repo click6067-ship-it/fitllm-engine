@@ -2540,7 +2540,7 @@ export const SYSTEM_RAM_RESERVE_GB = 10;
 const NON_EXPERT_BITS = 9.5;
 // 이보다 큰 입력층 표는 RAM에 올리지 않고 파일에서 필요한 줄만 읽는다(--lazy-mode auto):
 //   https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/src/llama-model-loader.cpp#L1213
-const LLAMACPP_LAZY_TABLE_GB = 4;
+export const LLAMACPP_LAZY_TABLE_GB = 4;
 // 층마다 크기가 조금씩 다르다. 옮긴 k개 층이 평균보다 작은 파일에서는 카드에 더 남고, 앞쪽 층이 큰 파일(앞 1/8에 비트를 더 준다)에서는 RAM이 더 든다.
 // 머리글을 읽은 69개 파일이 모두 이 안에 있다: 카드는 한 층 덜 옮긴 것으로, RAM은 전체의 1/16만큼 더 옮긴 것으로 센다
 // (가장 큰 것: unsloth의 Qwen4 1.36층은 파일이 작아 한 층이면 되고, bartowski의 Nex-N2.5-Pro는 60층에 3.0층).
