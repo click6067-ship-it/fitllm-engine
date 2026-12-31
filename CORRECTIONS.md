@@ -10,6 +10,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 - **A draft layer that an ordinary run leaves out is counted.** Some public files hold one more layer, for speculative decoding. llama.cpp loads it only when you ask for that, so our answers for these files are too high: by 0.4 to 1.5 GiB for Qwen 3.6 35B-A3B and Qwen4-35B-A3B from Q5_K_M to 16-bit, by 7 to 18 GiB for GLM-5.2 and GLM-5.3.
 - **A model name stands for one file, and yours may be another.** Files with the same tier name differ between publishers (Qwen 3.8 27B Q4_K_M: 15.4 to 18.1 GiB). We count the one people download most and name it in the answer; paste the link of yours to count its real size. The download counts are from 2026-12-31 and are not renewed automatically.
 - **The 2.0 GiB kept for Windows with a display is an estimate**, not a measurement.
+- **Programs that use llama.cpp as a library can need far more for Gemma 4 and gpt-oss.** The library keeps the sliding window at full length unless the program turns that off (`swa_full`). llama-server, llama-cli and Ollama do; llama-cpp-python does not by itself. For Gemma 4 12B at 32K the difference is 9.5 GiB. We count the short window.
 
 ## 2.26.0 — 2026-12-31
 
@@ -33,7 +34,9 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 **The fix.** On Macs up to 24 GB we now set aside what macOS keeps from graphics: 5.3 of 16 GB, 6 of 18 and 8 of 24. On 8 GB it is 3.7, because 1 GB has to stay free for the program itself. Macs with 32 GB or more keep their 8 to 8.5 GB. Of 173,907 combinations of Mac, model, precision, cache type and context, 4,143 answers became looser, 2,324 of them from "won't fit", and none stricter. When a run needs more than macOS hands out by default, the answer now says so and names the setting that raises the limit.
 
-**How it was checked.** llama.cpp prints this limit whenever it starts. We read it in 43 public reports for 13 memory sizes, [stored here](test/fixtures/mac-graphics-limit-2026-12-31.json) with links, together with four runs on Macs with 8, 16, 18 and 24 GB. All four are inside the new figures.
+**How it was checked.** llama.cpp prints this limit whenever it starts, and we read it in 43 public reports for 13 memory sizes. Then we looked for runs on Macs with 8 to 24 GB whose reports say how much was on graphics: 26 runs from 16 reports, of which 15 worked and 11 ran out of memory. None of the 11 would be called "fits". Each needed at least 2 GB more than the largest model that gets that answer on the same Mac; four would be "tight", seven "won't fit". Of the 15 that worked, the old share rejected 10. We still reject 6, because they needed the extra room that macOS 26 gives and older versions do not. Everything is [stored here](test/fixtures/mac-graphics-limit-2026-12-31.json) with links.
+
+In July we wrote in [issue #8](https://github.com/click6067-ship-it/fitllm-engine/issues/8) that this share would change only after three people had measured the memory of a whole small Mac during a run. Nobody has, and we changed it on the evidence above instead: it shows directly at which size runs start to fail. The issue stays open, because such measurements are still welcome.
 
 ### Macs: a GGUF file was answered as 8-bit MLX
 

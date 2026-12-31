@@ -189,26 +189,203 @@
   {
    "ramGB": 8,
    "graphicsGiB": 2.32,
+   "ok": true,
    "what": "Llama 3.2 3B Q4_K_M, 4,096 tokens read and 128 written (weights 1.87 GiB, cache 0.45 by its size per token)",
    "source": "https://github.com/geerlingguy/ai-benchmarks/issues/55"
   },
   {
+   "ramGB": 8,
+   "graphicsGiB": 3.27,
+   "ok": true,
+   "what": "Phi-4-mini Q4_K_M at 16K with a 4-bit cache on an M1 (2,368.57 + 576 + 408.75 MiB): loaded and ready",
+   "source": "https://github.com/Osmantic/ODS/pull/6426"
+  },
+  {
+   "ramGB": 8,
+   "graphicsGiB": 4.84,
+   "ok": false,
+   "what": "Llama 3.1 8B at 2K on an M1 (4,437.81 + 256 + 258.5 MiB): out of memory",
+   "source": "https://github.com/ollama/ollama/issues/6257#issuecomment-2275669240"
+  },
+  {
    "ramGB": 16,
    "graphicsGiB": 9.09,
+   "ok": true,
    "what": "Qwen3-30B-A3B UD-IQ1_S at 4K, 19.6 tokens per second written on an M1 (8,618.68 + 384 + 304.75 MiB)",
    "source": "https://github.com/ggml-org/llama.cpp/issues/14199"
   },
   {
+   "ramGB": 16,
+   "macOS": "26 or later",
+   "graphicsGiB": 11.23,
+   "ok": true,
+   "what": "gpt-oss-20b with mlx-lm, 2,288 tokens read, on an M1 Pro (peak 12.06 GB)",
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+  },
+  {
+   "ramGB": 16,
+   "macOS": "26 or later",
+   "graphicsGiB": 11.39,
+   "ok": true,
+   "what": "gpt-oss-20b with mlx-lm, 8,432 tokens read (peak 12.23 GB)",
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+  },
+  {
+   "ramGB": 16,
+   "macOS": "26 or later",
+   "graphicsGiB": 11.59,
+   "ok": false,
+   "what": "gpt-oss-20b with mlx-lm, 16,624 tokens (12.44 GB when it failed)",
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+  },
+  {
+   "ramGB": 16,
+   "macOS": "26 or later",
+   "graphicsGiB": 11.37,
+   "ok": true,
+   "what": "Qwen3.5-9B 4-bit with mlx-lm, 58,183 tokens read (peak 12.21 GB)",
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+  },
+  {
+   "ramGB": 16,
+   "macOS": "27.2.1",
+   "graphicsGiB": 11.91,
+   "ok": false,
+   "what": "Qwen4-35B-A3B with part of its experts on graphics, on an M4 (about 12,194 MiB in all)",
+   "source": "https://github.com/Helldez/BigMoeOnEdge/issues/860#issuecomment-7521131658"
+  },
+  {
+   "ramGB": 16,
+   "macOS": "27.0.1",
+   "graphicsGiB": 12.44,
+   "ok": false,
+   "what": "Qwen3-4B with a 131,072-token cache at 8-bit on an M2 (2,375.91 + 9,792 + 568.13 MiB)",
+   "source": "https://github.com/block/buzz/issues/8561"
+  },
+  {
+   "ramGB": 16,
+   "graphicsGiB": 10.6,
+   "ok": false,
+   "what": "Nous-Hermes 13B Q4_K_M on an M1 (2023): broken output from exactly 1,720 tokens on, fine below (7,461.02 + 1,024 + 1,345.75 + 512 + 512 MiB, printed for the same command on another Mac in the thread)",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/1881#issuecomment-1593693797"
+  },
+  {
    "ramGB": 18,
    "graphicsGiB": 11.77,
-   "what": "gpt-oss-20b, 24 of 25 layers on graphics, at 4K on an M3 Pro (11,536.18 + 96 + 22 + 398.38 MiB). Out of memory at first, ran with --no-mmap",
+   "ok": true,
+   "what": "gpt-oss-20b, 24 of 25 layers on graphics, at 4K on an M3 Pro (11,536.18 + 96 + 22 + 398.38 MiB), with --no-mmap",
    "source": "https://github.com/ggml-org/llama.cpp/issues/19224"
+  },
+  {
+   "ramGB": 18,
+   "graphicsGiB": 11.77,
+   "ok": false,
+   "what": "the same run without --no-mmap: out of memory",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/19224"
+  },
+  {
+   "ramGB": 18,
+   "macOS": "15.6.1",
+   "graphicsGiB": 8.78,
+   "ok": true,
+   "what": "Gemma 4 12B 4-bit with mlx_lm.generate, 13,221 tokens read, on an M3 Pro (peak 9.43 GB)",
+   "source": "https://github.com/raullenchai/Rapid-MLX/blob/5d034f10637312f807877e6933253769eefa288e/docs/guides/gemma4-12b-18gb.md"
   },
   {
    "ramGB": 24,
    "graphicsGiB": 15.0,
+   "ok": true,
    "what": "Llama 2 7B at 16-bit and 4K with a 160M draft model on an M4 Pro (12,603.02 + 2,048 + 296 + 164.64 + 144 + 110 MiB)",
    "source": "https://github.com/ggml-org/llama.cpp/issues/10594"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "15",
+   "graphicsGiB": 12.6,
+   "ok": true,
+   "what": "gpt-oss-20b (MXFP4 file) at 40K on an M4 Pro (11,536.18 + 942 + 18 + 404.79 MiB), 64.5 tokens per second",
+   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3891530910"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "15",
+   "graphicsGiB": 14.21,
+   "ok": false,
+   "what": "the same file at 110,592 tokens (11,536.18 + 2,592 + 18 + 404.79 MiB), with 23.5 of the 24 GB in use when asked right after",
+   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3872555805"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "15",
+   "graphicsGiB": 13.18,
+   "ok": true,
+   "what": "Qwen3.8-27B UD-Q3_K_XL at 32K with a 4-bit cache on an M4 (12,609 + 576 + 150 + 164 MiB), 5.8 tokens per second",
+   "source": "https://github.com/sudoingX/qwen38-mtp/blob/4971afa2209f83933388a4e7f2414bc589a6664b/sweeps/apple-silicon.md"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "15",
+   "graphicsGiB": 13.6,
+   "ok": true,
+   "what": "the same with its draft layers and -b 512 (12,609 + 576 + 449 + 294 MiB)",
+   "source": "https://github.com/sudoingX/qwen38-mtp/blob/4971afa2209f83933388a4e7f2414bc589a6664b/sweeps/apple-silicon.md"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "15",
+   "graphicsGiB": 13.6,
+   "ok": false,
+   "what": "the same at the default -b 2048: loaded, then out of memory while writing",
+   "source": "https://github.com/sudoingX/qwen38-mtp/blob/4971afa2209f83933388a4e7f2414bc589a6664b/sweeps/apple-silicon.md"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26.5.1",
+   "graphicsGiB": 16.57,
+   "ok": true,
+   "what": "Ornith-1.0-35B UD-Q3_K_M at 64K with an 8-bit cache on an M5 (15,897.19 + about 680 + 62 + 325 MiB)",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/27309"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26.5.1",
+   "graphicsGiB": 18.56,
+   "ok": false,
+   "what": "the same at 262,144 tokens (19,005 MiB)",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/27309"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26.5.1",
+   "graphicsGiB": 17.52,
+   "ok": true,
+   "what": "Qwen3-Coder 30B-A3B Q4_K_M at 1K on an M5 Pro (18,817,007,616 bytes), 105.5 tokens per second",
+   "source": "https://github.com/midagedev/bloomery/issues/863#issuecomment-6606198135"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26.5.1",
+   "graphicsGiB": 17.95,
+   "ok": false,
+   "what": "the same at 4K (19,270,821,632 bytes)",
+   "source": "https://github.com/midagedev/bloomery/issues/863#issuecomment-6606198135"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26 or later",
+   "graphicsGiB": 16.21,
+   "ok": true,
+   "what": "Qwen3 32B 4-bit with mlx-vlm on an M4 Pro, plain chat (weights alone, 16,599 MiB), 13.4 tokens per second",
+   "source": "https://github.com/erudi-app/erudi/issues/504"
+  },
+  {
+   "ramGB": 24,
+   "macOS": "26 or later",
+   "graphicsGiB": 16.21,
+   "ok": false,
+   "what": "the same with 1,455 tokens to read (weights alone, 16,599 MiB)",
+   "source": "https://github.com/erudi-app/erudi/issues/504"
   }
- ]
+ ],
+ "runsNote": "Runs on Macs with 8 to 24 GB whose report gives the memory on graphics: weights, cache and buffers as the program printed them, or the peak that MLX measured. ok = it wrote text or was ready to. Found on 2026-12-31 by searching GitHub for the error Metal gives when memory runs out, for the limits above and for peaks; all runs with a size are here, also the ones that speak against us. Two failures give no size: a 1.1 GB picture-reading model on an 8 GB M1 that failed on one page of four and read it on the second try (https://github.com/fmadore/Kalamu/issues/380), and Gemma 4 12B at 32K on a 16 GB Mac in a program that keeps the sliding window at full length (https://github.com/NodeSpaceAI/nodespace-core/issues/1348)."
 }

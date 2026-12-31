@@ -39,8 +39,28 @@ test('more memory never means less room, at any size a caller may ask about', ()
   for (let ram = 4.5; ram <= 520; ram += 0.5) assert.ok(usable(ram) >= usable(ram - 0.5) - 1e-9, `${ram} GB`);
 });
 
-test('what people ran on small Macs is not answered "won\'t fit"', () => {
-  for (const { ramGB, graphicsGiB, what } of runs) assert.ok(graphicsGiB <= usable(ramGB), `${ramGB} GB, ${what}: ${graphicsGiB} > ${usable(ramGB)}`);
+// 한도 옆에서 돈 기록과 멈춘 기록 26건(8–24 GB, 제보 16곳) — 판정 경계가 어디 놓여야 하는지의 근거
+const largestFit = (ram) => ram * 0.8 - appleDevice(ram).reserveGB; // 이보다 크면 "들어갑니다"라고 하지 않는다
+
+test('no run that failed on a small Mac would have been called "fits", or come close', () => {
+  const failed = runs.filter((r) => !r.ok);
+  assert.ok(failed.length >= 11 && new Set(failed.map((r) => r.ramGB)).size === 4, `${failed.length}`);
+  for (const { ramGB, graphicsGiB, what } of failed) assert.ok(graphicsGiB > largestFit(ramGB) + 2, `${ramGB} GB, ${what}: ${graphicsGiB} vs ${largestFit(ramGB).toFixed(2)}`);
+});
+
+test('what people ran on small Macs is not answered "won\'t fit", unless it needed the extra room of macOS 26', () => {
+  const worked = runs.filter((r) => r.ok);
+  assert.ok(worked.length >= 15);
+  for (const { ramGB, macOS, graphicsGiB, what } of worked) {
+    assert.ok(graphicsGiB <= usable(ramGB) || (parseInt(macOS, 10) >= 26 && graphicsGiB > macGraphicsLimitGB(ramGB)), `${ramGB} GB, ${what}: ${graphicsGiB} > ${usable(ramGB)}`);
+  }
+  // 돌아간 15건 가운데 "안 들어감"이라고 하는 것: 2.25.0까지의 몫(9 GB)이면 10건, 지금은 6건(모두 macOS 26이 더 내준 몫을 쓴 실행)
+  assert.deepEqual([worked.filter((r) => r.graphicsGiB > r.ramGB - 9).length, worked.filter((r) => r.graphicsGiB > usable(r.ramGB)).length], [10, 6]);
+});
+
+test('every run names its public report', () => {
+  for (const r of runs) assert.match(r.source, /^https:\/\/github\.com\/[^/]+\/[^/]+\/(issues|pull|blob)\//);
+  assert.equal(new Set(runs.map((r) => r.source.split('#')[0])).size, 16);
 });
 
 test('8 GB and 16 GB Macs: small models fit, borderline ones are tight, the rest do not fit', () => {

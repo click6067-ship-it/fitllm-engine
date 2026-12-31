@@ -2209,7 +2209,8 @@ export function macGraphicsLimitGB(ram) {
 // 모델이 쓰지 못하는 몫: 큰 맥은 macOS와 켜 둔 앱 6~6.5GB + 런타임 여유 2GB. 작은 맥에서는 이 합(9GB)이 macOS가 실제로 붙잡는 양보다 커서
 //   8GB 맥에는 아무것도 안 들어간다고, 16GB 맥에는 7GB까지만 된다고 답했다(2.25.0까지) → 거기서는 macOS가 그래픽에 내주지 않는 몫만 뺀다.
 //   16GB 미만에는 1GB를 더 남긴다: MLX가 우리가 세는 것 말고 0.2~0.9GB를 더 쓰는데, 16GB부터는 macOS 26이 1.2GB 넘게 더 내줘서 그 안에 든다.
-//   작은 맥에서 실제로 돈 기록(8·16·18·24GB)이 모두 이 안이다: 같은 fixture의 runs.
+//   작은 맥(8·16·18·24GB)의 실행 기록 26건으로 확인: 메모리 부족으로 멈춘 11건 가운데 "들어갑니다"가 되는 것은 없고(모두 2GB 이상 위),
+//   돌아간 15건 가운데 안 맞는다고 하는 6건은 macOS 26이 더 내준 몫을 쓴 실행이다: 같은 fixture의 runs.
 const MAC_PROGRAM_GB = 1;
 function macReserveGB(ram) {
   return Math.min(getOsOverhead(ram) + 2.0, ram - macGraphicsLimitGB(ram) + (ram < 16 ? MAC_PROGRAM_GB : 0));

@@ -26,6 +26,15 @@ FitLLM's number that verdicts use is **`predicted_total_to_run_gb` = weights + K
 
 Evidence status (2026-07-11): 8 oMLX/M-series points from one reporter, plausible (spot-checked against HF disk sizes) but single-source with no raw artifacts — not calibration-grade. The original issue #1 Gemma point was mis-attributed by a third party and is downgraded to `measurementKind: unknown` (see ledger notes; the 2026-05-28 engine reconstruction contradicts the M5 Max attribution). Elastic/SSD expert offload (issue #6) is a runtime residency policy, out of scope for engine-error calibration.
 
+### Amendment, 2026-12-31: the macOS share on Macs with 8 to 24 GB (2.26.0)
+
+Issue #8 turned this policy into a gate for small Macs: three independent `system_total_peak` readings before the constants change. None came in, and meanwhile every 8 GB Mac was told that nothing fits. We changed the share on other evidence:
+
+- the limit macOS itself sets for graphics, printed in 43 public reports;
+- 26 runs whose size is known, from 16 reports and eight programs (llama.cpp, Ollama, mlx-lm, mlx-vlm, node-llama-cpp, bloomery, BigMoeOnEdge, mesh-llm). 11 of them ran out of memory.
+
+The share answers one question: from which size on do runs fail? These runs show it directly. A whole-system reading does so only indirectly, because macOS fills free memory with caches and gives it up when a model needs it. The aim of the policy, no "fits" that ends out of memory, is now a test: `test/mac-memory-share.test.mjs` fails if any of the 11 failed runs would be called "fits". Macs with 32 GB or more keep their constants, and `system_total_peak` readings are still wanted for all of them.
+
 ## Open items (tracked, not promised)
 
 - Verdict confidence display (categorical ✅/⚠️/❌ hides estimate error bars) — next in line after ledger growth.
