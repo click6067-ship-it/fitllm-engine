@@ -136,7 +136,7 @@ for (const c of CASES) {
     // 출시 MXFP4 전문가 수·출시 바이트·공개 GGUF 단계 크기도 같다(즉석 파싱은 텐서 목록이 정확히 같을 때만 단계 크기를 물려받는다)
     assert.equal(parsed.nativeFp4Params, catalog.nativeFp4Params);
     assert.equal(parsed.fp4ReleaseBytes, catalog.fp4ReleaseBytes);
-    assert.deepEqual(parsed.ggufFileBytes, catalog.ggufFileBytes);
+    assert.deepEqual(parsed.ggufFiles, catalog.ggufFiles);
   });
 
   test(`${c.id} — 설명 문구가 총 파라미터를 모델카드 반올림(21B/117B)으로 단정하지 않는다`, () => {

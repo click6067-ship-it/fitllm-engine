@@ -37,7 +37,7 @@ test('composite metadata passes expressions through env, never the shell command
 
 test('entrypoint constructs an argv array and validates exactly one device', () => {
   const source = readFileSync(ENTRY, 'utf8');
-  assert.match(source, /args=\("\$INPUT_MODEL"\)/);
+  assert.match(source, /-- "\$INPUT_MODEL"\)/);
   assert.match(source, /args\+=\(--gpu "\$INPUT_GPU"\)/);
   assert.match(source, /"\$\{args\[@\]\}"/);
   assert.doesNotMatch(source, /eval|bash\s+-c/);
@@ -47,6 +47,38 @@ test('entrypoint constructs an argv array and validates exactly one device', () 
   assert.match(neither.stderr, /exactly one of gpu or mac/i);
   const both = runAction({ INPUT_MODEL: 'Llama-3.1-8B-Instruct', INPUT_GPU: 'RTX 4090', INPUT_MAC: '64' });
   assert.equal(both.status, 2);
+});
+
+test('an input that looks like an option never turns the check green', () => {
+  for (const inputs of [
+    { INPUT_MODEL: 'DeepSeek-V4-Pro', INPUT_GPU: '--version' }, { INPUT_MODEL: 'DeepSeek-V4-Pro', INPUT_GPU: '--help' },
+    { INPUT_MODEL: '--version', INPUT_GPU: 'RTX 4090' }, { INPUT_MODEL: '--help', INPUT_MAC: '64' }, { INPUT_MODEL: '--list', INPUT_GPU: 'RTX 4090' }, { INPUT_MODEL: '--top', INPUT_GPU: 'RTX 4090' },
+    { INPUT_MODEL: 'scan', INPUT_GPU: 'RTX 4090' }, { INPUT_MODEL: 'measure', INPUT_GPU: 'RTX 4090' },
+    { INPUT_MODEL: 'DeepSeek-V4-Pro', INPUT_GPU: 'RTX 4090', INPUT_CTX: '--version' }, { INPUT_MODEL: 'Llama-3.1-8B-Instruct', INPUT_GPU: 'RTX 4090', INPUT_ENV: '--version' },
+  ]) {
+    const r = runAction(inputs);
+    assert.equal(r.status, 2, `${JSON.stringify(inputs)}: ${r.stdout}`);
+    assert.match(r.output, /exit-code=2/);
+  }
+});
+
+test('a count on a Mac is refused, not dropped', () => {
+  const two = runAction({ INPUT_MODEL: 'Qwen3-0.6B', INPUT_MAC: '16', INPUT_COUNT: '2' });
+  assert.deepEqual([two.status, /--count is the number of --gpu cards/.test(two.stderr)], [2, true]);
+  assert.equal(runAction({ INPUT_MODEL: 'Qwen3-0.6B', INPUT_MAC: '16' }).status, 0); // 기본값 1
+});
+
+test('a pasted command brings its own context and cache', () => {
+  const metadata = readFileSync(ACTION, 'utf8');
+  for (const input of ['ctx', 'kv']) assert.match(metadata, new RegExp(`\\n  ${input}:\\n    description: .*\\n    required: false\\n    default: ''\\n`)); // 8192와 16을 늘 넘기면 명령에 적힌 값과 부딪힌다
+  const r = runAction({ INPUT_MODEL: 'llama-server -m Llama-3.1-8B-Instruct-Q4_K_M.gguf -c 131072 -ctk q8_0 -ctv q8_0', INPUT_GPU: 'RTX 4090', INPUT_CTX: '', INPUT_KV: '' });
+  assert.deepEqual([r.status, /"ctx": 131072/.test(r.output), /"kvBits": 8/.test(r.output)], [0, true, true]);
+});
+
+test('the env input reaches the calculation', () => {
+  const reserve = (INPUT_ENV) => /"reserveGB": ([\d.]+)/.exec(runAction({ INPUT_MODEL: 'Qwen 3.8 27B', INPUT_GPU: 'RTX 4090', INPUT_ENV }).output)[1];
+  assert.deepEqual([reserve(''), reserve('linux-headless')], ['2', '0.6']);
+  assert.match(readFileSync(ACTION, 'utf8'), /INPUT_ENV: \$\{\{ inputs\.env \}\}/);
 });
 
 test('composite action propagates CLI fit, no-fit, and invalid exit contracts', () => {

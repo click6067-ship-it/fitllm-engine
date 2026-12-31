@@ -105,7 +105,7 @@ function hardwareBasis(device, detection) {
 
   return {
     type: 'apple',
-    name: detection?.chip ? `${detection.chip} Mac` : 'Apple Silicon Mac',
+    name: detection?.chip || device.chip ? `${detection?.chip ?? device.chip} Mac` : 'Apple Silicon Mac',
     memoryGB: device.memoryGB,
     environment: 'apple-unified',
     detected: Boolean(detection),
@@ -152,6 +152,7 @@ export function buildExplanation({
       kvCache: simulation.kv,
       linearState: simulation.linearState,
       runtimeDynamic: simulation.rtDyn,
+      ...(simulation.promptTableGB > 0 ? { promptScoreTable: simulation.promptTableGB } : {}), // runtimeDynamic 가운데 MLX가 긴 프롬프트를 읽을 때만 잡는 몫
       reserve: simulation.reserve,
       total: simulation.used,
       available: simulation.memoryGB,

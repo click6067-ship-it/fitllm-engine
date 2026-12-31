@@ -4,7 +4,7 @@ author: click6067-ship-it
 
 inputs:
   model:
-    description: Built-in model name or public Hugging Face org/model ID.
+    description: Built-in model name, public Hugging Face org/model ID, or a run command (ollama run ..., llama-server -hf ..., vllm serve ...).
     required: true
   gpu:
     description: GPU name known to FitLLM. Set exactly one of gpu or mac.
@@ -15,21 +15,25 @@ inputs:
     required: false
     default: ''
   quant:
-    description: Weight quantization. Defaults to Q4_K_M on GPU or 8-bit on Mac.
+    description: Weight quantization. Defaults to Q4_K_M on GPU or 8-bit on Mac, or to what the run command loads.
     required: false
     default: ''
   ctx:
-    description: Context tokens.
+    description: Context tokens. Defaults to 8192, or to the length in the run command given as the model.
     required: false
-    default: '8192'
+    default: ''
   kv:
-    description: KV-cache bits (16, 8, or 4).
+    description: KV-cache bits (16, 8, or 4). Defaults to 16, or to the cache type in the run command given as the model.
     required: false
-    default: '16'
+    default: ''
   count:
     description: Copies of the selected GPU.
     required: false
     default: '1'
+  env:
+    description: What the system keeps on the graphics card, windows-display (2.0 GB, the default), linux-display (1.2) or linux-headless (0.6).
+    required: false
+    default: ''
 
 outputs:
   result:
@@ -52,6 +56,7 @@ runs:
         INPUT_CTX: ${{ inputs.ctx }}
         INPUT_KV: ${{ inputs.kv }}
         INPUT_COUNT: ${{ inputs.count }}
+        INPUT_ENV: ${{ inputs.env }}
       run: bash "$GITHUB_ACTION_PATH/scripts/action-entry.sh"
 
 branding:

@@ -31,7 +31,7 @@ const REJECTED_BY_KEY_POLICY = [
   'num_kv_shared_layers', 'top_k_experts', 'use_bidirectional_attention',
 ];
 const FULL_OFFICIAL_REJECTION =
-  '구조를 알 수 없는 config 필드(attention_k_eq_v, enable_moe_block, expert_intermediate_size, num_global_key_value_heads 외 4개)가 있어 계산하지 않아요';
+  '구조를 알 수 없는 config 필드(attention_k_eq_v, enable_moe_block, expert_intermediate_size, num_global_key_value_heads 외 3개)가 있어 계산하지 않아요'; // 2.26.0: eoa_token_index는 토큰 번호라 빠졌다
 const PLE_PREMISE_ID = 'ple-llamacpp-non-gpu-residency';
 const PLE_STATEMENT = 'GPU weight memory excludes the verified Gemma 4 PLE tensors only because the pinned llama.cpp/GGUF path assigns the per_layer_token_embd input-layer tensor to CPU/host buffers instead of accelerator memory; that host memory is not budgeted here, and a runtime that loads PLE onto the accelerator invalidates this estimate.';
 
@@ -89,23 +89,27 @@ test('RED: inflated hidden_size_per_layer_input on an exact gemma4_text config f
   }
 });
 
-test('pinned official E2B/E4B configs keep the baseline outputs, the full official file keeps its rejection, and wrapper resolution follows the text body', () => {
+test('pinned official E2B/E4B configs keep the baseline outputs, the full official file is the catalog row, one changed value keeps the rejection, and wrapper resolution follows the text body', () => {
   const expected = {
     E2B: {
       totalParams: 5.1, pleParams: 2.349, layerCount: 35, kvHeads: 1, globalAttnLayers: 7, slidingPattern: '4:1',
-      // 2.25.0 손계산: 5.1241 + KV 0.123 + 배치 칸 512 × 28층 × 1,024 B = 0.0137 + 계산 버퍼 (262,144 + 1,536 × 2) × 2 KiB + 64 MiB = 0.5684 + 마스크 0.0078 + reserve 0.6 = 6.4370
-      //   최대 문맥: 8 × 0.95 − 5.1241 − 0.5684 − 0.6 = 1.3075 GiB → 지역 28층 1,024칸 0.0273을 뺀 뒤 토큰당 전역 7층 × 2,048 + 마스크 1,024 = 15,360 B
-      //   → 89,489칸, llama.cpp가 잡는 256칸 단위로 내리면 89,344. 이 부분집합 config에는 num_kv_shared_layers가 없어서(전체 파일은 거부) 전 층이 캐시를 갖는다
-      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.437, verdict: 'yes', maxContext: 89344 },
-      gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 7.837, verdict: 'yes', maxContext: 131072 },
-      apple64: { param: 4.7497, used: 13.6362, verdict: 'yes' },
+      // 2.26.0 손계산: 5.1241 + KV 0.123 + 배치 칸 512 × 28층 × 1,024 B = 0.0137 + 계산 버퍼 실측선 543 MiB + 8,192칸 × 2,048 B + 64 MiB = 0.6084 + reserve 0.6 = 6.4693
+      //   (2.25.0까지는 어휘 식 0.5684 + 마스크 0.0078 = 0.5762 — llama.cpp 자신의 값은 test/llamacpp-own-numbers.test.mjs)
+      //   최대 문맥: 8 × 0.95 − 5.1241 − 607 MiB 0.5928 − 0.6 = 1.2831 GiB → 지역 28층 1,024칸 0.0273을 뺀 뒤 토큰당 전역 7층 × 2,048 + 버퍼 2,048 = 16,384 B
+      //   → 82,302칸, llama.cpp가 잡는 256칸 단위로 내리면 82,176. 이 부분집합 config에는 num_kv_shared_layers가 없어서(전체 파일은 거부) 전 층이 캐시를 갖는다
+      gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.4693, verdict: 'yes', maxContext: 82176 },
+      gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 7.8693, verdict: 'yes', maxContext: 131072 },
+      // 맥 8비트: 4.7497 + 스케일 1/16 0.2969 + 캐시(창이 있는 모델은 mlx-lm이 8비트로 못 줄인다 → 16비트) 전역 7층 2,048 B × 8,192 + 지역 28층 1,024 B × 2,559 = 0.1777
+      //   + 점수 표 0.2656 + 한 층 복사 0.0156 + 8
+      apple64: { param: 4.7497, used: 13.5056, verdict: 'yes' },
     },
     E4B: {
       totalParams: 8, pleParams: 2.819, layerCount: 42, kvHeads: 2, globalAttnLayers: 7, slidingPattern: '5:1',
-      // 9.6504 + 0.2529 + 배치 칸 512 × 35층 × 2,048 B = 0.0342 + 계산 버퍼 (262,144 + 2,560 × 2) × 2 KiB + 64 MiB = 0.5723 + 0.0078 + 0.6 = 11.1176
-      gpu3060: { param: 9.6504, kv: 0.2529, pleOffloadGB: 5.2508, used: 11.1176, verdict: 'no', maxContext: 0 },
-      gpu4090: { param: 9.6504, pleOffloadGB: 5.2508, used: 12.5176, verdict: 'yes', maxContext: 131072 },
-      apple64: { param: 7.4506, used: 16.7358, verdict: 'yes' },
+      // 9.6504 + 0.2529 + 배치 칸 512 × 35층 × 2,048 B = 0.0342 + 계산 버퍼 실측선 555 MiB + 8,192칸 × 2,048 B + 64 MiB = 0.6201 + 0.6 = 11.1576
+      gpu3060: { param: 9.6504, kv: 0.2529, pleOffloadGB: 5.2508, used: 11.1576, verdict: 'no', maxContext: 0 },
+      gpu4090: { param: 9.6504, pleOffloadGB: 5.2508, used: 12.5576, verdict: 'yes', maxContext: 131072 },
+      // 7.4506 + 0.4657 + 전역 7층 4,096 B × 8,192 + 지역 35층 2,048 B × 2,559 = 0.3896 + 0.2656 + 0.0313 + 8
+      apple64: { param: 7.4506, used: 16.6027, verdict: 'yes' },
     },
   };
   for (const n of ['E2B', 'E4B']) {
@@ -116,8 +120,12 @@ test('pinned official E2B/E4B configs keep the baseline outputs, the full offici
     assert.equal(official.text_config.vocab_size_per_layer_input, 262144);
     assert.equal(official.text_config.hidden_size_per_layer_input, 256);
     assert.equal(official.text_config.vocab_size, 262144);
-    // 전체 공식 파일: 기존 미지 구조 키 거부가 글자 하나 다르지 않게 유지된다(래퍼·본체 모두).
-    assert.throws(() => parseHfConfig(`google/gemma-4-${n}-it`, official, checkpointBytes(n)), (error) => {
+    // 전체 공식 파일: 2.26.0부터 구조 값이 전부 같으면 목록의 그 모델이다(공유 캐시 층까지 아는 행).
+    const twin = parseHfConfig(`google/gemma-4-${n}-it`, official, checkpointBytes(n));
+    assert.deepEqual([twin.quantAdjustRow, twin.pleParams, twin.pleOffloadVerified], [`Gemma 4 e${n[1]}b`, expected[n].pleParams, true]);
+    // 값 하나라도 다르면 기존 미지 구조 키 거부가 글자 하나 다르지 않게 유지된다(래퍼·본체 모두).
+    const changed = { ...official, text_config: { ...official.text_config, num_kv_shared_layers: 0 } };
+    assert.throws(() => parseHfConfig(`google/gemma-4-${n}-it`, changed, checkpointBytes(n)), (error) => {
       assert.equal(error.message, FULL_OFFICIAL_REJECTION);
       return true;
     });
@@ -153,7 +161,7 @@ test('pinned official E2B/E4B configs keep the baseline outputs, the full offici
       assert.equal(apple.pleOffloadGB, 0, `${label} apple pleOffloadGB`);
       close(apple.used, e.apple64.used, 4, `${label} apple used`);
       assert.equal(apple.verdict, e.apple64.verdict, `${label} apple verdict`);
-      assert.equal(apple.structuralAssumptions, undefined, `${label} apple premise`);
+      assert.deepEqual(apple.structuralAssumptions.map((a) => a.id), ['mlx-unquantizable-kv-cache'], `${label} apple premise`);
     }
     // 래퍼에만 PLE 키가 있고 본체에 없으면 본체 기준 — PLE 없음(기존 동작)
     const { vocab_size_per_layer_input, hidden_size_per_layer_input, ...withoutPle } = subset(n);
@@ -289,12 +297,12 @@ test('RED: layer-count inflation that passes the residual-body floor and cross-p
 });
 
 test('catalog rows and plain GQA are unchanged by the parser guard', () => {
-  assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B']); // Qwen4 = n-gram 표(december-models.test.mjs)
+  assert.deepEqual(LOCAL_MODELS.filter((m) => m.pleOffloadVerified === true).map((m) => m.name), ['Gemma 4 e2b', 'Gemma 4 e4b', 'Qwen4-35B-A3B', 'Hy4.1-flash', 'Qwen3.8-Flash-Next']); // 뒤의 셋 = n-gram 표(december-models · llamacpp-own-numbers)
   const rows = {
     'Gemma 4 e2b': { totalParams: 5.1, activeParams: 2.3, pleParams: 2.349, layerCount: 35, kvHeads: 1, hiddenSize: 1536,
-      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.3589, verdict: 'yes', maxContext: 131072 } }, // 5.1241 + KV 0.0527(전역 3층 × 폭 512 · 지역 12층) + 배치 칸 0.0059 + 버퍼 0.5684 + 마스크 0.0078 + 0.6
+      sim: { param: 5.1241, pleOffloadGB: 4.3754, used: 6.3911, verdict: 'yes', maxContext: 131072 } }, // 5.1241 + KV 0.0527(전역 3층 × 폭 512 · 지역 12층) + 배치 칸 0.0059 + 버퍼 실측선 0.6084 + 0.6
     'Gemma 4 e4b': { totalParams: 8, activeParams: 4.5, pleParams: 2.819, layerCount: 42, kvHeads: 2, hiddenSize: 2560,
-      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 10.9945, verdict: 'no', maxContext: 0 } }, // 9.6504 + KV 0.1445(전역 4층 · 지역 20층) + 0.0195 + 0.5723 + 0.0078 + 0.6
+      sim: { param: 9.6504, pleOffloadGB: 5.2508, used: 11.0345, verdict: 'no', maxContext: 0 } }, // 9.6504 + KV 0.1445(전역 4층 · 지역 20층) + 0.0195 + 버퍼 실측선 0.6201 + 0.6
   };
   for (const [name, { sim: expectedSim, ...fields }] of Object.entries(rows)) {
     const model = LOCAL_MODELS.find((m) => m.name === name);
@@ -308,7 +316,7 @@ test('catalog rows and plain GQA are unchanged by the parser guard', () => {
     assert.deepEqual(s.structuralAssumptions, [{ id: PLE_PREMISE_ID, statement: PLE_STATEMENT }], `${name} premise`);
     assert.doesNotMatch(JSON.stringify(s), /lazy-or-host|SSD|NVMe/i);
     const apple = simulate(model, 64, 8192, 8);
-    assert.equal(apple.structuralAssumptions, undefined, `${name} apple premise`);
+    assert.deepEqual(apple.structuralAssumptions.map((a) => a.id), ['mlx-unquantizable-kv-cache'], `${name} apple premise`);
     assert.equal(apple.pleOffloadGB, 0, `${name} apple pleOffloadGB`);
   }
   // plain GQA: PLE 키가 없으면 pleParams도 전제도 생기지 않는다

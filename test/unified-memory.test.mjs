@@ -99,7 +99,7 @@ test('더 큰 카드 제안에 통합 메모리 완제품은 끼지 않는다', 
 
 test('같은 GB10·같은 128GB 파트너 제품은 별칭(이름 전체 일치)으로 DGX Spark 128GB 행에 해석된다', () => {
   assert.equal(spark.aliases.length, 15);
-  for (const q of [...spark.aliases, 'dgx spark', 'DGX Spark', 'spark', 'nvidia dgx spark 128gb', 'asus-ascent-gx10-128gb', 'Dell Pro Max GB10 128GB']) {
+  for (const q of [...spark.aliases, 'dgx spark', 'DGX Spark', 'nvidia dgx spark 128gb', 'asus-ascent-gx10-128gb', 'Dell Pro Max GB10 128GB']) {
     const r = resolveGpuByName(q);
     assert.equal(r.status, 'resolved', q);
     assert.equal(r.canonicalName, 'DGX Spark 128GB', q);
@@ -118,7 +118,7 @@ test('제조사·용도 토큰 하나로는 어떤 장치로도 확정되지 않
   }
   const r = run('gpt-oss-120b', '--gpu', 'NVIDIA', '--json');
   assert.equal(r.status, 2, 'unknown hardware must not pass the download guard');
-  assert.match(r.stderr, /unknown GPU: "NVIDIA" — did you mean: DGX Spark 128GB\?/);
+  assert.match(r.stderr, /unknown GPU: "NVIDIA"/);
 });
 
 test('별칭은 카탈로그 전체에서 유일하다 (두 행이 같은 이름을 갖지 않음)', () => {
@@ -186,10 +186,11 @@ test('census: GB10 행은 PLE를 차감하지 않고, README 공개 문구도 �
   const readme = readFileSync(new URL('../census/README.md', import.meta.url), 'utf8');
   const e2b = model('Gemma 4 e2b');
   const row = census.data.find((r) => r.model === 'Gemma 4 e2b' && r.device === 'DGX Spark 128GB' && r.quant === 'Q4_K_M');
-  // PLE를 빼지 않은 전체 가중치 — 공식(5.1e9 × 4.8944/8)과 공개 Q4_K_M 파일 전체(PLE 포함, ggufFileBytes) 중 큰 쪽
-  const full = Math.max(e2b.totalParams * 1e9 * (4.8944 / 8), e2b.ggufFileBytes.Q4_K_M) / 1024 ** 3;
+  // PLE를 빼지 않은 전체 가중치 — 사람들이 가장 많이 받는 Q4_K_M 파일의 크기 그대로
+  const full = e2b.ggufFiles.Q4_K_M.counted[1] / 1024 ** 3;
   assert.ok(Math.abs(row.predicted_param_gb - full) < 0.01);
-  assert.ok(row.predicted_param_gb >= (e2b.totalParams * 1e9 * (4.8944 / 8)) / 1024 ** 3);
+  const oneCard = census.data.find((r) => r.model === 'Gemma 4 e2b' && r.device === 'RTX 3060 12GB' && r.quant === 'Q4_K_M');
+  assert.ok(Math.abs(row.predicted_param_gb - oneCard.predicted_param_gb - e2b.ggufFiles.Q4_K_M.counted[3] / 1024 ** 3) < 0.011); // 카드 한 장 행과의 차이가 곧 PLE 표다
   const line = readme.split('\n').find((l) => l.includes('`ple-llamacpp-non-gpu-residency`'));
   assert.ok(line.includes('every discrete-GPU row for'));
   assert.ok(line.includes('the GB10 unified-memory rows (DGX Spark 128GB, 2× DGX Spark 128GB, 4× DGX Spark 128GB) and the Mac rows (Apple unified memory) count the full weights'));

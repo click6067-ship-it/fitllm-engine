@@ -1,6 +1,7 @@
 // release-first GLM identity boundary — 2.15.0 public port of private src/lib/release-first-identity.test.js.
-// 정확한 `GLM-5.3`(text-only)만 해석되고, 기존 `GLM-4.7-Flash` identity는 그대로이며, 모델링하지 않은
-// `GLM-5.3-Flash`·`zai-org/GLM-5.3-Flash`는 정규화 이름 일치로도 GLM-5.3에 흡수되지 않는다(숫자 판정 0건).
+// 정확한 `GLM-5.3`(text-only)만 해석되고, 기존 `GLM-4.7-Flash` identity는 그대로이며, 카탈로그에 없는
+// `GLM-5.2-Flash`(실재하지 않는 이름)는 정규화 이름 일치로도 GLM-5.2에 흡수되지 않는다(숫자 판정 0건).
+// 2.25.0까지 이 자리의 예는 `GLM-5.3-Flash`였다 — 2.26.0에서 자기 행이 생겨, 이제는 GLM-5.3이 아니라 그 행으로만 해석된다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -51,8 +52,11 @@ test('resolves exact GLM-5.3 text while preserving the existing Flash identity',
   assert.equal(flash.canonicalName, 'GLM-4.7-Flash');
 });
 
-test('GLM-5.3-Flash and zai-org/GLM-5.3-Flash never resolve to the catalog', () => {
+test('GLM-5.3-Flash is its own row, never GLM-5.3; an invented Flash derivative never resolves to the catalog', () => {
   for (const query of ['GLM-5.3-Flash', 'zai-org/GLM-5.3-Flash', 'glm 5.3 flash']) {
+    assert.equal(resolveLocalModel(query).canonicalName, 'GLM-5.3-Flash', query);
+  }
+  for (const query of ['GLM-5.2-Flash', 'zai-org/GLM-5.2-Flash', 'glm 5.2 flash']) {
     const r = resolveLocalModel(query);
     assert.notEqual(r.status, 'resolved', query);
     assert.equal(r.canonicalName, undefined, query);
@@ -61,13 +65,13 @@ test('GLM-5.3-Flash and zai-org/GLM-5.3-Flash never resolve to the catalog', () 
 
 test('CLI and Action refuse a fake Flash derivative with exit 2 and no numeric verdict', () => {
   // HF id 형태(zai-org/…)는 라이브 HF 경로라 네트워크가 필요하므로 여기서는 카탈로그 이름 형태만 CLI로 검사한다.
-  const cli = run(['GLM-5.3-Flash', '--gpu', 'RTX 4090']);
+  const cli = run(['GLM-5.2-Flash', '--gpu', 'RTX 4090']);
   assert.equal(cli.code, 2, cli.out);
   assert.doesNotMatch(cli.out, /FITS|WON'T FIT|TIGHT|"verdict"|receipt:/);
-  const json = run(['GLM-5.3-Flash', '--gpu', 'RTX 4090', '--json']);
+  const json = run(['GLM-5.2-Flash', '--gpu', 'RTX 4090', '--json']);
   assert.equal(json.code, 2, json.out);
   assert.doesNotMatch(json.out, /"verdict"|"usedGB"|"memoryGB"/);
-  const action = runAction({ INPUT_MODEL: 'GLM-5.3-Flash', INPUT_GPU: 'RTX 4090' });
+  const action = runAction({ INPUT_MODEL: 'GLM-5.2-Flash', INPUT_GPU: 'RTX 4090' });
   assert.equal(action.status, 2);
   assert.match(action.output, /exit-code=2/);
   assert.doesNotMatch(action.output, /"verdict"|"memoryGB"|receipt/i);

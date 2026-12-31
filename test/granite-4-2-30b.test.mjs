@@ -86,7 +86,7 @@ test('test_pinned_config_parses_exact_fields', () => {
   assert.equal(m.kvHeadDim, 128);
   assert.equal(m.hiddenSize, 4096);
   assert.equal(m.maxContext, 131072);
-  assert.equal(m.totalParams, 29.3); // 29,276,770,304 → parseHfConfig 관례(소수 1자리)
+  assert.equal(m.totalParams, 29.277); // 29,276,770,304 — 텐서 목록이 카탈로그 행과 같으면 행의 수를 쓴다(이름으로 물은 답과 같다)
   assert.equal(m.parameterSource, 'hf-safetensors-parameters');
   assert.deepEqual(m.tags, ['dense']);
   for (const absent of ['slidingWindow', 'slidingPattern', 'globalAttnLayers', 'fullAttnLayers', 'linearAttn', 'mlaKvLoraRank', 'mlaRopeDim',
@@ -94,7 +94,7 @@ test('test_pinned_config_parses_exact_fields', () => {
     assert.equal(m[absent], undefined, `${absent} must be absent`);
   }
   assert.equal(m.pleOffloadVerified, false);
-  // 증거 없이 index total_size(58,553,540,608)만 있어도 같은 자릿수(uniform bf16 경로)
+  // 증거 없이 index total_size(58,553,540,608)만 있으면 종래 관례(소수 1자리)로 읽는다(uniform bf16 경로)
   const byIndex = parseHfConfig('ibm-granite/granite-4.2-30b', CONFIG, INDEX_TOTAL_SIZE);
   assert.equal(byIndex.totalParams, 29.3);
   assert.equal(byIndex.parameterSource, 'uniform-checkpoint');
@@ -181,33 +181,35 @@ test('test_catalog_append_index_and_group_order_stable', () => {
   for (const q of ['granite-4.2-30b', 'granite 4.2 30b', 'Granite 4.2 30B', 'GRANITE_4_2_30B']) {
     assert.equal(resolveLocalModel(q).canonicalName, 'Granite-4.2-30B', q);
   }
-  // HF id 형태(org 접두)는 카탈로그가 아니라 종전대로 라이브 HF 경로로 간다 — 토큰 'ibm'이 이름에 없어 카탈로그 일치가 아니다.
-  assert.equal(resolveLocalModel('ibm-granite/granite-4.2-30b').status, 'unknown');
+  // 공식 HF id는 2.26.0부터 별칭이다. 다른 조직이 올린 같은 이름은 라이브 HF 경로로 간다 — 토큰 'ibm'이 이름에 없어 카탈로그 일치가 아니다.
+  assert.equal(resolveLocalModel('ibm-granite/granite-4.2-30b').canonicalName, 'Granite-4.2-30B');
+  assert.equal(resolveLocalModel('someone/granite-4.2-30b').status, 'unknown');
   // 다른 카탈로그 항목과 충돌 없음 — 기존 모호 질의는 그대로 모호
   for (const q of ['llama', 'gemma', 'qwen', 'glm']) assert.equal(resolveLocalModel(q).status, 'ambiguous', q);
 });
 
-test('test_fit_4090_q4_16k_hand_derived_env_boundary', () => {
-  // 손계산(카탈로그 29.277B): 가중치 29.277e9 × 4.8944/8 B ÷ 2^30 = 16.6815 GiB · KV 16K F16 = 4 GiB
-  // rtDyn(2.25.0) = 계산 버퍼 (어휘 100,352 + 폭 4,096 × 2) × 512 × 4 B + 64 MiB = 0.2695 + 마스크 16,384 × 1 KiB = 0.0156 → 0.2852 GiB (창 없음·16비트 캐시라 KV 덧붙는 몫 0)
-  // Windows+display reserve 2.0 → used 22.967 / 24 → free 1.033 < headroom 1.2 → 'tight'
-  // Linux headless reserve 0.6 → used 21.567 → free 2.433 ≥ 1.2 → 'yes' — 판정이 환경 reserve 하나로 갈리는 경계 사례
-  // (2.24.0까지는 12%·15% 몫 때문에 이 경계가 8K에 있었다)
+test('test_fit_4090_q4_20k_hand_derived_env_boundary', () => {
+  // 손계산: 가중치 = IBM 공식 Q4_K_M 파일 17,721,455,328 B − 카드 밖에 남는 입력 단어표 100,352 × 4,096 × 4.5비트 = 231,211,008 B
+  //   → 17,490,244,320 B = 16.2891 GiB · KV 20K F16 = 5 GiB
+  // rtDyn(2.25.0) = 계산 버퍼 (어휘 100,352 + 폭 4,096 × 2) × 512 × 4 B + 64 MiB = 0.2695 + 마스크 20,480 × 1 KiB = 0.0195 → 0.2891 GiB (창 없음·16비트 캐시라 KV 덧붙는 몫 0)
+  // Windows+display reserve 2.0 → used 23.578 / 24 → free 0.422 < headroom 1.2 → 'tight'
+  // Linux headless reserve 0.6 → used 22.178 → free 1.822 ≥ 1.2 → 'yes' — 판정이 환경 reserve 하나로 갈리는 경계 사례
+  // (2.24.0까지는 12%·15% 몫 때문에 이 경계가 8K에, 2.25.0은 단계 평균 크기 16.68 때문에 16K에 있었다)
   const m = granite();
-  const paramGiB = (29.277e9 * (Q4_K_M / 8)) / 1024 ** 3;
-  assert.ok(Math.abs(paramGiB - 16.6815) < 1e-3, `param ${paramGiB}`);
-  const rtDyn = ((100352 + 2 * 4096) * 512 * 4 + 64 * 1024 ** 2 + 16384 * 1024) / 1024 ** 3;
-  const win = simulate(m, gpu('RTX 4090', 'windows-display'), 16384, { weightBpw: Q4_K_M, kvBits: 16 });
+  const paramGiB = (17721455328 - (100352 * 4096 * 4.5) / 8) / 1024 ** 3;
+  assert.ok(Math.abs(paramGiB - 16.2891) < 1e-4, `param ${paramGiB}`);
+  const rtDyn = ((100352 + 2 * 4096) * 512 * 4 + 64 * 1024 ** 2 + 20480 * 1024) / 1024 ** 3;
+  const win = simulate(m, gpu('RTX 4090', 'windows-display'), 20480, { weightBpw: Q4_K_M, kvBits: 16 });
   assert.ok(Math.abs(win.param - paramGiB) < 1e-9);
-  assert.equal(win.kv, 4);
+  assert.equal(win.kv, 5);
   assert.ok(Math.abs(win.rtDyn - rtDyn) < 1e-9);
   assert.equal(win.reserve, 2);
-  assert.ok(Math.abs(win.used - (paramGiB + 4 + rtDyn + 2)) < 1e-9);
+  assert.ok(Math.abs(win.used - (paramGiB + 5 + rtDyn + 2)) < 1e-9);
   assert.equal(win.verdict, 'tight');
   assert.equal('structuralAssumptions' in win, false);
-  const headless = simulate(m, gpu('RTX 4090', 'linux-headless'), 16384, { weightBpw: Q4_K_M, kvBits: 16 });
+  const headless = simulate(m, gpu('RTX 4090', 'linux-headless'), 20480, { weightBpw: Q4_K_M, kvBits: 16 });
   assert.equal(headless.verdict, 'yes');
-  assert.ok(Math.abs(headless.used - (paramGiB + 4 + rtDyn + 0.6)) < 1e-9);
+  assert.ok(Math.abs(headless.used - (paramGiB + 5 + rtDyn + 0.6)) < 1e-9);
   // 경계 확장: 32K는 어느 환경에서도 초과, 네이티브 128K는 KV(32 GiB)만으로 카드를 넘긴다
   assert.equal(simulate(m, gpu('RTX 4090', 'linux-headless'), 32768, { weightBpw: Q4_K_M, kvBits: 16 }).verdict, 'no');
   const far = simulate(m, gpu('RTX 4090', 'linux-headless'), 131072, { weightBpw: Q4_K_M, kvBits: 16 });
@@ -216,23 +218,23 @@ test('test_fit_4090_q4_16k_hand_derived_env_boundary', () => {
   assert.ok(far.kv > far.param);
 });
 
-test('test_cli_contract_tight_16k_kv_bound_128k', () => {
-  // 기본(8K ctx, Q4_K_M, Windows+display reserve): 16.68 + KV 2 + 0.28 + 2 = 20.96 / 24 → 넉넉(2.24.0은 빠듯)
+test('test_cli_contract_tight_20k_kv_bound_128k', () => {
+  // 기본(8K ctx, Q4_K_M, Windows+display reserve): 16.29 + KV 2 + 0.28 + 2 = 20.57 / 24 → 넉넉(2.24.0은 빠듯)
   assert.equal(JSON.parse(run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--json']).out).verdict, 'yes');
-  // 16K에서 24GB 카드에 빠듯 — exit 0(TIGHT는 실패가 아니다)
-  const ok = run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--ctx', '16384', '--json']);
+  // 20K에서 24GB 카드에 빠듯 — exit 0(TIGHT는 실패가 아니다)
+  const ok = run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--ctx', '20480', '--json']);
   assert.equal(ok.code, 0, ok.out);
   const j = JSON.parse(ok.out);
   assert.equal(j.verdict, 'tight');
   assert.equal('structuralAssumptions' in j, false); // 직접 상주 GQA — 전제 키 없음(기존 JSON shape)
-  assert.equal(j.breakdown.paramGB, 16.68);
-  assert.equal(j.breakdown.kvGB, 4);
+  assert.equal(j.breakdown.paramGB, 16.29);
+  assert.equal(j.breakdown.kvGB, 5);
   assert.equal(j.breakdown.linearStateGB, 0);
   assert.equal(j.breakdown.reserveGB, 2);
-  const text = run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--ctx', '16384']);
+  const text = run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--ctx', '20480']);
   assert.equal(text.code, 0, text.out);
   assert.match(text.out, /△ TIGHT — Granite-4\.2-30B on RTX 4090/);
-  assert.match(text.out, /receipt: https:\/\/fitllm\.run\/r\/granite-4-2-30b-q4_k_m-ctx16384-on-rtx-4090/);
+  assert.match(text.out, /receipt: https:\/\/fitllm\.run\/r\/granite-4-2-30b-q4_k_m-ctx20480-on-rtx-4090/);
   // 네이티브 128K ctx: 가중치가 아니라 KV 상주(정확히 32 GiB)가 카드를 넘긴다
   const far = run(['Granite-4.2-30B', '--gpu', 'RTX 4090', '--ctx', '131072', '--json']);
   assert.equal(far.code, 1, far.out);
@@ -251,8 +253,8 @@ test('test_census_contains_granite_rows', () => {
   const census = readJson('../census/census-v1.json');
   const manifest = readJson('../census/manifest.json');
   const rows = census.data.filter((r) => r.model === 'Granite-4.2-30B');
-  assert.equal(rows.length, 57 * 3 + 47 * 5); // Mac 57구성 × 3 tiers + GPU 47종 × 5 tiers = 406 rows/model (2.19.0: GPU 9행, 2.20.0: GB10 클러스터 2행)
-  const total = LOCAL_MODELS.length * (57 * 3 + 47 * 5); // 35 × 406 = 14,210 (Spark-X2.6-4B)
+  assert.equal(rows.length, 57 * 3 + 50 * 5); // Mac 57구성 × 3 tiers + GPU 50종 × 5 tiers = 421 rows/model (census/devices.csv의 107대)
+  const total = LOCAL_MODELS.length * (57 * 3 + 50 * 5); // 46 × 421 = 19,366
   assert.equal(census.verdicts, total);
   assert.equal(census.data.length, total);
   assert.equal(manifest.rows, total);
@@ -265,19 +267,19 @@ test('test_release_version_bumped_and_readme_counts', () => {
   // 2.15.0 = PLE parser fail-closed + residency-policy 정정 + text-only GLM-5.3 (minor bump, 카탈로그 27행).
   const pkg = readJson('../package.json');
   const lock = readJson('../package-lock.json');
-  assert.equal(pkg.version, '2.25.0');
-  assert.equal(lock.version, '2.25.0');
-  assert.equal(ENGINE_VERSION, '2.25.0');
+  assert.equal(pkg.version, '2.26.0');
+  assert.equal(lock.version, '2.26.0');
+  assert.equal(ENGINE_VERSION, '2.26.0');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
   const verdicts = `${readJson('../census/manifest.json').rows.toLocaleString('en-US')} verdicts`; // 산출물에서 유도
-  for (const s of ['uses: click6067-ship-it/fitllm-engine@v2.25.0', 'conformance_vectors-61%2F61', '61 language-neutral', verdicts, `${LOCAL_MODELS.length} models incl. draft tier`]) {
+  const vectors = readJson('../vectors/fit-vectors-v1.json');
+  const n = vectors.vectors.length;
+  for (const s of ['uses: click6067-ship-it/fitllm-engine@v2.26.0', `conformance_vectors-${n}%2F${n}`, `${n} language-neutral`, verdicts, `${LOCAL_MODELS.length} models incl. draft tier`]) {
     assert.ok(readme.includes(s), `README missing: ${s}`);
   }
-  for (const s of [verdicts, '61 byte-exact anchors']) assert.ok(agents.includes(s), `AGENTS missing: ${s}`);
+  for (const s of [verdicts, `${n} byte-exact anchors`]) assert.ok(agents.includes(s), `AGENTS missing: ${s}`);
   assert.doesNotMatch(readme, /Granite[^\n]*tok(?:ens)?\/s/i); // 속도 주장 금지
-  const vectors = readJson('../vectors/fit-vectors-v1.json');
-  assert.equal(vectors.vectors.length, 61);
   const v = vectors.vectors.find((x) => x.id === 'granite42-30b-kv-128k-f16');
   assert.deepEqual(v, {
     id: 'granite42-30b-kv-128k-f16', kind: 'kv_total_bytes', model: 'Granite-4.2-30B', ctx: 131072, kvBits: 16, expect: KV_128K_F16,

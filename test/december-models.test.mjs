@@ -10,7 +10,6 @@ import {
 } from '../engine.js';
 
 const FIX = JSON.parse(readFileSync(new URL('./fixtures/december-2026-model-configs.json', import.meta.url), 'utf8'));
-const REFS = JSON.parse(readFileSync(new URL('./fixtures/gguf-file-sizes-2026-10-23.json', import.meta.url), 'utf8'));
 const GIB = 1024 ** 3;
 const byName = (name) => LOCAL_MODELS.find((m) => m.name === name);
 const gpu = (name) => gpuDevice(GPUS.find((g) => g.name === name));
@@ -45,7 +44,7 @@ test('stored parameters are the exact safetensors counts, and the official repo 
 test('each row equals what the parser derives from the pinned config', () => {
   const keys = ['layerCount', 'layerLoops', 'fullAttnLayers', 'globalAttnLayers', 'linearAttn', 'kvHeads', 'kvHeadDim', 'attnHeads', 'hiddenSize',
     'numExperts', 'expertsPerToken', 'indexerKeyDim', 'recurrentStateBytes', 'pleKind', 'compressedKv', 'engramParams', 'nativeFp4Params',
-    'fp4ReleaseBytes', 'ggufFileBytes', 'ggufGpuResidentBytes', 'mtpLayerCount', 'maxContext', 'slidingWindow', 'slidingPattern'];
+    'fp4ReleaseBytes', 'ggufFiles', 'mtpLayerCount', 'maxContext', 'slidingWindow', 'slidingPattern'];
   for (const name of Object.keys(FIX)) {
     const parsed = parse(name);
     for (const k of keys) assert.deepEqual(parsed[k], byName(name)[k], `${name} ${k}`);
@@ -58,8 +57,8 @@ test('each row equals what the parser derives from the pinned config', () => {
   }
 });
 
-test('DeepSeek-V4.1-Flash-1214 and Flint v1.1 answer exactly like the releases they share a config with', () => {
-  const pick = ({ name, added, aliases, officialParams, fp4ReleaseBytes, desc, ...rest }) => rest;
+test('DeepSeek-V4.1-Flash-1214 and Flint v1.1 answer like the releases they share a config with — only the public files are their own', () => {
+  const pick = ({ name, added, aliases, officialParams, fp4ReleaseBytes, ggufFiles, ggufRamSplit, ollama, desc, ...rest }) => rest;
   assert.deepEqual(pick(byName('DeepSeek-V4.1-Flash-1214')), pick(byName('DeepSeek-V4.1-Flash-1017')));
   assert.deepEqual(pick(byName('Flint v1.1')), pick(byName('Flint')));
 });
@@ -103,8 +102,10 @@ test('max context and simulate agree at the boundary for the new KV and state te
       const m = byName(name);
       const max = calcMaxContext(m, device, q);
       if (max < 2 || max >= m.maxContext) continue;
-      const limit = device.memoryGB * (1 - device.headroomRatio);
       const at = simulate(m, device, max, q);
+      // 여유 = 장비 비율과, 같은 단계의 가장 큰 공개 파일이면 더 드는 몫 가운데 큰 쪽
+      const more = at.publicFiles?.largest ? at.publicFiles.largest.usedGB - at.used : 0;
+      const limit = device.memoryGB - Math.max(device.memoryGB * device.headroomRatio, more);
       assert.ok(at.used <= limit + 1e-6, `${name} ${device.gpu.name}: ${at.used} > ${limit}`);
       assert.ok(simulate(m, device, max + 2, q).used > limit - 1e-3, `${name} ${device.gpu.name}: could go further`);
     }
@@ -113,22 +114,18 @@ test('max context and simulate agree at the boundary for the new KV and state te
 
 test('Qwen4 n-gram table: off the card on a discrete GPU, counted in full on unified memory and Mac', () => {
   const m = byName('Qwen4-35B-A3B');
-  for (const [t, { bytes, fileBytes, perLayerTokenEmbdBytes }] of Object.entries(REFS.pleResidentMax[m.name])) {
-    assert.equal(fileBytes - perLayerTokenEmbdBytes, bytes);
-    const resident = calcParamMemory(m, bpw(t), gpu('RTX 5090')).totalGB * GIB;
-    assert.ok(resident * 1.01 >= bytes, `${t}: ${resident} < ${bytes}`);
-    if (m.ggufGpuResidentBytes[t]) {
-      assert.equal(Math.round(resident), bytes, t);
-      assert.ok(bytes > (m.totalParams - m.pleParams) * 1e9 * (bpw(t) / 8) * 1.01, `${t}: floor not needed`);
-    }
+  for (const { tier: t, bpw: bits } of GPU_QUANTS) {
+    const [, file, input, table] = m.ggufFiles[t].counted;
+    assert.equal(Math.round(calcParamMemory(m, bits, gpu('RTX 5090')).totalGB * GIB), file - input - table, t);
+    assert.equal(Math.round(calcParamMemory(m, bits, gpu('DGX Spark 128GB')).totalGB * GIB), file, t);
   }
   const q = { weightBpw: bpw('Q4_K_M'), kvBits: 16 };
   const card = simulate(m, gpu('RTX 5090'), 8192, q);
-  assert.equal(Math.round(card.pleOffloadGB * GIB), 14080315392); // 128 × 160,003,584 Q5_0 텐서 그대로
+  assert.equal(Math.round(card.pleOffloadGB * GIB), 128 * 160003584 * 4.5 / 8); // unsloth 파일의 표: IQ4_NL 4.5비트 11,520,258,048 B 텐서 그대로
   assert.deepEqual(card.structuralAssumptions.map((a) => a.id), ['sparse-attention-index-keys', 'ngram-table-llamacpp-non-gpu-residency', 'mtp-ordinary-generation']);
   assert.doesNotMatch(JSON.stringify(card.structuralAssumptions), /Gemma/);
   const spark = simulate(m, gpu('DGX Spark 128GB'), 8192, q);
-  assert.equal(Math.round(spark.param * GIB), m.ggufFileBytes.Q4_K_M);
+  assert.equal(Math.round(spark.param * GIB), 35184587040);
   assert.equal(spark.pleOffloadGB, 0);
   assert.equal(simulate(m, 64, 8192, 4).param, (m.totalParams * 1e9 * 0.5) / GIB);
   // 같은 카드에 둘을 올려도 같은 몫
@@ -210,5 +207,16 @@ test('CLI: an official Hugging Face link resolves to the catalog row, and the do
   assert.match(link.stdout, /Nemotron-Cascade-3-30B-A3B on RTX 5090/);
   const qwen = run('Qwen4-35B-A3B', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M');
   assert.equal(qwen.status, 1);
-  assert.match(qwen.stdout, /checked before a ~34\.\d GB download/);
+  assert.match(qwen.stdout, /checked before a ~32\.8 GB download/);
+});
+
+// 데이터셋 설명은 엔진이 다는 전제에서 만든다 — 2.26.0 준비판은 Hy4.1-flash 줄에 "undefined sparse-attention layers"라고 적었다.
+test('census README names every model that carries a table or index-key premise, with its numbers', () => {
+  const readme = readFileSync(new URL('../census/README.md', import.meta.url), 'utf8');
+  assert.doesNotMatch(readme, /undefined|NaN|\[object/);
+  const card = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
+  const carrying = (id) => LOCAL_MODELS.filter((m) => simulate(m, card, 8192, { weightBpw: 4.8944, kvBits: 16 }).structuralAssumptions?.some((a) => a.id === id));
+  const line = (id) => readme.split('\n').find((l) => l.startsWith(`- **Structural premise disclosed — \`${id}\`**`)) ?? '';
+  for (const m of carrying('sparse-attention-index-keys')) assert.ok(line('sparse-attention-index-keys').includes(`\`${m.name}\` (${m.indexerLayers ?? m.fullAttnLayers} layers)`), m.name);
+  for (const m of carrying('ngram-table-llamacpp-non-gpu-residency')) assert.ok(line('ngram-table-llamacpp-non-gpu-residency').includes(`\`${m.name}\` (${+m.pleParams.toFixed(3)}B of ${+m.totalParams.toFixed(3)}B parameters; `), m.name);
 });

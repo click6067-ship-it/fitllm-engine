@@ -190,11 +190,11 @@ test('FP8 레포는 약한 밴드가 아니라 byte-equality 검증을 받는다
 });
 
 test('기형·모순 증거는 계산하지 않는다', () => {
-  assert.throws(() => parseHfConfig('org/model', GLM_CONFIG, GLM_CHECKPOINT_BYTES, {
-    revision: REVISION,
-    safetensorsParameters: { BF16: GLM_PARAMETER_TOTAL },
-    safetensorsTotal: GLM_PARAMETER_TOTAL + 1,
-  }), /파라미터.*합계/);
+  // 2.26.0: HF 집계는 공식 저장소에서도 조금 어긋난다(ornith-ai/Ornith-1.5-9B-MLX: 89.5억 중 1,536개) — 만분의 일까지만 같은 수로 본다
+  for (const [total, ok] of [[GLM_PARAMETER_TOTAL + 1, true], [Math.round(GLM_PARAMETER_TOTAL * 1.0002), false], [Math.round(GLM_PARAMETER_TOTAL * 0.9998), false]]) {
+    const parse = () => parseHfConfig('org/model', GLM_CONFIG, GLM_CHECKPOINT_BYTES, { revision: REVISION, safetensorsParameters: GLM_PARAMETERS, safetensorsTotal: total });
+    if (ok) assert.equal(parse().layerCount, GLM_CONFIG.num_hidden_layers); else assert.throws(parse, /파라미터.*합계/);
+  }
 
   for (const revision of ['main', `${REVISION}a`, '']) {
     assert.throws(() => parseHfConfig('org/model', GLM_CONFIG, GLM_CHECKPOINT_BYTES, {

@@ -1,3 +1,4 @@
+import { appleChipName, appleDevice, combineGpus } from '../engine.js';
 import { execFileSync } from 'node:child_process';
 import { resolveDetectedGpu, resolveDetectedGpuByName } from './detect-resolver.mjs';
 
@@ -79,6 +80,16 @@ function isWsl(env) {
 
 function run(execFile, command, args) {
   return execFile(command, args, { encoding: 'utf8', timeout: 8_000, maxBuffer: 64 * 1024 });
+}
+
+// 감지 결과 → 엔진 장비와 사람이 읽을 이름. --detect·scan·measure가 같은 함수를 쓴다:
+// 각자 풀어 쓰던 2.25.0까지 scan은 감지기가 내지 않는 필드를 읽어 장비를 한 번도 인식하지 못했다.
+export function deviceFromDetection(detection) {
+  if (detection.kind === 'apple') {
+    return { device: appleDevice(detection.ramGB, { chip: appleChipName(detection.chip) }), label: `${detection.chip} Mac (${detection.ramGB}GB unified memory)` };
+  }
+  const device = combineGpus(detection.gpus, detection.environment);
+  return { device, label: `${device.gpu.name} (${device.memoryGB}GB${detection.gpus.length > 1 ? ' pooled' : ''})` };
 }
 
 export function detectHardware({

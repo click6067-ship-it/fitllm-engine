@@ -34,29 +34,29 @@ test('the pinned config is the same file for X2.5 and X2.6', () => {
   assert.equal(CONFIG.model_type, 'spark2_5');
 });
 
-test('the X2.6 row is the X2.5 row under a new name: same structure, same tensor list, same floors', () => {
+test('the X2.6 row is the X2.5 row under a new name: same structure, same tensor list — only the public files are its own', () => {
   const x25 = byName('Spark-X2.5-4B');
   const x26 = byName('Spark-X2.6-4B');
   assert.equal(x26.officialParams, null); // Display metadata for the X2.6 card.
-  const own = new Set(['name', 'added', 'aliases', 'officialParams']);
+  const own = new Set(['name', 'added', 'aliases', 'officialParams', 'ggufFiles']);
   const keys = new Set([...Object.keys(x25), ...Object.keys(x26)].filter((k) => !own.has(k)));
   for (const k of keys) assert.deepEqual(x26[k], x25[k], k);
   assert.equal(x26.added, '2026-10-27');
-  assert.deepEqual(x26.ggufFileBytes, { Q4_K_M: 3543441312, Q5_K_M: 3164766848, Q6_K: 3611148928 });
 });
 
-test('weights equal the largest public file where the tier average is short (GB10 path counts bytes as they are)', () => {
+test('Q4_K_M counts the official file, which is 36% bigger than the same tier elsewhere: 16-bit token table, separate 8-bit output layer', () => {
   const m = byName('Spark-X2.6-4B');
-  // Q4_K_M = 공식 XHToken 파일(BF16 임베딩·Q8_0 output) — 같은 단계 mradermacher 2,600,225,568 B보다 36% 크다
-  assert.equal(calcParamMemory(m, tier('Q4_K_M'), SPARK).totalGB * GIB, 3543441312);
-  assert.equal(calcParamMemory(m, tier('Q5_K_M'), SPARK).totalGB * GIB, 3164766848);
-  assert.equal(calcParamMemory(m, tier('Q6_K'), SPARK).totalGB * GIB, 3611148928);
+  const bits = tier('Q4_K_M');
+  // 통합 메모리는 파일 전체(XHToken 3,543,441,312 B, 같은 단계 mradermacher 2,600,225,568 B), 카드 한 장은 단어표 131,072 × 2,560 × 2 B를 뺀 몫
+  assert.equal(calcParamMemory(m, bits, SPARK).totalGB * GIB, 3543441312);
+  assert.equal(calcParamMemory(m, bits, gpuDevice(GPUS.find((g) => g.name === 'RTX 4060 Ti 8GB'))).totalGB * GIB, 3543441312 - 131072 * 2560 * 2);
+  assert.equal(m.ggufFiles.Q4_K_M.smallest[1], 2600225568);
 });
 
-test('HF live parse of the X2.6 id reads the same structure and inherits the shared floors', () => {
+test('HF live parse of the X2.6 id reads the same structure and counts the same files', () => {
   const m = parseHfConfig('XHToken/Spark-X2.6-4B', CONFIG, 2 * 4112079360, EVIDENCE);
   assert.equal(m.totalParams, 4.112);
-  assert.deepEqual(m.ggufFileBytes, byName('Spark-X2.6-4B').ggufFileBytes);
+  assert.deepEqual(m.ggufFiles, byName('Spark-X2.6-4B').ggufFiles);
   assert.equal(calcKVCache(m, 1048576, 16).totalBytes, calcKVCache(byName('Spark-X2.6-4B'), 1048576, 16).totalBytes);
   assert.equal(calcKVCache(m, 1048576, 16).totalBytes, 38711328768); // X2.5 벡터 spark-x25-4b-kv-1m-f16과 같은 바이트
 });
@@ -81,6 +81,7 @@ test('CLI: an 8GB card fits Q4_K_M at 8K with the 3.3 GiB official file', () => 
   const r = run(['Spark-X2.6-4B', '--gpu', 'RTX 4060 Ti 8GB']);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /✓ FITS — Spark-X2\.6-4B on RTX 4060 Ti 8GB/);
-  assert.match(r.out, /weights 3\.3 \+ KV 0\.3/);
+  assert.match(r.out, /weights 2\.7 \+ KV 0\.3/); // 3.3 GiB 파일에서 단어표 0.6을 뺀 몫
+  assert.match(r.out, /XHToken\/Spark-X2\.6-4B-GGUF \(3\.3 GB\)/);
   assert.match(r.out, /receipt: https:\/\/fitllm\.run\/r\/spark-x2-6-4b-q4_k_m-on-rtx-4060-ti-8gb/);
 });

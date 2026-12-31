@@ -110,9 +110,14 @@ test('census: a joined reading says which setup it was taken on and how many rea
 // (e2b 35L = 2,348,810,240 → 2.349B / e4b 42L = 2,818,572,288 → 2.819B, config.json 필드 산술)
 test('PLE: GPU weights = (totalParams - pleParams) × bpw — hand-derived literals', async () => {
   const { calcParamMemory } = await import('../engine.js');
-  const e2b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e2b');
-  const e4b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e4b');
+  const row = (name) => LOCAL_MODELS.find((m) => m.name === name);
   const gpu = { type: 'gpu' };
+  // 이름으로 물으면 그 단계에서 가장 많이 받는 파일(unsloth) − 그 안의 표: e2b 3,106,738,272 − 1,614,807,040 · e4b 4,977,171,584 − 1,937,768,448
+  assert.ok(Math.abs(calcParamMemory(row('Gemma 4 e2b'), 4.8944, gpu).totalGB - 1.3895) < 5e-5, 'e2b file');
+  assert.ok(Math.abs(calcParamMemory(row('Gemma 4 e4b'), 4.8944, gpu).totalGB - 2.8307) < 5e-5, 'e4b file');
+  // 파일을 모르는 단계는 공식이다
+  const e2b = { ...row('Gemma 4 e2b'), ggufFiles: undefined };
+  const e4b = { ...row('Gemma 4 e4b'), ggufFiles: undefined };
   // e2b Q4_K_M: (5.1-2.349)e9 × 4.8944/8 ÷ 1024³ = 1,683,181,800/1024³... 손계산 1.5675 GB
   assert.ok(Math.abs(calcParamMemory(e2b, 4.8944, gpu).totalGB - 1.5675) < 5e-4, 'e2b GPU Q4');
   // e2b FP16: 2.751e9 × 2 ÷ 1024³ = 5.1241 GB (구값 9.499 — 5.1e9×2×1.0 — 대비 4.37 GB 감소)
@@ -121,14 +126,15 @@ test('PLE: GPU weights = (totalParams - pleParams) × bpw — hand-derived liter
   assert.ok(Math.abs(calcParamMemory(e4b, 4.8944, gpu).totalGB - 2.9520) < 5e-4, 'e4b GPU Q4');
 });
 
-test('PLE: Apple unified memory path unchanged (same pool — totalParams stays)', async () => {
+test('PLE: on Apple unified memory the whole file counts (same pool — totalParams stays)', async () => {
   const { calcParamMemory } = await import('../engine.js');
   const e2b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e2b');
   // 회귀 고정: 5.1e9 × 0.5 × quantAdjust 1.39 ÷ 1024³ = 3.3011 GB (변경 전과 동일해야 함)
   assert.ok(Math.abs(calcParamMemory(e2b, 4).totalGB - 3.3011) < 5e-4, 'e2b Mac 4bit param drifted');
-  // 3.3011 × 1.12 + KV 0.0527 × 1.15 + 8192 × 0.00003 + 런타임 2 + macOS 7 = 13.0036 — KV는 캐시를 갖는 전역 3층(폭 512)·지역 12층(2.24.0까지 13.0216)
+  // 2.26.0: 3.3011(측정한 저장소 크기라 스케일 몫 없음) + KV 전역 3층 × 2,048 B × 8,192 + 지역 12층 × 1,024 B × (512 + 2,048 − 1) = 0.0762
+  //   + 점수 표 2,048 × 8,192 × (8 × 2 + 1) = 0.2656 + 한 층 복사 2,048 B × 8,192 = 0.0156 + macOS 몫 16 ÷ 3 = 5.3333, 합 8.9918 (2.25.0: 13.0036 — 9를 뺐다)
   const s = simulate(e2b, 16, 8192, { weightBpw: 4, kvBits: 16 });
-  assert.ok(Math.abs(s.used - 13.0036) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
+  assert.ok(Math.abs(s.used - 8.9918) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
   assert.equal(s.pleOffloadGB, 0, 'pleOffloadGB must be 0 on Apple');
 });
 

@@ -103,14 +103,14 @@ test('붙여 쓴 이름도 모호·버전·단일문자 접두를 지킨다', ()
   // 2차 패스는 정확한 전체 이름만 해석한다 — 계열·버전만 준 질의는 고르지 않는다
   assert.notEqual(resolveLocalModel('qwen3.6').status, 'resolved');
   assert.notEqual(resolveLocalModel('gemma4').status, 'resolved');
-  // 1차 해석이 이미 ambiguous면 2차로 넘어가지 않는다 — Qwen3 소형 두 개 사이에서 고르지 않는다
+  // 1차 해석이 이미 ambiguous면 2차로 넘어가지 않는다 — 여러 후보 사이에서 고르지 않는다
   const amb3 = resolveLocalModel('qwen3');
   assert.equal(amb3.status, 'ambiguous');
-  assert.deepEqual(amb3.candidates.map((c) => c.name).sort(), ['Qwen3-0.6B', 'Qwen3-1.7B']);
+  assert.deepEqual(amb3.candidates.map((c) => c.name).sort(), ['Qwen3-0.6B', 'Qwen3-1.7B', 'Qwen3.8-Flash-Next']);
   // 소수점 버전과 붙은 숫자를 섞지 않는다: 38 ≠ 3.8, 3.8 ≠ 3.6
   assert.equal(resolveLocalModel('qwen38-27b').status, 'unknown');
   // Codex 리뷰(2026-10-08) 실측 반례 — 부분 일치를 허용하면 다른 버전·크기의 내장 모델로 둔갑했다
-  for (const q of ['Qwen3-8.27B', 'MiniCPM5.5-1B', 'GLM5.2.2', 'Qwen3-35B-A3B', 'Qwen3-2.4T-A95B', 'qwen3.6 35b', 'Qwen3.8-.27B', 'Gemma4-.12b', 'qwen3.8.-27b']) {
+  for (const q of ['Qwen3-8.27B', 'MiniCPM5.5-1B', 'GLM5.2.2', 'Qwen3-35B-A3B', 'Qwen3-2.4T-A95B', 'Qwen3.8-.27B', 'Gemma4-.12b', 'qwen3.8.-27b']) {
     assert.notEqual(resolveLocalModel(q).status, 'resolved', q);
   }
   assert.notEqual(resolveLocalModel('qwen3.8-27b').canonicalName, 'Qwen 3.6 27B');
@@ -123,12 +123,17 @@ test('붙여 쓴 이름도 모호·버전·단일문자 접두를 지킨다', ()
 });
 
 test('org/model과 파생 이름은 붙여 쓰기 해석으로 카탈로그에 끌려오지 않는다', () => {
-  // CLI는 카탈로그 unknown일 때만 HF config 경로로 간다 — 이 경로를 가리면 안 된다
-  for (const q of ['Qwen/Qwen3.8-27B', 'Qwen/Qwen3.6-27B', 'Qwen/Qwen3.8-Flash-Next-NVFP4']) {
+  // 2.26.0: 공식 저장소 주소는 그 행의 별칭이다(API로 하나씩 확인) — 승인이 필요한 저장소도 네트워크 없이 답한다.
+  for (const [q, name] of [['Qwen/Qwen3.8-27B', 'Qwen 3.8 27B'], ['Qwen/Qwen3.6-27B', 'Qwen 3.6 27B'], ['meta-llama/Llama-3.1-8B-Instruct', 'Llama-3.1-8B-Instruct']]) {
+    assert.equal(resolveLocalModel(q).canonicalName, name, q);
+  }
+  // 그 밖의 저장소(파생·남의 것)는 unknown이어야 CLI가 그 저장소를 직접 읽는다 — 이 경로를 가리면 안 된다
+  for (const q of ['Qwen/Qwen3.8-27B-FP8', 'someone/Qwen3.8-27B', 'unsloth/Qwen3.8-27B-GGUF', 'Qwen/Qwen3.8-Flash-Next-NVFP4']) {
     assert.equal(resolveLocalModel(q).status, 'unknown', q);
   }
   // 미지원 아키텍처·양자화 파생은 내장 모델로 둔갑하지 않는다
-  for (const q of ['Qwen3.8-Flash-Next', 'Qwen3.6-27B-GGUF', 'Qwen3.8-27B-FP8', 'Qwen3.8-27B-DFlash2']) {
+  assert.equal(resolveLocalModel('Qwen3.8-Flash-Next').canonicalName, 'Qwen3.8-Flash-Next'); // 2.26.0에 자기 행이 생겼다 — 다른 Qwen3.8 행이 아니다
+  for (const q of ['Qwen3.8-Flash', 'Qwen3.8-Flash-Next-FP8', 'Qwen3.6-27B-GGUF', 'Qwen3.8-27B-FP8', 'Qwen3.8-27B-DFlash2']) {
     assert.notEqual(resolveLocalModel(q).status, 'resolved', q);
   }
 });

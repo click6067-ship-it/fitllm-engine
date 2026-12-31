@@ -11,14 +11,13 @@
 //
 // 제출은 사람이 한다. 이 명령은 이슈를 열지 않고 네트워크로 아무것도 보내지 않는다.
 // 제보는 주장이고, 검증 없이 census 에 들어가면 그 오류는 우리 책임이 된다.
-import { listRunningOllama } from './scan-providers.mjs';
-import { resolveInstalled, detectDevice } from './scan.mjs';
+import { listOllama, listRunningOllama } from './scan-providers.mjs';
+import { countInstalled, resolveInstalled, detectDevice, noVerdict, tierName } from './scan.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
-import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName, appleDevice } from '../engine.js';
+import { readMacFlag } from './mac-flag.mjs';
+import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName } from '../engine.js';
 
 const BYTES_PER_GIB = 1073741824;
-const DEFAULT_CTX = 8192;
-const DEFAULT_QUANT = { weightBpw: 4.8944, kvBits: 16 };
 
 // size_vram 은 **상주량**이지 생성 중 최대가 아니다. 우리 판정은 system_total_peak 계열이라
 // 이 실측은 그 일부만 검증한다. 후보에 그 사실을 같이 싣지 않으면, 읽는 사람이 전체 검증으로
@@ -31,12 +30,8 @@ export const PARTIAL_VERIFICATION_NOTE =
 // 기여할 방법이 없으면 곤란하다 — 정작 판정이 애매해 실측이 가장 필요한 사람이 그런 기기를
 // 쓰는 경우가 많다. 기존 measure 경로가 이미 --gpu/--mac 을 받으므로 같은 표기를 허용한다.
 // 사용자가 스스로 밝힌 기기는 추측이 아니라 진술이고, 보고서에 그대로 기록된다.
-export function deviceFromFlags({ gpu, mac, count } = {}) {
-  if (mac != null && mac !== '') {
-    const ram = Number(mac);
-    if (!Number.isFinite(ram) || ram <= 0) throw new Error(`--mac must be a positive number of GB, got: ${mac}`);
-    return appleDevice(ram);
-  }
+export function deviceFromFlags({ gpu, mac, count, env } = {}) {
+  if (mac != null && mac !== '') return readMacFlag(String(mac));
   if (gpu != null && gpu !== '') {
     const resolved = resolveGpuByName(String(gpu));
     if (!resolved || resolved.status !== 'resolved') {
@@ -48,7 +43,7 @@ export function deviceFromFlags({ gpu, mac, count } = {}) {
     if (card.unifiedMemory && ((Number.isInteger(n) && n > 1) || card.count > 1)) {
       throw new Error(`${card.name}: Ollama runs on one unit, so a GB10 cluster measurement cannot be recorded — measure a single unit`);
     }
-    return Number.isInteger(n) && n > 1 ? combineGpus(Array(n).fill(card)) : gpuDevice(card);
+    return Number.isInteger(n) && n > 1 ? combineGpus(Array(n).fill(card), env) : gpuDevice(card, env);
   }
   return null;
 }
@@ -64,7 +59,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
     return { ok: false, note: 'could not read the Ollama version; nothing submitted', candidates: [], skipped: [] };
   }
   const device = deps.device !== undefined ? deps.device : detectDevice(deps);
-  const ctx = Number.isFinite(deps.ctx) ? deps.ctx : DEFAULT_CTX;
+  const installed = new Map((await listOllama(deps)).models.map((m) => [m.id, m])); // 올라간 파일의 크기 — 예측도 그 파일로 한다
   const candidates = [];
   const skipped = [];
 
@@ -83,19 +78,31 @@ export async function buildRuntimeMeasurements(deps = {}) {
       skipped.push({ id: entry.id, reason: 'hardware not detected, so the report would not identify the machine' });
       continue;
     }
+    const file = { ...installed.get(entry.id), id: entry.id };
+    let counted;
+    try { counted = countInstalled(resolution.model, file, tierName(entry.quant ?? ''), device, { ollama: true }); } catch { counted = null; } // 표의 크기를 모르는 파일
+    if (!counted) {
+      skipped.push({ id: entry.id, reason: `no prediction to compare against: ${noVerdict(file, entry.quant)}` });
+      continue;
+    }
+    const ctx = entry.ctx ?? deps.ctx; // 실제로 올라간 문맥이 --ctx를 이긴다. 둘 다 없으면 지어내지 않는다 — 예측이 다른 문맥의 것이 된다
+    if (!Number.isInteger(ctx)) {
+      skipped.push({ id: entry.id, reason: 'this Ollama version does not report the context it loaded; add --ctx <tokens> with the value you set' });
+      continue;
+    }
     const measuredGiB = entry.residentBytes / BYTES_PER_GIB;
     let sim;
-    try { sim = simulate(resolution.model, device, ctx, DEFAULT_QUANT); } catch {
+    try { sim = simulate(counted.model, device, ctx, { weightBpw: counted.weightBpw, kvBits: 16 }); } catch {
       skipped.push({ id: entry.id, reason: 'engine could not produce a prediction for this configuration' });
       continue;
     }
     try {
       const report = buildMeasurementReport({
         model: resolution.model.name,
-        hardware: device.type === 'gpu' ? device.gpu.name : `Mac ${device.memoryGB}GB unified`,
-        quant: 'Q4_K_M',
+        hardware: device.type === 'gpu' ? device.gpu.name : `${device.chip ? `${device.chip} ` : ''}Mac ${device.memoryGB}GB unified`,
+        quant: counted.quant,
         ctx,
-        kvBits: DEFAULT_QUANT.kvBits,
+        kvBits: 16,
         measured: Number(measuredGiB.toFixed(3)),
         kind: 'idle_resident',
         unit: 'GiB',

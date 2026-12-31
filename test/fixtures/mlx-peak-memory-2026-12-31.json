@@ -1,0 +1,586 @@
+{
+ "note": "Peak memory that mlx-lm itself printed (mx.get_peak_memory) for one prompt with a 16-bit cache, as published by the people who ran it. 1 GB = 10^9 bytes. textBytes = language-model tensors in the safetensors headers of the repository, without the vision tower that mlx-lm does not load. The 8-bit Gemma and Qwen readings and the Qwen3.8-27B ones name the model and precision; the repository revision is ours. Read 2026-12-31.",
+ "builds": {
+  "qwen36-35b-4bit": {
+   "model": "Qwen 3.6 35B-A3B",
+   "bits": 4,
+   "repository": "mlx-community/Qwen3.6-35B-A3B-4bit",
+   "revision": "38740b847e4cb78f352aba30aa41c76e08e6eb46",
+   "textBytes": 19508787456
+  },
+  "qwen36-35b-8bit": {
+   "model": "Qwen 3.6 35B-A3B",
+   "bits": 8,
+   "repository": "mlx-community/Qwen3.6-35B-A3B-8bit",
+   "revision": "e06a74e6236a60c8367e1a3214e83d8b61b637b0",
+   "textBytes": 36827986176
+  },
+  "qwen38-27b-4bit": {
+   "model": "Qwen 3.8 27B",
+   "bits": 4,
+   "repository": "mlx-community/Qwen3.8-27B-4bit",
+   "revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
+   "textBytes": 15132802048
+  },
+  "gemma4-26b-8bit": {
+   "model": "Gemma 4 26b A4B",
+   "bits": 8,
+   "repository": "mlx-community/gemma-4-26b-a4b-it-8bit",
+   "revision": "33c6d23798a0af159529890f79329206dbfbd73c",
+   "textBytes": 26810869820
+  },
+  "gemma4-26b-ud4": {
+   "model": "Gemma 4 26b A4B",
+   "bits": 4,
+   "repository": "unsloth/gemma-4-26b-a4b-it-UD-MLX-4bit",
+   "revision": "ea6005b2a9b3dda91bcb26cb94a6ddf3a2eea4df",
+   "textBytes": 14958821436
+  },
+  "gemma4-26b-ud3": {
+   "model": "Gemma 4 26b A4B",
+   "bits": 3,
+   "repository": "unsloth/gemma-4-26b-a4b-it-UD-MLX-3bit",
+   "revision": "1a0b918da370001fe4999ac23de346819ef6c0e4",
+   "textBytes": 12035813436
+  },
+  "gpt-oss-20b-mxfp4": {
+   "model": "gpt-oss-20b",
+   "bits": 4,
+   "repository": "mlx-community/gpt-oss-20b-MXFP4-Q4",
+   "revision": "f356f2747216d7e98fee755df25987459fc19089",
+   "textBytes": 11178480768
+  },
+  "qwen3-1.7b-4bit": {
+   "model": "Qwen3-1.7B",
+   "bits": 4,
+   "repository": "mlx-community/Qwen3-1.7B-4bit",
+   "revision": "3b1b1768f8f8cf8351c712464f906e86c2b8269e",
+   "textBytes": 968001536
+  },
+  "qwen3-8b-4bit": {
+   "shape": {
+    "name": "Qwen3-8B",
+    "layerCount": 36,
+    "kvHeads": 8,
+    "kvHeadDim": 128,
+    "attnHeads": 32,
+    "hiddenSize": 4096,
+    "totalParams": 8.19,
+    "maxContext": 40960
+   },
+   "bits": 4,
+   "repository": "mlx-community/Qwen3-8B-4bit",
+   "revision": "545dc4251c05440727734bcd94334791f6ab0192",
+   "textBytes": 4607731712
+  },
+  "qwen3-30b-a3b-4bit": {
+   "shape": {
+    "name": "Qwen3-30B-A3B",
+    "layerCount": 48,
+    "kvHeads": 4,
+    "kvHeadDim": 128,
+    "attnHeads": 32,
+    "hiddenSize": 2048,
+    "totalParams": 30.53,
+    "maxContext": 40960,
+    "activeParams": 3.3
+   },
+   "bits": 4,
+   "repository": "mlx-community/Qwen3-30B-A3B-4bit",
+   "revision": "d388dead1515f5e085ef7a0431dd8fadf0886c57",
+   "textBytes": 17174622208
+  }
+ },
+ "readings": [
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 8022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 21.7,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 32022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 23.8,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 64022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 26.7,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 100022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 29.8,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 130022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 32.5,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 160022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 35.2,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 176022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 36.5,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "0.32.0",
+   "prompt": 192022,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 38.0,
+   "source": "https://github.com/galashko/m5-llm-benchmarks/blob/23e165183c7fc5e478ac8f04cb59c265d693a500/results/mlx-q4.jsonl"
+  },
+  {
+   "build": "qwen36-35b-8bit",
+   "mac": "not stated",
+   "mlx": "a025496c",
+   "prompt": 32768,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 41.316,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4697602644"
+  },
+  {
+   "build": "qwen36-35b-8bit",
+   "mac": "not stated",
+   "mlx": "a025496c",
+   "prompt": 65536,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 44.201,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4697602644"
+  },
+  {
+   "build": "qwen36-35b-8bit",
+   "mac": "not stated",
+   "mlx": "a025496c",
+   "prompt": 131072,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 49.971,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4697602644"
+  },
+  {
+   "build": "gemma4-26b-8bit",
+   "mac": "not stated",
+   "mlx": "a025496c",
+   "prompt": 32768,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 31.078,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4697602644"
+  },
+  {
+   "build": "gemma4-26b-8bit",
+   "mac": "not stated",
+   "mlx": "a025496c",
+   "prompt": 65536,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 33.902,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4697602644"
+  },
+  {
+   "build": "gemma4-26b-ud4",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 32768,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 19.226,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud4",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 65536,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 22.05,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud4",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 98304,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 25.069,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud4",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 131072,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 28.088,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud3",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 32768,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 16.304,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud3",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 65536,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 19.128,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud3",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 98304,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 22.147,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "gemma4-26b-ud3",
+   "mac": "Mac Studio 36GB",
+   "mlx": "0.31.2",
+   "prompt": 131072,
+   "generated": 8,
+   "prefillStep": 2048,
+   "peakGB": 25.166,
+   "source": "https://github.com/ml-explore/mlx/issues/3658#issuecomment-4698010439"
+  },
+  {
+   "build": "qwen38-27b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "not stated",
+   "prompt": 131072,
+   "generated": 0,
+   "prefillStep": 2048,
+   "peakGB": 39.78,
+   "source": "https://github.com/ml-explore/mlx-lm/pull/1781"
+  },
+  {
+   "build": "qwen38-27b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "not stated",
+   "prompt": 131072,
+   "generated": 0,
+   "prefillStep": 1024,
+   "peakGB": 32.26,
+   "source": "https://github.com/ml-explore/mlx-lm/pull/1781"
+  },
+  {
+   "build": "qwen38-27b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "not stated",
+   "prompt": 131072,
+   "generated": 0,
+   "prefillStep": 512,
+   "peakGB": 28.54,
+   "source": "https://github.com/ml-explore/mlx-lm/pull/1781"
+  },
+  {
+   "build": "qwen38-27b-4bit",
+   "mac": "M5 Max 128GB",
+   "mlx": "not stated",
+   "prompt": 131072,
+   "generated": 0,
+   "prefillStep": 256,
+   "peakGB": 26.52,
+   "source": "https://github.com/ml-explore/mlx-lm/pull/1781"
+  },
+  {
+   "build": "qwen3-30b-a3b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 17.501,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-30b-a3b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 18.022,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-30b-a3b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 18.24,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-30b-a3b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 18.659,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.124,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.498,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.834,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 6.354,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 1.592,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 1.9,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 2.064,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 2.504,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.22,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.61,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 5.96,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-8b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 6.47,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 1.72,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 1.91,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 2.23,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "qwen3-1.7b-4bit",
+   "mac": "M4 Pro 24GB",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 2.77,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "gpt-oss-20b-mxfp4",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 512,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 11.61,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "gpt-oss-20b-mxfp4",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 2048,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 11.96,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "gpt-oss-20b-mxfp4",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 4096,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 12.03,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  },
+  {
+   "build": "gpt-oss-20b-mxfp4",
+   "mac": "M6 Mac mini",
+   "mlx": "0.32.3",
+   "prompt": 8192,
+   "generated": 128,
+   "prefillStep": 2048,
+   "peakGB": 12.13,
+   "source": "https://github.com/HiQS-Labs/HiQS-AI-Resolve-Catalog/issues/5"
+  }
+ ]
+}

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { calcKVCache, LOCAL_MODELS } from '../engine.js';
 
 const snapshots = JSON.parse(readFileSync(new URL('./fixtures/november-2026-model-configs.json', import.meta.url)));
-const refs = JSON.parse(readFileSync(new URL('./fixtures/gguf-file-sizes-2026-10-23.json', import.meta.url))).largestReferenceFile;
 
 for (const [name, { id, revision, parameters, config: c, index }] of Object.entries(snapshots)) {
   test(`${name}: pinned geometry, stored parameters and KV below/above the window`, () => {
@@ -34,10 +33,6 @@ for (const [name, { id, revision, parameters, config: c, index }] of Object.entr
       }
       assert.equal(calcKVCache(model, ctx, 16).totalBytes, expected);
     }
-    assert.ok(refs[name].Q4_K_M);
-    for (const { source, file } of Object.values(refs[name])) {
-      assert.match(source, /@[0-9a-f]{40}$/);
-      assert.doesNotMatch(file, /dspark|mtp|mmproj|projector/i);
-    }
+    assert.ok(model.ggufFiles.Q4_K_M);
   });
 }

@@ -32,8 +32,8 @@ test('--why --json exposes an auditable basis that matches the legacy result', (
 test('without --why preserves the legacy JSON shape exactly', () => {
   const result = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(result), [
-    'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB', 'freeGB',
-    'breakdown', 'maxContext', 'engine',
+    'model', 'hardware', 'env', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB', 'freeGB',
+    'breakdown', 'maxContext', 'maxContextTight', 'engine', 'publicFiles',
   ]);
   assert.equal('basis' in result, false);
 });
@@ -115,7 +115,7 @@ test('--top respects --quant filter', () => {
   assert.ok(j.fits.every((f) => f.quant === 'FP16'));
 });
 test('--top exits 1 when nothing in catalog fits', () => {
-  const { code } = run(['--top', '--mac', '8']);
+  const { code } = run(['--top', '--gpu', 'GTX 1650', '--quant', 'FP16', '--ctx', '131072']);
   assert.equal(code, 1);
 });
 
@@ -128,8 +128,8 @@ test('default text and JSON expose only active structural assumptions', () => {
 
   const plain = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(plain), [
-    'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB',
-    'freeGB', 'breakdown', 'maxContext', 'engine',
+    'model', 'hardware', 'env', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB',
+    'freeGB', 'breakdown', 'maxContext', 'maxContextTight', 'engine', 'publicFiles',
   ]);
   assert.equal('structuralAssumptions' in plain, false);
 });
@@ -137,7 +137,7 @@ test('default text and JSON expose only active structural assumptions', () => {
 test('--top attaches premises to affected rows only', () => {
   const result = JSON.parse(run(['--top', '--gpu', 'RTX 4090', '--json']).out);
   const mla = result.fits.find((row) => row.model === 'GLM-4.7-Flash');
-  const plain = result.fits.find((row) => row.model === 'Llama-3.1-8B-Instruct');
+  const plain = result.fits.find((row) => row.model === 'Llama-3.2-3B-Instruct');
   assert.equal(mla.structuralAssumptions[0].id, 'mla-compressed-latent-cache');
   assert.equal('structuralAssumptions' in plain, false);
 });
@@ -174,8 +174,9 @@ test('Hugging Face rejection (architecture or gated) exits 2 with no verdict', (
 // 종료 코드만 보는 스크립트가 시작하지 않는 설정을 돌린다 — 잘못된 입력(exit 2)으로 끝내고 되는 설정을 알려준다.
 test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names the setting that works', () => {
   const stub = new URL('./fixtures/hf-fetch-stub.mjs', import.meta.url).href;
-  const run = (...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', 'FP16', '--ctx', '2048', ...args],
+  const runAt = (quant, ...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', quant, '--ctx', '2048', ...args],
     { encoding: 'utf8', env: { ...process.env, FITLLM_TEST_HF_SCENARIO: 'odd-heads' } });
+  const run = (...args) => runAt('FP16', ...args);
   for (const kv of ['8', '4']) for (const extra of [[], ['--json'], ['--why']]) {
     const r = run('--gpu', 'RTX 3060 12GB', '--kv', kv, ...extra);
     assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -186,8 +187,13 @@ test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names 
   const f16 = run('--gpu', 'RTX 3060 12GB', '--kv', '16');
   assert.equal(f16.status, 0, f16.stderr);
   assert.match(f16.stdout, /FITS/);
-  // 맥(MLX)은 이 제한이 없다
-  assert.equal(run('--mac', '32', '--quant', '8', '--kv', '8').status, 0);
+  // 맥: MLX의 캐시 양자화는 64개씩 묶어서(kv_group_size 기본값) 폭 100인 헤드에서 멈추고, GGUF 파일은 맥에서도 llama.cpp라 32의 배수가 아니면 멈춘다
+  //   https://github.com/ml-explore/mlx/blob/v0.32.5/mlx/ops.cpp#L5428 "The last dimension of the matrix needs to be divisible by the quantization group size"
+  const mlx = runAt('8', '--mac', '32', '--kv', '8');
+  assert.deepEqual([mlx.status, mlx.stdout], [2, '']);
+  assert.match(mlx.stderr, /head width that is not a multiple of 64/);
+  assert.equal(runAt('8', '--mac', '32').status, 0);
+  assert.equal(runAt('Q8_0', '--mac', '32', '--kv', '8').status, 2);
 });
 
 // README 계약: 잘못된 입력은 exit 2. '--kv q8'은 말없이 16비트로, '--count 0'은 1장으로 바뀌어 묻지 않은 설정의 답에 exit 0이 나갔다.

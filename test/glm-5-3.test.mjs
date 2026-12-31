@@ -141,7 +141,7 @@ test('AC2_append_only_index: 0..25 stay exact, GLM-5.3 is last (26/27), and the 
   assert.equal(MODELS.filter((m) => m.name === 'GLM-5.3').length, 1);
 });
 
-test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_head_dim(256) and is inert on the MLA path', () => {
+test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_head_dim(256) and is inert in the MLA cache', () => {
   const m = glm53();
   assert.ok(m, 'GLM-5.3 in LOCAL_MODELS');
   matchObject(m, {
@@ -164,15 +164,19 @@ test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_
   assert.equal(SHARED_GEOMETRY.head_dim, SHARED_GEOMETRY.qk_nope_head_dim);
   assert.equal(SHARED_GEOMETRY.qk_nope_head_dim + SHARED_GEOMETRY.qk_rope_head_dim, SHARED_GEOMETRY.qk_head_dim);
   assert.equal(SHARED_GEOMETRY.qk_head_dim, SHARED_GEOMETRY.v_head_dim);
-  // MLA KV = (512 + 64) elem × 2 B × 78 layers = 89,856 B/token — kvHeads·kvHeadDim은 식에 없다.
-  assert.equal(calcKVCache(m, 1, 16).kvPerToken, (512 + 64) * 2 * 78);
-  assert.equal(calcKVCache(m, 1048576, 16).totalGB, 87.75);
+  // MLA KV = (512 + 64) elem × 2 B × 78 layers = 89,856 B/token + 색인 키 128 × 2 B × 21층(indexer_types: full) = 5,376 B — kvHeads·kvHeadDim은 식에 없다.
+  // 2.25.0까지는 색인 키를 빼고 87.75 GiB라고 했다(5.6% 적음). llama.cpp 자신의 값 = test/llamacpp-own-numbers.test.mjs
+  assert.equal(calcKVCache(m, 1, 16).kvPerToken, (512 + 64) * 2 * 78 + 128 * 2 * 21);
+  assert.equal(calcKVCache(m, 1048576, 16).totalGB, 93);
   const with192 = { ...m, kvHeadDim: 192 };
   for (const ctx of [8192, 131072, 1048576]) {
     assert.equal(calcKVCache(with192, ctx, 16).totalBytes, calcKVCache(m, ctx, 16).totalBytes);
     assert.equal(calcKVCache(with192, ctx, 8).totalBytes, calcKVCache(m, ctx, 8).totalBytes);
   }
-  assert.equal(calcMaxContext(with192, appleDevice(512), 4), calcMaxContext(m, appleDevice(512), 4));
+  const cluster = gpuDevice(GPUS.find((g) => g.name === '4× DGX Spark 128GB'));
+  assert.equal(calcMaxContext(with192, cluster, 4), calcMaxContext(m, cluster, 4));
+  // 맥(MLX)은 프롬프트를 읽을 때 압축된 K·V를 머리마다 이 폭으로 편다 — 여기서만 쓰인다
+  assert.ok(calcMaxContext(with192, appleDevice(512), 4, { tight: true }) > calcMaxContext(m, appleDevice(512), 4, { tight: true }));
   const rtx4090 = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
   assert.equal(calcMaxContext(with192, rtx4090, { weightBpw: 4.8944, kvBits: 16 }), calcMaxContext(m, rtx4090, { weightBpw: 4.8944, kvBits: 16 }));
   assert.equal(naiveKVCache(m, 32768, 16), naiveKVCache(glm52(), 32768, 16));
@@ -193,10 +197,15 @@ const QUANTS = WEIGHT_BPW.flatMap((bpw) => [
 const withoutModel = (sim) => JSON.stringify({ ...sim, model: undefined });
 
 test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identical except the model field over ≥5,000 cases', () => {
-  assert.deepEqual(glm52(), GLM52_BASELINE_ROW);
+  // 별칭은 이름이고, experts·ggufRamSplit은 RAM에 나눠 두는 배치(simulateOffload)만 읽는다. 색인 키·promptBuffer·ggufFiles는 2.26.0에서 고친 값이다(CORRECTIONS.md)
+  const { aliases, experts, ggufRamSplit, indexerKeyDim, indexerLayers, promptBuffer, ggufFiles, ggufFileSource, ...math } = glm52();
+  assert.deepEqual({ indexerKeyDim, indexerLayers }, { indexerKeyDim: 128, indexerLayers: 21 });
+  assert.deepEqual(math, GLM52_BASELINE_ROW);
+  // 공개 파일은 저장소마다 크기가 달라 행마다 따로 갖는다 — 같은 파일을 쥐여 주면 나머지 계산은 전부 같아야 한다
+  const own = glm53();
+  assert.ok(own, 'GLM-5.3 in LOCAL_MODELS');
   const a = glm52();
-  const b = glm53();
-  assert.ok(b, 'GLM-5.3 in LOCAL_MODELS');
+  const b = { ...own, ggufFiles: a.ggufFiles, ggufRamSplit: a.ggufRamSplit };
   const mismatches = [];
   const seen = new Set();
   let cases = 0;
@@ -218,11 +227,15 @@ test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identi
   }
   assert.equal(cases, DEVICES.length * QUANTS.length * CONTEXTS.length);
   assert.ok(cases >= 5000, `only ${cases} cases`);
-  assert.equal(seen.has('yes') && seen.has('no'), true); // 퇴화 매트릭스가 아니다(512GB Mac 4bit는 yes, 24GB GPU는 no)
+  assert.equal(seen.has('tight') && seen.has('no'), true); // 퇴화 매트릭스가 아니다(512GB Mac 4bit는 tight, 24GB GPU는 no)
   assert.deepEqual(mismatches, []);
-  const { name: _n1, desc: _d1, added: _a1, officialParams: _o1, ...shape52 } = a; // added = 행 메타데이터(카탈로그 진입일)·officialParams(카드 표기)는 행 메타데이터라 모양 비교에서 뺀다
-  const { name: _n2, desc: _d2, added: _a2, officialParams: _o2, ...shape53 } = b;
+  const { name: _n1, desc: _d1, added: _a1, officialParams: _o1, aliases: _l1, ggufFileSource: s1, ...shape52 } = a; // added = 행 메타데이터(카탈로그 진입일)·officialParams(카드 표기)는 행 메타데이터라 모양 비교에서 뺀다
+  const { name: _n2, desc: _d2, added: _a2, officialParams: _o2, aliases: _l2, ggufFileSource: s2, ...shape53 } = b;
   assert.deepEqual(shape53, shape52);
+  // 텐서 목록이 같다: 형식만 BF16 → FP8로 다르고 총수는 753,329,940,480개로 같다 → 같은 하한을 쓴다
+  const total = (s) => Object.values(s.parameters).reduce((x, y) => x + y, 0);
+  assert.deepEqual([s2.config, total(s2)], [s1.config, total(s1)]);
+  assert.equal(total(s1), 753329940480);
 });
 
 test('AC5_no_invented_claims: benchmarks null, 753 integer convention, inherited activeParams, no SSD/NVMe/speed copy', () => {
@@ -247,9 +260,8 @@ test('AC5_no_invented_claims: benchmarks null, 753 integer convention, inherited
   assert.ok(glmBlock.includes(GLM53_REVISION));
 });
 
-test('AC7_fail_closed_unchanged: Flash-Next stays absent and both pinned GLM configs are rejected as DSA', () => {
-  assert.equal(LOCAL_MODELS.some((m) => /flash[\s-]?next/i.test(JSON.stringify(m))), false);
-  assert.notEqual(resolveLocalModel('Qwen3.8-Flash-Next').status, 'resolved');
+test('AC7_fail_closed_unchanged: a quantized derivative never borrows a row, and both pinned GLM configs are rejected as DSA', () => {
+  assert.equal(resolveLocalModel('Qwen3.8-Flash-Next').canonicalName, 'Qwen3.8-Flash-Next'); // 2.26.0에 자기 행이 생겼다
   assert.notEqual(resolveLocalModel('Qwen/Qwen3.8-Flash-Next-NVFP4').status, 'resolved');
   assert.ok(byName('Qwen 3.8 27B'));
   const glm53Config = { ...SHARED_GEOMETRY, quantization_config: GLM53_QUANTIZATION, torch_dtype: 'bfloat16' };
@@ -262,10 +274,10 @@ test('AC7_fail_closed_unchanged: Flash-Next stays absent and both pinned GLM con
   }), /비표준 압축·희소·혼합 어텐션/);
 });
 
-test('AC9_dropdown_grouping: GLM group = [4.7-Flash, 5.2, 5.3], group order unchanged, all 27 addressable', () => {
+test('AC9_dropdown_grouping: GLM group in catalog order, group order unchanged, every row addressable', () => {
   assert.deepEqual(MODEL_GROUP_ORDER.slice(-BASELINE_GROUP_ORDER.length), BASELINE_GROUP_ORDER); // 신규 그룹은 앞에 붙는다
   const groups = groupedForDisplay(LOCAL_MODELS);
-  assert.deepEqual(groups.find((g) => g.group === 'GLM').items.map((m) => m.name), ['GLM-4.7-Flash', 'GLM-5.2', 'GLM-5.3']);
+  assert.deepEqual(groups.find((g) => g.group === 'GLM').items.map((m) => m.name), ['GLM-4.7-Flash', 'GLM-5.2', 'GLM-5.3', 'GLM-5.4', 'GLM-5.3-Flash']);
   assert.deepEqual(groups.map((g) => g.group).filter((g) => ['DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM'].includes(g)), ['DeepSeek', 'Muse', 'Nex', 'Granite', 'Spark', 'Qwen 3.8', 'Laguna', 'GLM']);
   const flat = groups.flatMap((g) => g.items);
   assert.deepEqual(new Set(flat), new Set(LOCAL_MODELS));
@@ -273,27 +285,38 @@ test('AC9_dropdown_grouping: GLM group = [4.7-Flash, 5.2, 5.3], group order unch
   for (const m of flat) assert.ok(LOCAL_MODELS.indexOf(m) >= 0);
 });
 
-test('AC10_cli_parity: CLI text/JSON/--why for GLM-5.3 equal GLM-5.2 with only the name and receipt slug substituted', () => {
+// 공개 파일의 크기와 그것에서 나온 숫자만 다르다: 가중치·합계·여유·받을 용량, 어느 파일로 셌는지 적은 줄, 그리고 그 파일의 입력 단어표가
+// 0.5 GiB를 넘을 때만 붙는 전제(GLM-5.2 파일 0.94 · GLM-5.3 파일 0.498), 그 파일의 층별 크기로 센 카드 + RAM 배치(offload)
+const ownFile = (id) => id === 'llamacpp-input-table-in-ram';
+const FILE_NUMBERS = /"(?:paramGB|usedGB|freeGB|overheadGB|sizeGB)": -?[\d.]+/g;
+const withoutFileNumbers = (json) => {
+  const { publicFiles, offload, structuralAssumptions = [], ...rest } = JSON.parse(json.replace(FILE_NUMBERS, (m) => m.replace(/-?[\d.]+$/, '0')));
+  return { rest, tier: publicFiles?.tier, premises: structuralAssumptions.filter((a) => !ownFile(a.id)) };
+};
+
+test('AC10_cli_parity: CLI text/JSON/--why for GLM-5.3 equal GLM-5.2 with only the name, the receipt slug and the public files it counts substituted', () => {
   const substitute = (s) => s.replaceAll('GLM-5.2', 'GLM-5.3').replaceAll('glm-5-2-', 'glm-5-3-');
-  const cases = [
-    { args: ['--gpu', '4090'], code: 1 },
-    { args: ['--mac', '512', '--quant', '4'], code: 0 },
-    { args: ['--gpu', 'RTX 5090 + RTX 3090', '--ctx', '32768'], code: 1 },
-  ];
-  for (const { args, code } of cases) {
+  // 맥 4비트는 공개 GGUF를 쓰지 않는다 — 글자까지 같다
+  const mac = ['--mac', '512', '--quant', '4'];
+  for (const extra of [[], ['--json'], ['--json', '--why']]) {
+    const a = run(['GLM-5.2', ...mac, ...extra]);
+    const b = run(['GLM-5.3', ...mac, ...extra]);
+    assert.deepEqual([a.code, b.code], [0, 0]);
+    assert.equal(b.out, substitute(a.out), `mac ${extra.join(' ')}`);
+  }
+  for (const args of [['--gpu', '4090'], ['--gpu', 'RTX 5090 + RTX 3090', '--ctx', '32768']]) {
     const label = args.join(' ');
     const a = run(['GLM-5.2', ...args]);
     const b = run(['GLM-5.3', ...args]);
-    assert.equal(a.code, code, `GLM-5.2 ${label} exit`);
-    assert.equal(b.code, code, `GLM-5.3 ${label} exit`);
-    assert.equal(b.out, substitute(a.out), `text ${label}`);
+    assert.deepEqual([a.code, b.code], [1, 1], label);
+    assert.match(b.out, /DevQuasar\/zai-org\.GLM-5\.3-GGUF \(423 GB\)/);
+    assert.match(a.out, /unsloth\/GLM-5\.2-GGUF \(434 GB\)/);
+    const premises = (out) => out.split('\n').filter((l) => /premise|receipt/.test(l) && !ownFile(l.match(/\[([^\]]+)\]/)?.[1])).join('\n');
+    assert.equal(premises(b.out), substitute(premises(a.out)), `text ${label}`);
     const aj = run(['GLM-5.2', ...args, '--json']);
     const bj = run(['GLM-5.3', ...args, '--json']);
-    assert.equal(bj.code, aj.code, `json ${label} exit`);
-    assert.deepEqual(JSON.parse(bj.out), { ...JSON.parse(aj.out), model: 'GLM-5.3' }, `json ${label}`);
-    const aw = run(['GLM-5.2', ...args, '--json', '--why']);
+    assert.deepEqual(withoutFileNumbers(bj.out), withoutFileNumbers(substitute(aj.out)), `json ${label}`);
     const bw = run(['GLM-5.3', ...args, '--json', '--why']);
-    assert.equal(bw.out, substitute(aw.out), `why ${label}`);
     assert.ok(bw.out.includes('mla-compressed-latent-cache'), `why ${label} premise`);
   }
   const text = run(['GLM-5.3', '--gpu', '4090']);
@@ -315,9 +338,10 @@ test('AC11_action_parity: composite Action carries GLM-5.3 through the 0/1 exit 
   const fits = runAction({ INPUT_MODEL: 'GLM-5.3', INPUT_MAC: '512', INPUT_QUANT: '4' });
   assert.equal(fits.status, 0);
   assert.match(fits.output, /exit-code=0/);
-  assert.match(fits.output, /"verdict": "yes"/);
+  assert.match(fits.output, /"verdict": "tight"/);
   const reference = runAction({ INPUT_MODEL: 'GLM-5.2', INPUT_GPU: 'RTX 4090' });
   assert.equal(reference.status, 1);
-  const strip = (out) => out.replace(/^result<<.*$/m, 'result<<X').replace(/^FITLLM_RESULT_.*$/m, 'X');
-  assert.equal(strip(noFit.output), strip(reference.output).replaceAll('GLM-5.2', 'GLM-5.3'));
+  const json = (out) => out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
+  const same = (out) => { const { hardware, quant, kvBits, ctx, verdict, memoryGB, maxContext, basis } = JSON.parse(json(out)); return { hardware, quant, kvBits, ctx, verdict, memoryGB, maxContext, attention: basis.attention }; };
+  assert.deepEqual(same(noFit.output), same(reference.output));
 });

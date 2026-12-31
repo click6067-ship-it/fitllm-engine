@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { residentFromPsEntry, listRunningOllama } from '../bin/scan-providers.mjs';
 import {
-  buildRuntimeMeasurements, renderRuntimeMeasurements, PARTIAL_VERIFICATION_NOTE,
+  buildRuntimeMeasurements, deviceFromFlags, renderRuntimeMeasurements, PARTIAL_VERIFICATION_NOTE,
 } from '../bin/measure-from-runtime.mjs';
-import { GPUS, gpuDevice } from '../engine.js';
+import { GPUS, LOCAL_MODELS, gpuDevice, ollamaFile, simulate } from '../engine.js';
 
 const GiB = 1073741824;
 const device = () => gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
@@ -23,11 +23,13 @@ const psEntry = (over = {}) => ({
   details: { format: 'gguf', family: 'qwen3', parameter_size: '0.6B', quantization_level: 'Q4_K_M' },
   expires_at: '2026-09-23T14:38:31.83753-07:00',
   size_vram: 2 * GiB,
+  context_length: 8192,
   ...over,
 });
 
-const stubFetch = (ps, version = '0.12.3') => async (url) => {
+const stubFetch = (ps, version = '0.12.3', tags = null) => async (url) => {
   if (url.endsWith('/api/ps')) return { ok: true, json: async () => ps };
+  if (url.endsWith('/api/tags')) return tags ? { ok: true, json: async () => ({ models: tags }) } : { ok: false, json: async () => ({}) };
   if (url.endsWith('/api/version')) return version === null
     ? { ok: false, json: async () => ({}) }
     : { ok: true, json: async () => ({ version }) };
@@ -165,12 +167,11 @@ test('measurePassesThroughListRunningShape: provider 반환 모양이 계약대�
 });
 
 test('measurePairsLikeWithLike: idle_resident 에는 상주 예측을 짝지어야 한다', async () => {
-  const { simulate, LOCAL_MODELS } = await import('../engine.js');
   const result = await buildRuntimeMeasurements({
     fetchImpl: stubFetch({ models: [psEntry()] }), env: {}, device: device(),
   });
   const c = result.candidates[0].report.candidate;
-  const sim = simulate(LOCAL_MODELS.find((m) => m.name === 'Qwen3-0.6B'), device(), 8192,
+  const sim = simulate(ollamaFile(LOCAL_MODELS.find((m) => m.name === 'Qwen3-0.6B')).model, device(), 8192,
     { weightBpw: 4.8944, kvBits: 16 });
 
   // 측정한 양과 예측한 양이 같아야 비교가 성립한다.
@@ -221,4 +222,55 @@ test('measureRenderComparesLikeWithLike: 사람용 줄이 비교 가능한 양�
   assert.ok(totalLine, '총량 설명 줄이 없다');
   assert.match(totalLine, /not what this measures/);
   assert.ok(!compareLine.includes('total'), '비교 줄에 총량이 섞여 있다');
+});
+
+test('a report names the precision and context that were really loaded', async () => {
+  const run = (over, extra = {}) => buildRuntimeMeasurements({ fetchImpl: stubFetch({ models: [psEntry(over)] }), env: {}, device: device(), ...extra });
+  const q8 = await run({ details: { quantization_level: 'Q8_0' }, context_length: 32768 });
+  assert.equal(q8.candidates[0].report.candidate.quant, 'Q8_0');
+  assert.equal(q8.candidates[0].report.candidate.ctx ?? q8.candidates[0].report.candidate.contextTokens, 32768);
+  const q4 = await run({ context_length: 32768 });
+  assert.ok(q8.candidates[0].report.candidate.predictedGB > q4.candidates[0].report.candidate.predictedGB);
+  // 우리가 세지 않는 양자화는 Q4_K_M이라고 적지 않고 건너뛴다
+  const odd = await run({ details: { quantization_level: 'IQ2_XXS' } });
+  assert.equal(odd.candidates.length, 0);
+  assert.match(odd.skipped[0].reason, /IQ2_XXS/);
+});
+
+test('the prediction beside a measurement is for the file Ollama loaded', async () => {
+  // glm-4.7-flash: Ollama의 파일은 이름으로 물을 때 세는 파일보다 0.7 GiB 크다 — 남의 파일 크기와 견주면 원장이 틀린다
+  const run = async (name, level, over = {}) => (await buildRuntimeMeasurements({
+    fetchImpl: stubFetch({ models: [psEntry({ name, model: name, size: 18 * GiB, size_vram: 18 * GiB, details: { quantization_level: level } })] }, '0.12.3', over.tags), env: {}, device: over.device ?? device(),
+  })).candidates[0].report.candidate;
+  for (const [name, level, catalog] of [['glm-4.7-flash:latest', 'Q4_K_M', 'GLM-4.7-Flash'], ['gpt-oss:20b', 'MXFP4', 'gpt-oss-20b']]) {
+    const { model, label } = ollamaFile(LOCAL_MODELS.find((m) => m.name === catalog));
+    const s = simulate(model, device(), 8192, { weightBpw: 4.8944, kvBits: 16 });
+    const { predictedGB, quant } = await run(name, level);
+    assert.deepEqual([quant, predictedGB.toFixed(6)], [label, (s.param + s.kv + s.linearState).toFixed(6)], name);
+  }
+  // Hugging Face에서 받은 파일은 Ollama의 파일이 아니다
+  const [hub, library] = [await run('hf.co/unsloth/GLM-4.7-Flash-GGUF:Q4_K_M', 'Q4_K_M'), await run('glm-4.7-flash:latest', 'Q4_K_M')];
+  assert.ok(library.predictedGB - hub.predictedGB > 0.5, `${library.predictedGB} ${hub.predictedGB}`);
+  // 설치된 파일의 크기를 알면 그 파일이다. 두 이름이 가리키는 파일은 같은 96,031,829,760바이트인데 116.6과 67.1이라고 했다
+  const big = gpuDevice(GPUS.find((g) => g.name === 'RTX PRO 6000 Blackwell'));
+  const installed = [['laguna-s-2.1:latest', 'Q8_0'], ['hf.co/poolside/Laguna-S-2.1-GGUF:Q4_K_M', 'Q4_K_M']];
+  const tags = installed.map(([model, quantization_level]) => ({ model, size: 96_031_829_760 + 1500, details: { format: 'gguf', quantization_level } }));
+  for (const [name, level] of installed) assert.equal((await run(name, level, { tags, device: big })).predictedGB.toFixed(2), '89.58', name);
+});
+
+test('the context comes from the runtime, never from a guess', async () => {
+  const run = (over, extra = {}) => buildRuntimeMeasurements({ fetchImpl: stubFetch({ models: [psEntry(over)] }), env: {}, device: device(), ...extra });
+  const ctxOf = (r) => r.candidates[0].report.candidate.ctx;
+  assert.equal(ctxOf(await run({ context_length: 32768 }, { ctx: 4096 })), 32768); // 실제로 올라간 문맥이 --ctx를 이긴다
+  const silent = await run({ context_length: undefined }); // 문맥을 알려 주지 않는 옛 Ollama
+  assert.equal(silent.candidates.length, 0);
+  assert.match(silent.skipped[0].reason, /context.*--ctx/);
+  assert.equal(ctxOf(await run({ context_length: undefined }, { ctx: 4096 })), 4096);
+});
+
+test('--mac reads the same words here as in every other command', () => {
+  const read = (mac) => { const d = deviceFromFlags({ mac }); return [d.type, d.chip ?? null, d.memoryGB]; };
+  assert.deepEqual(read('M5 Pro 48'), ['apple', 'M5 Pro', 48]);
+  assert.deepEqual(read('64GB'), ['apple', null, 64]);
+  for (const bad of ['0', '4', 'M9 Turbo 48', '48 M5', 'lots']) assert.throws(() => deviceFromFlags({ mac: bad }), /--mac|Apple chip/, bad);
 });

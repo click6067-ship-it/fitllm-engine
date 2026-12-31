@@ -1,6 +1,6 @@
 {
-  "version": "1.12.0",
-  "generated": "2026-12-30",
+  "version": "1.16.0",
+  "generated": "2026-12-31",
   "source": "Derived independently from official HuggingFace config.json values; pinned by fitllm unit tests. An implementation conforms if every vector passes.",
   "vectors": [
     {
@@ -51,7 +51,8 @@
       "kind": "kv_per_token_bytes",
       "model": "GLM-5.2",
       "kvBits": 16,
-      "expect": 89856
+      "expect": 95232,
+      "note": "Compressed keys and values (512 + 64) x 2 B x 78 layers = 89,856 B, plus the index keys of sparse attention, 128 x 2 B on the 21 layers that hold them (indexer_types: full) = 5,376 B. llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json"
     },
     {
       "id": "gptoss20b-marginal-past-window",
@@ -108,7 +109,8 @@
       "ctx": 8192,
       "weightBpw": 4,
       "kvBits": 16,
-      "expect": "yes"
+      "expect": "tight",
+      "note": "weights 753e9 x 4 bits = 350.6 GiB + MLX scales and offsets at half a bit per parameter 43.8 = 394.5 GiB before any cache or buffer. \"yes\" on a Mac needs 20% free and also the model 1 GB below what macOS before version 26 lets graphics use, here 512 x 3/4 - 1 = 383 GiB, so it is not \"yes\"; with the reserve of 8 it stays under 512 -> tight. With the 20% alone (408 of 512 used) it was yes"
     },
     {
       "id": "v-glm52-mac512-8bit",
@@ -150,7 +152,7 @@
       "weightBpw": 4.8944,
       "kvBits": 16,
       "expect": "tight",
-      "note": "weights 8.0e9 x 4.8944 / 8 B = 4.56 GiB + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + compute buffer (vocabulary 128,256 + 2 x width 4,096) x 512 x 4 B + 64 MiB = 0.32 + mask 0.008 + reserve 2.0 = 7.89 of 8 -> tight. Until 1.11.0 this anchor said no: 12% of the weights, 15% of the KV and 0.00003 GiB per token gave 8.50"
+      "note": "weights = the Q4_K_M file people download most, bartowski/Meta-Llama-3.1-8B-Instruct-GGUF, 4,920,739,232 B, without its token table (128,256 x 4,096 at 4.5 bits = 295,501,824 B, which llama.cpp keeps in system RAM) = 4.31 GiB + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + compute buffer (vocabulary 128,256 + 2 x width 4,096) x 512 x 4 B + 64 MiB = 0.32 + mask 0.008 + reserve 2.0 = 7.64 of 8 -> free 0.36 < 0.4 headroom -> tight. Until 1.11.0 this anchor said no: 12% of the weights, 15% of the KV and 0.00003 GiB per token gave 8.50"
     },
     {
       "id": "v-e2b-ple-fp16-3060-8gb-headless",
@@ -253,7 +255,7 @@
       "weightBpw": 4,
       "kvBits": 16,
       "expect": "yes",
-      "note": "hybrid KV keeps 27.8B at Q4 comfortably on 32GB even at 32K context (~13.5 GiB free)"
+      "note": "4 bits is not a GGUF tier, so the weights are parameters x bits: 27.781B x 4 / 8 = 12.94 GiB + KV 2.00 + linear state 0.14 + compute buffer and mask 0.59 + reserve 0.6 = 16.27 of 32"
     },
     {
       "id": "v-qwen38-27b-5060ti16-q4-32k",
@@ -268,7 +270,7 @@
       "weightBpw": 4,
       "kvBits": 16,
       "expect": "no",
-      "note": "27.8B at Q4 does not fit a 16GB card even before context: weights alone ~12.9 GiB + 2.0 GiB KV. Chosen with ~2.5 GiB of margin so the vector is a stable answer-key entry, not a knife-edge"
+      "note": "the same 16.27 GiB on a 16 GB card -> no. Without the compute buffer (0.56) it would be 15.71 -> tight"
     },
     {
       "id": "v-laguna-xs-mac64-q4-131k",
@@ -353,7 +355,7 @@
       "weightBpw": 4.8944,
       "kvBits": 16,
       "expect": "yes",
-      "note": "GB10 unified memory, one unit: weights = max(114.6617856e9*4.25/8 + 2.1382144e9*4.8944/8 = 57.95, largest public Q4_K_M file 62,841,713,344 B = 58.53) = 58.53 GiB (the 114.6617856e9 shipped MXFP4 expert weights stay at their 4.25-bit storage (4-bit E2M1 + one E8M0 scale per 32) above 4.25 bits, and the weights are never counted below the largest public GGUF of that tier; no extra weight percentage on one GB10 since 2.21.4) + KV 0.29 + overhead 0.15*KV 0.04 + 8192*0.00003 0.25 + reserve 13.31 (128-121.69 OS-visible + 5.0 idle DGX OS + 2.0 runtime) = 72.41 of 128; headroom 20% = 25.6. Until 2.21.4 all 116.8e9 weights took the tier average (66.55 -> 80.43)"
+      "note": "GB10 unified memory, one unit: weights (= the official MXFP4 file ggml-org/gpt-oss-120b-GGUF, 63,387,346,208 B = 59.03 GiB, at every tier up to Q8_0: the release ships its 114.6617856e9 expert weights in 4.25 bits (4-bit E2M1 + one E8M0 scale per 32) and a public file of another tier keeps them; unified memory holds the whole file, token table included; no extra weight percentage on one GB10 since 2.21.4) + KV 0.29 + overhead 0.15*KV 0.04 + 8192*0.00003 0.25 + reserve 13.31 (128-121.69 OS-visible + 5.0 idle DGX OS + 2.0 runtime) = 72.92 of 128; headroom 20% = 25.6. Until 2.21.4 all 116.8e9 weights took the tier average (66.55 -> 80.43)"
     },
     {
       "id": "v-gptoss120b-dgxspark128-q6k-32k",
@@ -367,7 +369,7 @@
       "weightBpw": 6.5633,
       "kvBits": 16,
       "expect": "yes",
-      "note": "weights = max(114.6617856e9*4.25/8 + 2.1382144e9*6.5633/8 = 58.36, largest public Q6_K file 63,284,496,960 B = 58.94) = 58.94 GiB + KV 1.13 + overhead (0.15*KV 0.17 + 32768*0.00003 0.98) 1.15 + reserve 13.31 = 74.53 -> free 53.47 >= 25.6 headroom. Until 2.21.4 the whole 116.8e9 took the Q6_K average (89.24 -> 104.84, free 23.16 -> tight); a port that does so still says tight"
+      "note": "weights = the official MXFP4 file ggml-org/gpt-oss-120b-GGUF, 63,387,346,208 B = 59.03 GiB, at every tier up to Q8_0: the release ships its 114.6617856e9 expert weights in 4.25 bits (4-bit E2M1 + one E8M0 scale per 32) and a public file of another tier keeps them. + KV 1.13 + overhead (0.15*KV 0.17 + 32768*0.00003 0.98) 1.15 + reserve 13.31 = 74.63 -> free 53.37 >= 25.6 headroom. Until 2.21.4 the whole 116.8e9 took the Q6_K average (89.24 -> 104.84, free 23.16 -> tight); a port that does so still says tight"
     },
     {
       "id": "v-lagunas-dgxspark128-q6k-256k",
@@ -381,7 +383,7 @@
       "weightBpw": 6.5633,
       "kvBits": 16,
       "expect": "no",
-      "note": "weights = max(117.562e9*6.5633/8 = 89.83, largest public Q6_K GGUF bartowski/Laguna-S-2.1-GGUF@66e90ac 101,678,758,400 B = 94.70) = 94.70 + KV(12 global x 2*8*128*2B*262144 + 36 sliding x 512) 12.07 + overhead (0.15*KV 1.81 + 262144*0.00003 7.86) 9.67 + reserve 13.31 = 129.75 of 128 -> no. Through 1.10.0 the tier average alone gave 124.88 -> tight; a port that ignores the published GGUF floor still says tight. The one-GB10 weight-percentage check moved to v-lagunas-dgxspark128-q6k-128k"
+      "note": "weights = the Q6_K file people download most, bartowski/Laguna-S-2.1-GGUF@66e90ac 101,678,758,400 B = 94.70 GiB (the tier average 117.562e9*6.5633/8 is 89.83) + KV(12 global x 2*8*128*2B*262144 + 36 sliding x 512) 12.07 + overhead (0.15*KV 1.81 + 262144*0.00003 7.86) 9.67 + reserve 13.31 = 129.75 of 128 -> no. Through 1.10.0 the tier average alone gave 124.88 -> tight; a port that ignores the published files still says tight. The one-GB10 weight-percentage check moved to v-lagunas-dgxspark128-q6k-128k"
     },
     {
       "id": "v-gptoss120b-2xdgxspark128-q8-8k",
@@ -395,7 +397,7 @@
       "weightBpw": 8.5008,
       "kvBits": 16,
       "expect": "yes",
-      "note": "GB10 cluster, 2 units, tensor parallel 2: weights = largest public Q8_0 file 63,387,347,520 B = 59.03 GiB (above 114.6617856e9*4.25/8 + 2.1382144e9*8.5008/8 = 58.85; MXFP4 experts at their shipped 4.25 bits) + KV 0.29 (8 KV heads >= 2 units, no replication) + overhead 0.12*w 7.08 + 0.15*KV 0.04 + 8192*0.00003*2 units 0.49 + reserve 2*13.31 = 93.56 of 256 -> free 162.44 >= 51.2 headroom. One unit alone is also 'yes' now (72.92 of 128, vector v-gptoss120b-dgxspark128-q8-8k); with the Q8_0 average on all 116.8e9 weights it was 'no' (129.47 of 128)"
+      "note": "GB10 cluster, 2 units, tensor parallel 2: weights = the official MXFP4 file 63,387,346,208 B = 59.03 GiB (its experts stay at their shipped 4.25 bits) + KV 0.29 (8 KV heads >= 2 units, no replication) + overhead 0.12*w 7.08 + 0.15*KV 0.04 + 8192*0.00003*2 units 0.49 + reserve 2*13.31 = 93.56 of 256 -> free 162.44 >= 51.2 headroom. One unit alone is also 'yes' now (72.92 of 128, vector v-gptoss120b-dgxspark128-q8-8k); with the Q8_0 average on all 116.8e9 weights it was 'no' (129.47 of 128)"
     },
     {
       "id": "v-nexpro-4xdgxspark128-q8-128k",
@@ -409,7 +411,7 @@
       "weightBpw": 8.5008,
       "kvBits": 16,
       "expect": "no",
-      "note": "4 units, 2 KV heads < 4 -> KV replicated x2: weights 392.68 + KV 3.75*2 = 7.50 + linear state 0.18 + overhead (0.12*w + 0.15*KV + 131072*0.00003*4) 63.98 + reserve 4*13.31 = 517.58 > 512. Without the replication and per-unit activation buffers a port would say 'tight' (501.47)"
+      "note": "4 units, 2 KV heads < 4 -> KV replicated x2: weights = the Q8_0 file people download most, bartowski/Nex-N2.5-Pro-GGUF, 421,576,669,344 B = 392.62 GiB + KV 3.75*2 = 7.50 + linear state 0.18 + overhead (0.12*w + 0.15*KV + 131072*0.00003*4) 63.97 + reserve 4*13.31 = 517.51 > 512. Without the replication and per-unit activation buffers a port would say 'tight' (501.47)"
     },
     {
       "id": "dsv41-flash-1017-kv-per-token-f16",
@@ -510,7 +512,7 @@
       "weightBpw": 8.5008,
       "kvBits": 16,
       "expect": "yes",
-      "note": "one GB10, Q8_0: weights = max(114.6617856e9*4.25/8 + 2.1382144e9*8.5008/8 = 58.85, largest public Q8_0 file 63,387,347,520 B = 59.03) = 59.03 GiB (the 114.6617856e9 shipped MXFP4 expert weights stay at their 4.25-bit storage (4-bit E2M1 + one E8M0 scale per 32) above 4.25 bits, and the weights are never counted below the largest public GGUF of that tier; the ggml-org MXFP4 file is the same 59.03) + KV 0.29 + overhead 0.15*KV 0.04 + 8192*0.00003 0.25 + reserve 13.31 = 72.92 of 128 -> free 55.08 >= 25.6. A port that gives all 116.8e9 weights the Q8_0 average (115.59) says no (129.47 of 128)"
+      "note": "one GB10, Q8_0: weights = the official MXFP4 file ggml-org/gpt-oss-120b-GGUF, 63,387,346,208 B = 59.03 GiB, at every tier up to Q8_0: the release ships its 114.6617856e9 expert weights in 4.25 bits (4-bit E2M1 + one E8M0 scale per 32) and a public file of another tier keeps them. + KV 0.29 + overhead 0.15*KV 0.04 + 8192*0.00003 0.25 + reserve 13.31 = 72.92 of 128 -> free 55.08 >= 25.6. A port that gives all 116.8e9 weights the Q8_0 average (115.59) says no (129.47 of 128)"
     },
     {
       "id": "v-lagunas-dgxspark128-q6k-128k",
@@ -524,7 +526,7 @@
       "weightBpw": 6.5633,
       "kvBits": 16,
       "expect": "tight",
-      "note": "weights = max(117.562e9*6.5633/8 = 89.83, largest public Q6_K GGUF bartowski/Laguna-S-2.1-GGUF@66e90ac 101,678,758,400 B = 94.70) = 94.70 + KV(12 global x 2*8*128*2B*131072 + 36 sliding x 512) 6.07 + overhead (0.15*KV 0.91 + 131072*0.00003 3.93) 4.84 + reserve 13.31 = 118.92 of 128 -> free 9.08 < 25.6 headroom -> tight. A port that keeps the 12% weight share on one GB10 says no (130.28); one that treats GB10 as a discrete card (12% weight share 11.36, 0.6 reserve, 5% headroom 6.4) says yes (117.57, free 10.43). Replaces the 8K case (keeping the 12% share did not change its answer) and takes the 12% check over from v-lagunas-dgxspark128-q6k-256k, which is no on the published file"
+      "note": "weights = the Q6_K file people download most, bartowski/Laguna-S-2.1-GGUF@66e90ac 101,678,758,400 B = 94.70 GiB (the tier average 117.562e9*6.5633/8 is 89.83) + KV(12 global x 2*8*128*2B*131072 + 36 sliding x 512) 6.07 + overhead (0.15*KV 0.91 + 131072*0.00003 3.93) 4.84 + reserve 13.31 = 118.92 of 128 -> free 9.08 < 25.6 headroom -> tight. A port that keeps the 12% weight share on one GB10 says no (130.28); one that treats GB10 as a discrete card (12% weight share 11.36, 0.6 reserve, 5% headroom 6.4) says yes (117.57, free 10.43). Replaces the 8K case (keeping the 12% share did not change its answer) and takes the 12% check over from v-lagunas-dgxspark128-q6k-256k, which is no on the published file"
     },
     {
       "id": "v-dsv4flash-2xdgxspark128-q8-144k",
@@ -552,8 +554,23 @@
       "ctx": 65536,
       "weightBpw": 4.8944,
       "kvBits": 16,
+      "expect": "yes",
+      "note": "one graphics card, llama.cpp buffers instead of percentages: weights = the Q4_K_M file people download most, unsloth/Qwen3.8-27B-GGUF, 16,564,259,744 B, without its token table (715,161,600 B: llama.cpp keeps it in system RAM) = 14.76 GiB + KV 16 full-attention layers x 2 x 4 heads x 256 x 2 B x 65,536 tokens = 4.00 + linear state 0.14 + compute buffer (vocabulary 248,320 + 2 x width 5,120) x 512 x 4 B + 64 MiB = 0.556 + attention mask 65,536 x 512 x 2 B = 0.0625 + reserve 0.6 = 20.12 of 24 -> free 3.88. The largest public Q4_K_M file (ggml-org, 19,403,678,976 B) needs 2.64 more and still fits -> yes. Measured on this card: 20,266 MiB = 19.79 GiB (fixtures/measured.json). Through 1.15.0 the largest file counted in full, token table included: 23.15 -> tight"
+    },
+    {
+      "id": "v-qwen38-27b-4090-q4-100k",
+      "kind": "verdict",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 100000,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
       "expect": "tight",
-      "note": "one graphics card, llama.cpp buffers instead of percentages: weights = largest public Q4_K_M file 19,095,766,304 B = 17.78 GiB with nothing added + KV 16 full-attention layers x 2 x 4 heads x 256 x 2 B x 65,536 tokens = 4.00 + linear state 0.14 + compute buffer (vocabulary 248,320 + 2 x width 5,120) x 512 x 4 B + 64 MiB = 0.556 + attention mask 65,536 x 512 x 2 B = 0.0625 + reserve 0.6 = 23.15 of 24 -> free 0.85 < 1.2 headroom -> tight. Measured on this card: 20,266 MiB = 19.79 GiB with a 15.93 GiB file (fixtures/measured.json). Adding 12% of the weights, 15% of the KV and 0.00003 GiB per token gives 27.23 -> no; no compute buffer at all gives 22.53 -> yes"
+      "note": "one graphics card, llama.cpp buffers instead of percentages: weights = the Q4_K_M file people download most, unsloth/Qwen3.8-27B-GGUF, 16,564,259,744 B, without its token table (715,161,600 B: llama.cpp keeps it in system RAM) = 14.76 GiB + KV 16 full-attention layers x 2 x 4 heads x 256 x 2 B x 100,096 tokens = 6.11 + linear state 0.14 + compute buffer (vocabulary 248,320 + 2 x width 5,120) x 512 x 4 B + 64 MiB = 0.556 + attention mask 100,096 x 512 x 2 B = 0.0955 + reserve 0.6 = 22.26 of 24 -> free 1.74. That is more than the 5% headroom (1.2), but the largest public Q4_K_M file (ggml-org, 19,403,678,976 B with a token table of the same size) needs 2.64 more and does not fit -> tight. A port that does not know the larger file says yes. 100,000 tokens are rounded up to a multiple of 256"
     },
     {
       "id": "v-gemma31b-4090-q4-64k-kv8",
@@ -568,7 +585,7 @@
       "weightBpw": 4.8944,
       "kvBits": 8,
       "expect": "yes",
-      "note": "weights = largest public Q4_K_M file 19,598,489,952 B = 18.25 GiB + KV 2.89 (global 2.5 + local window 1,024 cells 0.39) + sliding batch cells 512 x 409,600 B = 0.195 and the Q8_0 cache block scale (34 bytes per 32 elements, x 1.0625), together 0.39 + compute buffer (vocabulary 262,144 + 2 x width 5,376) x 512 x 4 B + 64 MiB = 0.583 + mask 0.0625 + reserve 0.6 = 22.78 of 24 -> free 1.22 >= 1.2 headroom -> yes. Measured on this card: 21,956 MiB = 21.44 GiB. A flat 0.8 GiB buffer gives 22.99 -> tight; the old percentages give 26.33 -> no"
+      "note": "weights = the Q4_K_M file people download most, unsloth/gemma-4-31B-it-GGUF, 18,323,733,440 B = 17.07 GiB (the output layer is the same tensor as the token table, so nothing is taken off) + KV 2.89 (global 2.5 + local window 1,024 cells 0.39) + sliding batch cells 512 x 409,600 B = 0.195 and the Q8_0 cache block scale (34 bytes per 32 elements, x 1.0625), together 0.39 + compute buffer (vocabulary 262,144 + 2 x width 5,376) x 512 x 4 B + 64 MiB = 0.583 + mask 0.0625 + reserve 0.6 = 21.59 of 24 -> free 2.41 >= 1.2 headroom -> yes. Measured on this card with the same file: 21,956 MiB = 21.44 GiB. The percentages used before 1.11.0 give 25.00 -> no"
     },
     {
       "id": "v-gemma31b-4090-q4-64k-f16",
@@ -583,7 +600,7 @@
       "weightBpw": 4.8944,
       "kvBits": 16,
       "expect": "no",
-      "note": "the run that failed: llama.cpp b10453 could not allocate the 1,200 MiB sliding cache (50 layers x 2 x 16 heads x 256 x 2 B x (1,024 window + 512 batch) = 1,258,291,200 B) on an RTX 4090. 18.25 + KV 5.78 + batch cells 0.39 + compute buffer 0.583 + mask 0.0625 + reserve 0.6 = 25.67 of 24 -> no"
+      "note": "the run that failed: llama.cpp b10453 could not allocate the 1,200 MiB sliding cache (50 layers x 2 x 16 heads x 256 x 2 B x (1,024 window + 512 batch) = 1,258,291,200 B) on an RTX 4090. 17.07 + KV 5.78 + batch cells 0.39 + compute buffer 0.583 + mask 0.0625 + reserve 0.6 = 24.48 of 24 -> no. Without the batch cells and the mask: 24.03, still no; without the compute buffer: 23.90 -> tight"
     },
     {
       "id": "v-gemma31b-5090-q6k-256k-kv4",
@@ -597,8 +614,8 @@
       "ctx": 262144,
       "weightBpw": 6.5633,
       "kvBits": 4,
-      "expect": "no",
-      "note": "the Q4_0 cache keeps an 18-byte block per 32 elements, so a 4-bit cache is 4.5 bits: weights = largest public Q6_K file 24.89 GiB + KV 5.20 x 1.125 = 5.85 + batch cells 0.11 + compute buffer 0.583 + mask 0.25 + reserve 0.6 = 32.28 of 32 -> no. Counting exactly 4 bits gives 31.62 -> tight"
+      "expect": "tight",
+      "note": "the Q4_0 cache keeps an 18-byte block per 32 elements, so a 4-bit cache is 4.5 bits: weights = the Q6_K file people download most, unsloth/gemma-4-31B-it-GGUF, 25,201,486,784 B = 23.47 GiB (the output layer is the same tensor as the token table, so nothing is taken off) + KV 5.20 x 1.125 = 5.85 + batch cells 0.11 + compute buffer 0.583 + mask 0.25 + reserve 0.6 = 30.86 of 32 -> free 1.14 < 1.6 headroom -> tight. Counting exactly 4 bits gives 30.20 -> yes"
     },
     {
       "id": "gemma31b-one-card-64k-kv8-bytes",
@@ -668,9 +685,9 @@
       "kvBits": 8,
       "expect": {
         "kvBytes": 1163132928,
-        "bufferBytes": 748683264
+        "bufferBytes": 917504000
       },
-      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 18 of 42 layers (num_kv_shared_layers) read an earlier layer's cache, so 4 global and 20 sliding layers own one. Global: 4 x 2 x 2 heads x 512 (global_head_dim) x 131,072 x 34/32 = 1,088 MiB. Sliding: 20 x 2 x 2 x 256 x (512 + 512) x 34/32 = 21.25 MiB. Both are the sizes in the allocation log of https://github.com/ggml-org/llama.cpp/issues/22786. Buffers: (262,144 + 2 x 2,560) x 2,048 + 67,108,864 = 614,465,536 B + mask 134,217,728 B. Config: google/gemma-4-E4B-it"
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 18 of 42 layers (num_kv_shared_layers) read an earlier layer's cache, so 4 global and 20 sliding layers own one. Global: 4 x 2 x 2 heads x 512 (global_head_dim) x 131,072 x 34/32 = 1,088 MiB. Sliding: 20 x 2 x 2 x 256 x (512 + 512) x 34/32 = 21.25 MiB. Both are the sizes in the allocation log of https://github.com/ggml-org/llama.cpp/issues/22786. Buffers: (262,144 + 2 x 2,560) x 2,048 + 67,108,864 = 614,465,536 B + mask 134,217,728 B. Config: google/gemma-4-E4B-it. At a long context the measured line is larger and is used: 555 MiB + 2,048 B per cell + 64 MiB = 917,504,000 B (llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json)."
     },
     {
       "id": "e2b-one-card-128k-f16-bytes",
@@ -686,9 +703,9 @@
       "kvBits": 16,
       "expect": {
         "kvBytes": 817889280,
-        "bufferBytes": 744488960
+        "bufferBytes": 904921088
       },
-      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 20 of 35 layers share an earlier cache: 3 global x 2 x 1 head x 512 x 2 B x 131,072 = 805,306,368 B + 12 sliding x 2 x 1 x 256 x 2 B x 1,024 = 12,582,912 B. Buffers: (262,144 + 2 x 1,536) x 2,048 + 67,108,864 = 610,271,232 B + mask 134,217,728 B. Config: google/gemma-4-E2B-it"
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. The last 20 of 35 layers share an earlier cache: 3 global x 2 x 1 head x 512 x 2 B x 131,072 = 805,306,368 B + 12 sliding x 2 x 1 x 256 x 2 B x 1,024 = 12,582,912 B. Buffers: (262,144 + 2 x 1,536) x 2,048 + 67,108,864 = 610,271,232 B + mask 134,217,728 B. Config: google/gemma-4-E2B-it. At a long context the measured line is larger and is used: 543 MiB + 2,048 B per cell + 64 MiB = 904,921,088 B (llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json)."
     },
     {
       "id": "flint-one-card-32k-f16-bytes",
@@ -740,9 +757,525 @@
       "kvBits": 4,
       "expect": {
         "kvBytes": 677511168,
-        "bufferBytes": 415760384
+        "bufferBytes": 429916160
       },
-      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Only what is stored at the cache precision takes the Q4_0 block scale: (3,440 elements per token x 65,536 + windows 128 x 512 x 44) x 18/32 = 128,434,176 B; the fp32 compressor state 12,206,080 B and the 512 MiB indexer workspace stay as they are. Buffers: (129,280 + 2 x 4,096) x 2,048 + 67,108,864 = 348,651,520 B + mask 67,108,864 B. The model does not fit such a card; the vector pins the arithmetic"
+      "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Only what is stored at the cache precision takes the Q4_0 block scale: (3,440 elements per token x 65,536 + windows 128 x 512 x 44) x 18/32 = 128,434,176 B; the fp32 compressor state 12,206,080 B and the 512 MiB indexer workspace stay as they are. Buffers: (129,280 + 2 x 4,096) x 2,048 + 67,108,864 = 348,651,520 B + mask 67,108,864 B. The model does not fit such a card; the vector pins the arithmetic. The measured buffer is larger and is used: never below 346 MiB, + 64 MiB = 429,916,160 B (llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json)."
+    },
+    {
+      "id": "gpt-oss-120b-4090-8k-with-64gb-ram",
+      "kind": "card_and_ram",
+      "model": "gpt-oss-120b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 64,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 24,
+        "cpuMoe": 24,
+        "cardWeightsBytes": 22056466208,
+        "cardUsedBytes": 24307539334,
+        "ramWeightsBytes": 41330880000
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). k = the smallest number of layers, moved in order from the first, with which the card holds: everything that is not an expert + the expert layers after k + cache + mask + the experts copied while a prompt is read (largest moved layer x (1 + largest expert tensor / largest layer) / 2, room for two tensors, + 3 x used experts x 512 x width x 4 B + 64 MiB) + reserve. RAM = the moved layers + the token table, needed = that + 10 GiB. ggml-org/gpt-oss-120b-GGUF: 63,387,346,208 - 615,329,280 (token table) - 36 x 1,696,481,280 = 1,698,690,848 B are not experts; 1,698,690,848 + 12 x 1,696,481,280 = 22,056,466,208 B stay on the card with 24 layers in RAM. Cache 18 x (8,192 + 768) x 2,048 B = 330,301,440 B, mask 8,388,608 B, copy (1,696,481,280 + 564,019,200) / 2 + 3 x 4 x 512 x 2,880 x 4 B + 64 MiB = 1,268,137,984 B, reserve 0.6 GiB"
+    },
+    {
+      "id": "qwen36-35b-4060-32k-with-32gb-ram",
+      "kind": "card_and_ram",
+      "model": "Qwen 3.6 35B-A3B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060",
+        "env": "windows-display"
+      },
+      "systemRamGB": 32,
+      "ctx": 32768,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 35,
+        "cpuMoe": 35,
+        "cardWeightsBytes": 4571978016,
+        "cardUsedBytes": 8073042208,
+        "ramWeightsBytes": 17604870144
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). unsloth/Qwen3.6-35B-A3B-MTP-GGUF, 22,663,387,424 B: 2,067,978,528 B are not experts, the draft (MTP) layer's 486,539,264 B are not loaded, 40 layers of 486,539,264 or 522,190,848 B. Layers 36 to 40 stay on the card (3 x 486,539,264 + 2 x 522,190,848 = 2,503,999,488 B). Cache 10 attention layers x 32,768 x 2,048 B, plus 64,880,640 B of linear-attention state, mask 33,554,432 B. The output scores and margin ((248,320 + 2 x 2,048) x 512 x 4 B + 64 MiB = 584,056,832 B) are larger than the copied experts (538,968,064 B), so they set the compute buffer. Windows with a display: reserve 2 GiB"
+    },
+    {
+      "id": "glm47-flash-4060-8k-with-32gb-ram",
+      "kind": "card_and_ram",
+      "model": "GLM-4.7-Flash",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 32,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 31,
+        "cpuMoe": 32,
+        "cardWeightsBytes": 6927262048,
+        "cardUsedBytes": 8419280838,
+        "ramWeightsBytes": 11385077760
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). unsloth/GLM-4.7-Flash-GGUF, 18,312,339,808 B: 1,364,042,080 B are not experts, 46 layers of 391,643,136 or 339,738,624 B. The first layer has no experts, so 31 expert layers in RAM are --n-cpu-moe 32. Cache 47 x 576 x 2 B x 8,192"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 13153337344,
+        "workBytes": 2550136832
+      },
+      "note": "MLX on M1 to M4. Scale and bias = 0.5 bit x 27.781B. Cache = 16 attention layers x 2 x 4 x 256 x 2 B x 131,072. Score table while reading 2,048 tokens: 2,048 x 131,072 x (24 heads x 2 B + 1 B of mask). Work = one attention layer copied when the cache grows (4,096 B x 131,072) + 48 linear layers x 5,120 x 4 B x 2,048. Read by mlx-lm: 39.78 GB in all (ml-explore/mlx-lm pull 1781)"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-m5max",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "chip": "M5 Max"
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 3281911808,
+        "workBytes": 2550136832
+      },
+      "note": "M5 and newer: with a 16-bit cache, width 256 and at least 8 heads, only a step under 512 tokens needs a score table, and the last step of a prompt can be 511: 511 x 131,072 x (24 heads x 2 B + 1 B of mask). MLX 0.32.5 and 0.33.0, use_fallback()"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-m5max-kv8",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "chip": "M5 Max"
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 8,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 4563402752,
+        "tableBytes": 13153337344,
+        "workBytes": 2298478592
+      },
+      "note": "An 8-bit cache holds 8.5 bits per value and brings the score table back on every chip"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-step512",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "prefillStep": 512
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 3288334336,
+        "workBytes": 1040187392
+      },
+      "note": "mlx-lm --prefill-step-size 512: a quarter of the table and of the linear layers"
+    },
+    {
+      "id": "mac-qwen36-35b-4bit-300",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.6 35B-A3B",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 300,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 2187500000,
+        "kvBytes": 10485760,
+        "tableBytes": 5068800,
+        "workBytes": 74776576
+      },
+      "note": "A context shorter than the prompt step: 300 tokens are read at once, the cache grows in 256-token blocks (512)"
+    },
+    {
+      "id": "mac-gemma4-31b-8bit-70000",
+      "kind": "mac_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "mac",
+        "ram": 64
+      },
+      "ctx": 70000,
+      "weightBpw": 8,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 8261959680,
+        "tableBytes": 9337569280,
+        "workBytes": 574619648
+      },
+      "note": "70,000 tokens are 70,144 cells. Sliding layers hold window + step - 1 = 3,071 cells while a prompt is read. The weights of this row are measured from the MLX files, so no scale is added"
+    },
+    {
+      "id": "mac-llama31-8b-4bit-32k-kv4",
+      "kind": "mac_bytes",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 32768,
+      "weightBpw": 4,
+      "kvBits": 4,
+      "expect": {
+        "scaleBytes": 500000000,
+        "kvBytes": 1207959552,
+        "tableBytes": 4362076160,
+        "workBytes": 37748736
+      },
+      "note": "Head width 128 needs no table at a 16-bit cache, but a 4-bit cache (4.5 bits per value) always builds one: 2,048 x 32,768 x (32 heads x 2 B + 1 B)"
+    },
+    {
+      "id": "mac-gemma4-31b-8bit-70000-m5",
+      "kind": "mac_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "chip": "M5 Max"
+      },
+      "ctx": 70000,
+      "weightBpw": 8,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 8261959680,
+        "tableBytes": 4664225280,
+        "workBytes": 574619648
+      },
+      "note": "M5 and newer, head width 512: the fast path starts at 1,024 tokens (32 heads x 32 blocks of 32 tokens = 1,024), so a last step of 1,023 tokens still builds the table"
+    },
+    {
+      "id": "mac-gpt-oss-20b-4bit-32k-kv4",
+      "kind": "mac_bytes",
+      "model": "gpt-oss-20b",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 32768,
+      "weightBpw": 4,
+      "kvBits": 4,
+      "expect": {
+        "scaleBytes": 1306250000,
+        "kvBytes": 858759168,
+        "tableBytes": 0,
+        "workBytes": 67108864
+      },
+      "note": "mlx-lm cannot quantize a sliding-window cache (RotatingKVCache Quantization NYI), so a 4-bit request is counted at 16-bit: 12 full layers x 2,048 B x 32,768 + 12 sliding layers x 2,048 B x 2,175; head width 64 then needs no table"
+    },
+    {
+      "id": "mac-gpt-oss-20b-4bit-128k",
+      "kind": "mac_bytes",
+      "model": "gpt-oss-20b",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1306250000,
+        "kvBytes": 3274678272,
+        "tableBytes": 0,
+        "workBytes": 268435456
+      },
+      "note": "Head width 64 has a memory-light kernel on every Apple chip: no score table. The sliding layers hold 128 + 2,048 - 1 = 2,175 cells"
+    },
+    {
+      "id": "mac-glm47-flash-4bit-64k",
+      "kind": "mac_bytes",
+      "model": "GLM-4.7-Flash",
+      "device": {
+        "type": "mac",
+        "ram": 36
+      },
+      "ctx": 65536,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1950000000,
+        "kvBytes": 3548381184,
+        "tableBytes": 12213813248,
+        "workBytes": 75497472
+      },
+      "note": "Compressed (MLA) attention builds two score tables, 2,048 x 65,536 x (20 heads x 2 x 2 B + 1 B of mask), and unpacks keys and values for every head: 20 x 65,536 x 2 x 256 x 2 B"
+    },
+    {
+      "id": "mac-gguf-qwen38-27b-q4km-64k",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 36
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 4294967296,
+        "tableBytes": 0,
+        "workBytes": 663748608
+      },
+      "note": "A GGUF file runs in llama.cpp: compute buffer (248,320 + 2 x 5,120) x 512 x 4 B + 64 MiB, mask 65,536 x 512 x 2 B, no MLX table"
+    },
+    {
+      "id": "glm54-one-card-128k-bytes",
+      "kind": "one_card_bytes",
+      "model": "GLM-5.4",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 131072,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 12507021312,
+        "bufferBytes": 1033895936
+      },
+      "note": "28 of the 78 layers run twice (loop_cycles 2). The second pass keeps only its window: 128 + 512 tokens, rounded up to 256 = 768 cells x 28 x 1,152 B = 24,772,608 B, on top of 95,232 B per token (78 x 1,152 + 21 index-key layers x 256). Buffer: measured line 266 MiB + 5,248 B per cell, + 64 MiB. The model does not fit such a card; the vector pins the arithmetic. llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json (11,928 MiB of cache, 922 MiB of buffer)"
+    },
+    {
+      "id": "hy41-flash-one-card-128k-bytes",
+      "kind": "one_card_bytes",
+      "model": "Hy4.1-flash",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 131072,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 2652635136,
+        "bufferBytes": 662700032
+      },
+      "note": "12 sparse-attention layers hold every token: (576 + 256 index values) x 2 B; 30 layers hold a window of 512 + 512 = 1,024 cells x 1,152 B. Buffer: measured line 145 MiB + 3,384 B per cell, + 64 MiB. llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json (2,529 and 568 MiB)"
+    },
+    {
+      "id": "inkling-2-mini-one-card-128k-bytes",
+      "kind": "one_card_bytes",
+      "model": "Inkling 2 Mini",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 131072,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 4546625536,
+        "bufferBytes": 897581056
+      },
+      "note": "24 layers of weights; the middle 12 run three times, so 48 layers hold a cache: 8 full (4,096 B per token) and 40 with a window of 1,024 + 512 = 1,536 cells. Buffer: never below 792 MiB (measured), + 64 MiB. llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json (4,339 MiB with 3.66 MiB of convolution state, 801 MiB)"
+    },
+    {
+      "id": "nemochonk-one-card-1m-bytes",
+      "kind": "one_card_bytes",
+      "model": "NemoChonk Nano 95B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "ctx": 1048576,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "kvBytes": 10737418240,
+        "bufferBytes": 3351248896
+      },
+      "note": "8 sparse-attention layers: key and value of 256 each plus an index key of 128, x 2 B = 10,240 B per token. Buffer: measured line 60 MiB + 3,072 B per cell, + 64 MiB. llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json"
+    },
+    {
+      "id": "nemochonk-linear-state",
+      "kind": "linear_state_bytes",
+      "model": "NemoChonk Nano 95B",
+      "expect": 56819712,
+      "note": "32 linear-attention layers, 32-bit in llama.cpp: 3 past steps of 3,072 + 3 x 4,608 channels, and 24 heads x 128 x 128"
+    },
+    {
+      "id": "glm53-flash-linear-state",
+      "kind": "linear_state_bytes",
+      "model": "GLM-5.3-Flash",
+      "expect": 152633344,
+      "note": "34 linear-attention layers, 32-bit in llama.cpp: three convolutions of 64 heads x 128 x 3 past steps, and 64 heads x 128 x 128"
+    },
+    {
+      "id": "flash-next-per-token",
+      "kind": "kv_per_token_bytes",
+      "model": "Qwen3.8-Flash-Next",
+      "kvBits": 16,
+      "expect": 30720,
+      "note": "12 of 48 layers hold a cache: 2 heads x 256 for keys and values, plus 256 index values (raw and pooled, 128 each). llama.cpp b13845's own figure for the same file: test/fixtures/llamacpp-memory-2026-12-31.json (3,952 MiB at 131,072 with 112.6 MiB of state)"
+    },
+    {
+      "id": "mac-gguf-inkling-64k",
+      "kind": "mac_bytes",
+      "model": "Inkling 2 Mini",
+      "device": {
+        "type": "mac",
+        "ram": 48
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 2399141888,
+        "tableBytes": 0,
+        "workBytes": 7608467456
+      },
+      "note": "On a Mac, llama.cpp builds the whole table of position scores: 65,536 cells x 512 tokens x 200 B (https://github.com/ollama/ollama/issues/19934, fix still open in https://github.com/ggml-org/llama.cpp/pull/32808)"
+    },
+    {
+      "id": "flash-next-4060-8k-with-96gb-ram",
+      "kind": "card_and_ram",
+      "model": "Qwen3.8-Flash-Next",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 96,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 47,
+        "cpuMoe": 47,
+        "cardWeightsBytes": 5345651520,
+        "cardUsedBytes": 7954051494,
+        "ramWeightsBytes": 79053209600
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). bartowski/Qwen3.8-Flash-Next-GGUF, 119,599,030,080 B with a lookup table of 35,200,168,960 B, which llama.cpp reads from the file; 3,510,643,520 B are not experts and the last layer (1,835,008,000 B) stays on the card with them. Cache 30,720 B x 8,192 + state: 36 linear layers x (10,240 channels x 4 x 2 B + 48 heads x 128 x 128 x 4 B) + 368,640 B = 116,563,968 B. llama.cpp keeps the last 3 convolution steps at 32 bits (36 x 10,240 x 3 x 4 B), which is 1,474,560 B more than the 4 steps at 16 bits counted here and inside the 64 MiB margin of the compute buffer"
+    },
+    {
+      "id": "glm53-flash-4060ti-16gb-8k-with-192gb-ram",
+      "kind": "card_and_ram",
+      "model": "GLM-5.3-Flash",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060 Ti 16GB",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 192,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 42,
+        "cpuMoe": 45,
+        "cardWeightsBytes": 9617450464,
+        "cardUsedBytes": 14504823878,
+        "ramWeightsBytes": 187133919232
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). A 16 GB card with every expert layer in RAM: bartowski/GLM-5.3-Flash-BF16-GGUF, 200,828,233,184 B; 9,617,450,464 B are not experts, the draft layer's 4,076,863,488 B are not loaded. RAM = 186,459,881,472 B of experts + 674,037,760 B of token table. The first 3 layers have no experts, so 42 layers are --n-cpu-moe 45. Cache 11 layers x (512 + 384 index values) x 2 B, state 152,633,344 B"
+    },
+    {
+      "id": "v-llama32-3b-mac8-4bit-4k",
+      "kind": "verdict",
+      "model": "Llama-3.2-3B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 8
+      },
+      "ctx": 4096,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "yes",
+      "note": "weights 3.2e9 x 4 bits = 1.49 GiB + MLX scales and offsets at half a bit per parameter 0.19 + KV 28 layers x 2 x 8 heads x 128 x 2 B x 4,096 tokens = 0.44 + one layer's cache copied while it grows 0.02 + reserve 3.67 = 5.80 of 8 -> free 2.20 >= 1.6 headroom -> yes. macOS hands graphics two thirds of the memory on Macs up to 32 GB (llama.cpp prints it as recommendedMaxWorkingSetSize; test/fixtures/mac-graphics-limit-2026-12-31.json), so the reserve is the smaller of 9.0 and what macOS keeps, plus 1 GB for the program below 16 GB: 8 / 3 + 1. Until 1.15.0 the reserve was 9.0, more than the machine has, and every model said no. People run this model on 8 GB (geerlingguy/ai-benchmarks issue 55)"
+    },
+    {
+      "id": "v-llama31-8b-mac8-4bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 8
+      },
+      "ctx": 8192,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "no",
+      "note": "weights 8e9 x 4 bits = 3.73 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 3.67 = 8.89 of 8 -> no. A port that leaves out the 1 GB for the program below 16 GB gets 7.89 -> tight"
+    },
+    {
+      "id": "v-llama31-8b-mac16-4bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 16
+      },
+      "ctx": 8192,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "yes",
+      "note": "weights 8e9 x 4 bits = 3.73 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 16 / 3 = 5.33, together 10.56 of 16 -> free 5.44 >= 3.2 headroom -> yes. macOS hands graphics two thirds of the memory on Macs up to 32 GB (llama.cpp prints it as recommendedMaxWorkingSetSize; test/fixtures/mac-graphics-limit-2026-12-31.json), so the reserve is the smaller of 9.0 and what macOS keeps. With 9.0 it was 14.22 -> tight"
+    },
+    {
+      "id": "v-llama31-8b-mac16-8bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 16
+      },
+      "ctx": 8192,
+      "weightBpw": 8,
+      "kvBits": 16,
+      "expect": "tight",
+      "note": "weights 8e9 x 8 bits = 7.45 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 16 / 3 = 5.33, together 14.28 of 16 -> free 1.72 < 3.2 headroom -> tight. With a reserve of 9.0 it was 17.95 -> no"
     }
   ]
 }
