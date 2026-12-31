@@ -21,11 +21,11 @@ export const MODELS = [
     // https://huggingface.co/api/models/zai-org/GLM-4.7-Flash/revision/7dd20894a642a0aa287e9827cb1a1f7f91386b67
     // https://huggingface.co/zai-org/GLM-4.7-Flash
     totalParams: 31.2, activeParams: 3, layerCount: 47, kvHeads: 20, kvHeadDim: 256, attnHeads: 20, hiddenSize: 2048, vocabSize: 154880,
-    numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 202752, benchmarks: null,
+    numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, experts: { count: 64, used: 4, width: 1536, first: 1 }, maxContext: 202752, benchmarks: null,
     desc: 'MoE · MLA · ~31B / ~3B active · 64 experts(top-4) · 압축 KV(576/tok/layer) · 최대 202K' }, // config.json: zai-org/GLM-4.7-Flash
   { name: 'GLM-5.2', aliases: ['zai-org/GLM-5.2'], group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
-    numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
+    numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, experts: { count: 256, used: 8, width: 2048, first: 3 }, maxContext: 1048576, benchmarks: null,
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit)' }, // config.json+index(1.5TB÷2 bf16): zai-org/GLM-5.2
 
   // --- gpt-oss (OpenAI, MoE + 슬라이딩 128, 절반이 full-attn) — MXFP4 네이티브 ---
@@ -65,7 +65,7 @@ export const MODELS = [
   //   Q4_K_M 15,805,136,896 · Q8_0 22,261,912,576 · DevQuasar/openai.gpt-oss-120b-GGUF@05ec54f Q4_K_M 87,850,986,112 · Q8_0 124,301,418,400.
   { name: 'gpt-oss-20b', aliases: ['openai/gpt-oss-20b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 20.9, activeParams: 3.6, layerCount: 24, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
-    numExperts: 32, expertsPerToken: 4, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 12, benchmarks: null,
+    numExperts: 32, expertsPerToken: 4, experts: { count: 32, used: 4, width: 2880 }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 12, benchmarks: null,
     nativeFp4Params: 19.1102976, // 19,110,297,600 = 24층 × 32 전문가 × (2880×5760 + 2880×2880)
     fp4ReleaseBytes: 13761316904, // 출시 safetensors 샤드 합(original/ 제외)
     ggufFileBytes: { Q4_K_M: 11673418816, Q5_K_M: 11728415296, Q6_K: 12041000128, Q8_0: 12109567168, FP16: 13792639168 },
@@ -73,7 +73,7 @@ export const MODELS = [
     desc: 'MoE · 20.9B / 3.6B active · 32 experts(top-4) · 슬라이딩128(full 12/24) · 최대 128K' }, // config.json: openai/gpt-oss-20b @ 6cee5e8
   { name: 'gpt-oss-120b', aliases: ['openai/gpt-oss-120b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 116.8, activeParams: 5.1, layerCount: 36, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
-    numExperts: 128, expertsPerToken: 4, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 18, benchmarks: null,
+    numExperts: 128, expertsPerToken: 4, experts: { count: 128, used: 4, width: 2880 }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 18, benchmarks: null,
     nativeFp4Params: 114.6617856, // 114,661,785,600 = 36층 × 128 전문가 × (2880×5760 + 2880×2880)
     fp4ReleaseBytes: 65248893184, // 출시 safetensors 샤드 합(original/ 제외)
     ggufFileBytes: { Q4_K_M: 62841713344, Q5_K_M: 62889522272, Q6_K: 63284496960, Q8_0: 63387347520, FP16: 65369017728 },
@@ -124,7 +124,7 @@ export const MODELS = [
     hiddenSize: 2048,
     numExperts: 256,
     expertsPerToken: 8,
-    maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512 }, maxContext: 262144,
     benchmarks: { GPQA: 0.86, 'MMLU-Pro': 0.852, 'SWE-Bench': null },
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q4_K_M·Q5_K_M·Q6_K·Q8_0·FP16 bartowski/Qwen_Qwen3.6-35B-A3B-GGUF@5c2410d71524f4f72b023ce8daf7a80528226d5f
@@ -136,7 +136,7 @@ export const MODELS = [
   { name: 'Qwen-AgentWorld-35B-A3B', aliases: ['Qwen/Qwen-AgentWorld-35B-A3B'], group: 'Qwen3.5', added: '2026-07-09', tags: ['moe'],
     totalParams: 34.7, activeParams: 3.0, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048, vocabSize: 248320,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config.json linear_* 필드
-    numExperts: 256, expertsPerToken: 8, maxContext: 262144, benchmarks: null,
+    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 512 }, maxContext: 262144, benchmarks: null,
     desc: 'MoE · ~34.7B / ~3B active · 하이브리드(full 10 + linear 30) · KV는 10레이어만 · 최대 256K' }, // config.json+index: Qwen/Qwen-AgentWorld-35B-A3B
 
   // === Gemma 4 E2B (Dense + Per-Layer-Embeddings, NOT MoE) — HF config.json ===
@@ -246,7 +246,7 @@ export const MODELS = [
     hiddenSize: 2816,
     numExperts: 128,
     expertsPerToken: 8,
-    maxContext: 262144,
+    experts: { count: 128, used: 8, width: 704 }, maxContext: 262144,
     slidingWindow: 1024,
     slidingPattern: '5:1',
     benchmarks: { GPQA: 0.823, 'MMLU-Pro': 0.826, 'SWE-Bench': null },
@@ -391,7 +391,7 @@ export const MODELS = [
     hiddenSize: 4096,
     numExperts: 192,
     expertsPerToken: 8,
-    maxContext: 262144, // config max_position_embeddings, rope_type default(스케일링 없음) — 모델카드 "256K"
+    experts: { count: 192, used: 8, width: 1536, first: 1 }, maxContext: 262144, // config max_position_embeddings, rope_type default(스케일링 없음) — 모델카드 "256K"
     benchmarks: { GPQA: 0.904, 'MMLU-Pro': null, 'SWE-Bench': 0.78 }, // 모델카드 공식: GPQA Diamond 90.4 / SWE-Bench Verified 78 / MMLU-Pro 미공표
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q6_K bartowski/Hy3-GGUF@3ee5a3c4d76226edd9cdaec017969d24b589b64e
@@ -450,7 +450,7 @@ export const MODELS = [
     linearAttn: { layers: 69, numKHeads: 16, numVHeads: 128, headKDim: 128, headVDim: 128, convKernel: 4 }, // 모델카드 "128 for V, 16 for QK, Head Dim 128"
     numExperts: 512,
     expertsPerToken: 10, // 모델카드 "10 Routed + 1 Shared"
-    maxContext: 262144,  // 모델카드 "262,144 natively"
+    experts: { count: 512, used: 10, width: 2048 }, maxContext: 262144,  // 모델카드 "262,144 natively"
     benchmarks: null,    // 카드의 벤치 열 헤더가 호스티드 변형 "Qwen3.8-Max" — 오픈 체크포인트 귀속 불확실 → 미기입
     desc: 'MoE · 2.4T / 95B active · 512 experts(top-10+shared) · 풀어텐션 23/92(DeltaNet 69) · 최대 256K',
   },
@@ -477,7 +477,7 @@ export const MODELS = [
     hiddenSize: 2048,
     numExperts: 256,
     expertsPerToken: 8,
-    maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512, first: 1 }, maxContext: 262144,
     benchmarks: { GPQA: null, 'MMLU-Pro': null, 'SWE-Bench': 0.709 }, // 모델카드 SWE-bench Verified 70.9%(pass@1 4회 평균). GPQA·MMLU-Pro 미공표
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q6_K bartowski/Laguna-XS-2.1-GGUF@8f7579d6ab7d3122716100116cf1a62f490ab6f3
@@ -502,7 +502,7 @@ export const MODELS = [
     hiddenSize: 3072,
     numExperts: 256,
     expertsPerToken: 10,
-    maxContext: 1048576, // config max_position_embeddings
+    experts: { count: 256, used: 10, width: 1024, first: 1 }, maxContext: 1048576, // config max_position_embeddings
     benchmarks: null,    // 카드 벤치표에 SWE-bench Verified·GPQA·MMLU-Pro 없음(Multilingual/Pro/Terminal만) → 미기입
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q4_K_M·Q8_0 poolside/Laguna-S-2.1-GGUF@19036076775e9ba6758595f78af99cb976ef8ff0 · Q6_K bartowski/Laguna-S-2.1-GGUF@66e90acc3ff8d007a084c0360ae6ffcd3ede66e7
@@ -612,7 +612,7 @@ export const MODELS = [
   { name: 'GLM-5.3', aliases: ['zai-org/GLM-5.3'], group: 'GLM', added: '2026-09-06', tags: ['moe', 'mla'],
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     officialParams: 744, // HF 카드(@aca966e)엔 미기재 · 공식 GitHub 모델 표 "GLM-5.3 | 744B-A40B" — https://github.com/zai-org/GLM-5/blob/83c03d317378f86f0a012f7c4cd48b6243c7e69b/README.md · AWS Bedrock 모델 카드 "744B total parameters" — https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-3.html (저장 텐서 753B는 MTP 층 포함)
-    numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
+    numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, experts: { count: 256, used: 8, width: 2048, first: 3 }, maxContext: 1048576, benchmarks: null,
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit) · GLM-5.2와 같은 base(post-training만 차이)' },
 
   // ==========================================================================
@@ -697,7 +697,7 @@ export const MODELS = [
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config linear_* 필드
     numExperts: 256,
     expertsPerToken: 8,
-    maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512 }, maxContext: 262144,
     benchmarks: null, // 카드 벤치표에 GPQA Diamond·MMLU-Pro·SWE-Bench Verified 귀속 표기 없음
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q4_K_M·Q5_K_M·Q6_K bartowski/nex-agi_Nex-N2.5-mini-GGUF@0048da1ad2ad33fdcf8b24bc12185cdebfe459d6
@@ -727,7 +727,7 @@ export const MODELS = [
     linearAttn: { layers: 45, numKHeads: 16, numVHeads: 64, headKDim: 128, headVDim: 128, convKernel: 4 },
     numExperts: 512,
     expertsPerToken: 10,
-    maxContext: 262144,
+    experts: { count: 512, used: 10, width: 1024 }, maxContext: 262144,
     benchmarks: null,
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
     //   Q4_K_M·Q5_K_M·Q6_K bartowski/Nex-N2.5-Pro-GGUF@f7c3c07945cf420f149226c010e10b1343f5d149
@@ -792,7 +792,7 @@ export const MODELS = [
     aliases: ['deepseek-ai/DeepSeek-V4-Flash'],
     totalParams: 290.9, activeParams: 13, layerCount: 43, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 4096,
     officialParams: 284, // 모델카드 "284B parameters (13B activated)" — https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/60d8d70770c6776ff598c94bb586a859a38244f1/README.md · V4.1-Flash 카드 표도 284B
-    numExperts: 256, expertsPerToken: 6, mtpLayerCount: 1, maxContext: 1048576, benchmarks: null,
+    numExperts: 256, expertsPerToken: 6, mtpLayerCount: 1, experts: { count: 256, used: 6, width: 2048 }, maxContext: 1048576, benchmarks: null,
     nativeFp4Params: 283.467841536, // 44층(본체 43 + MTP 1) × 256 × 3 × 4096 × 2048
     fp4ReleaseBytes: 159617149040, // 출시 safetensors 샤드 합
     compressedKv: {
@@ -817,7 +817,7 @@ export const MODELS = [
     aliases: ['deepseek-ai/DeepSeek-V4-Pro'],
     totalParams: 1598.8, activeParams: 49, layerCount: 61, kvHeads: 1, kvHeadDim: 512, attnHeads: 128, hiddenSize: 7168,
     officialParams: 1600, // 모델카드 "1.6T parameters (49B activated)" — https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/b5968e9190ef611bbf34a7229255be88a0e937c1/README.md · V4.1-Flash 카드 표도 1.6T
-    numExperts: 384, expertsPerToken: 6, mtpLayerCount: 1, maxContext: 1048576, benchmarks: null,
+    numExperts: 384, expertsPerToken: 6, mtpLayerCount: 1, experts: { count: 384, used: 6, width: 3072 }, maxContext: 1048576, benchmarks: null,
     nativeFp4Params: 1572.763336704,
     fp4ReleaseBytes: 864721029744, // 출시 safetensors 샤드 합
     compressedKv: {
@@ -847,7 +847,7 @@ export const MODELS = [
     aliases: ['Muse-Spark-Open-816B-A42B', 'meta-models/Muse-Spark-Open-816B-A42B'],
     totalParams: 822.0, activeParams: 42, layerCount: 62, kvHeads: 16, kvHeadDim: 64, attnHeads: 128, hiddenSize: 8192, vocabSize: 202048,
     officialParams: 816, // 모델카드 "816B total / 42B active"(원본 gated, 미러 사본) — https://huggingface.co/unsloth/Muse-Spark-Open-816B-A42B/blob/49cade7b0c6ed297f0434229ac67eea5f9ae1220/README.md · 공식 레포 ID …-816B-A42B
-    numExperts: 256, expertsPerToken: 8, maxContext: 1048576,
+    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 2048 }, maxContext: 1048576,
     slidingWindow: 2048, slidingPattern: '23:8', globalAttnLayers: 16, // layer_types: sliding 46 : full 16
     benchmarks: null,
     desc: 'MoE · 822B(비전·오디오 포함) / 42B active · 256 experts(top-8) · GQA 128/16 · 슬라이딩 2048(full 16/62) · 최대 1M',
@@ -906,7 +906,7 @@ export const MODELS = [
   {
     name: 'Mellum2.1-12B-A2.5B-Thinking', group: 'Mellum', added: '2026-11-28', tags: ['moe'], aliases: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking'], officialParams: 12,
     totalParams: 12.149923072, activeParams: 2.5, layerCount: 28, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2304,
-    maxContext: 131072, numExperts: 64, expertsPerToken: 8, globalAttnLayers: 7, slidingWindow: 1024, slidingPattern: '3:1',
+    experts: { count: 64, used: 8, width: 896 }, maxContext: 131072, numExperts: 64, expertsPerToken: 8, globalAttnLayers: 7, slidingWindow: 1024, slidingPattern: '3:1',
     benchmarks: null, desc: 'MoE · 64 experts (top-8) · 7 full / 21 sliding (1024) · 128K',
     ggufFileBytes: { Q4_K_M: 8819358432, Q6_K: 11453512416, Q5_K_M: 9969220320 },
     ggufFileSource: { parameters: { BF16: 12149923072 }, config: { num_hidden_layers: 28, hidden_size: 2304, intermediate_size: 7168, moe_intermediate_size: 896, num_experts: 64, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 98304, tie_word_embeddings: false } },
@@ -916,7 +916,7 @@ export const MODELS = [
   {
     name: 'Flint', group: 'Flint', added: '2026-11-28', tags: ['moe'], aliases: ['RecursiveSI/flint'], officialParams: 39.8,
     totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    experts: { count: 256, used: 6, width: 512, first: 2 }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
     benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
     ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // 같은 텐서 목록인 Flint v1.1의 파일이 64 B 크다 — 함께 큰 쪽을 쓴다
     ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
@@ -926,7 +926,7 @@ export const MODELS = [
   {
     name: 'Sarvam-105B-1711-BF16', group: 'Sarvam', added: '2026-11-28', tags: ['moe'], aliases: ['sarvamai/sarvam-105b-1711-bf16'], officialParams: 105,
     totalParams: 106.031767424, activeParams: 10.3, layerCount: 32, kvHeads: 64, kvHeadDim: 192, attnHeads: 64, hiddenSize: 4096, vocabSize: 262144,
-    maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
+    experts: { count: 128, used: 8, width: 2048, first: 1 }, maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
     benchmarks: null, desc: 'MoE · BF16 source with compressed MLA (512+64) · excludes optional DSpark draft · 160K',
   },
   // ==========================================================================
@@ -947,7 +947,7 @@ export const MODELS = [
     totalParams: 56.823261843, activeParams: 3, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 },
     indexerKeyDim: 256, recurrentStateBytes: 294912, pleParams: 20.480458752, pleKind: 'ngram', pleOffloadVerified: true,
-    numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1, maxContext: 1048576,
+    numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1, experts: { count: 256, used: 8, width: 512 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · 56.8B(본체 35B + n-gram 표 20.5B·MTP·비전) / 3B active · 풀어텐션 10/40(색인 K 포함) · 최대 1M · Apache 2.0',
     // bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6 — 파일 전체 / per_layer_token_embd를 뺀 GPU 상주 몫
     ggufFileBytes: { Q4_K_M: 37308182816, Q5_K_M: 43149517088, Q6_K: 53339214112 },
@@ -993,7 +993,7 @@ export const MODELS = [
   {
     name: 'MiniCPM5-15B-A2.5B', group: 'MiniCPM', added: '2026-12-29', tags: ['moe'], aliases: ['openbmb/MiniCPM5-15B-A2.5B'], officialParams: 15,
     totalParams: 15.00255664, activeParams: 2.5, layerCount: 28, kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    maxContext: 524288, numExperts: 160, expertsPerToken: 16,
+    experts: { count: 160, used: 16, width: 512, first: 1 }, maxContext: 524288, numExperts: 160, expertsPerToken: 16,
     benchmarks: null, desc: 'MoE · 15B / 2.5B active · 160 experts(top-16) · KV 헤드 2 · 최대 512K · Apache 2.0',
     ggufFileBytes: { Q4_K_M: 9775936800, Q5_K_M: 11634537760, Q6_K: 13330609440 }, // bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a
     ggufFileSource: { parameters: { BF16: 15002552320, F32: 4320 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 8192, moe_intermediate_size: 512, n_routed_experts: 160, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 130560, tie_word_embeddings: false } },
@@ -1016,7 +1016,7 @@ export const MODELS = [
   {
     name: 'Flint v1.1', group: 'Flint', added: '2026-12-29', tags: ['moe'], aliases: ['RecursiveSI/flint-v1.1'], officialParams: 39.8,
     totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    experts: { count: 256, used: 6, width: 512, first: 2 }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
     benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
     ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74
     ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
@@ -1029,7 +1029,7 @@ export const MODELS = [
     name: 'Nemotron-Cascade-3-30B-A3B', group: 'Nemotron', added: '2026-12-29', tags: ['moe'],
     aliases: ['nvidia/Nemotron-Labs-Cascade-3-30B-A3B', 'Nemotron-Labs-Cascade-3-30B-A3B'], officialParams: 30,
     totalParams: 31.577940288, activeParams: 3, layerCount: 52, fullAttnLayers: 6, recurrentStateBytes: 49930240,
-    kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2688, maxContext: 1048576, numExperts: 128, expertsPerToken: 6,
+    kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2688, experts: { count: 128, used: 6, width: 1856, parts: 2, at: [1, 3, 6, 8, 10, 13, 15, 17, 20, 22, 24, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51] }, maxContext: 1048576, numExperts: 128, expertsPerToken: 6,
     benchmarks: null, desc: 'MoE · 31.6B / 3B active · 어텐션 6 + Mamba2 23 + MoE 23블록 · 최대 1M · OpenMDW 1.1',
     ggufFileBytes: { Q4_K_M: 24725747968, Q5_K_M: 26212523776, Q6_K: 33553505536 }, // bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5
     ggufFileSource: { parameters: { BF16: 31577937344, F32: 2944 }, config: { num_hidden_layers: 52, hidden_size: 2688, intermediate_size: 1856, moe_intermediate_size: 1856, n_routed_experts: 128, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 131072, tie_word_embeddings: false } },
@@ -2245,6 +2245,82 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   };
 }
 
+// ============================================================================
+//  카드 + 컴퓨터 메모리(RAM) — 전문가(MoE) 층의 일부를 RAM에 두고 돌리는 실행
+//  llama.cpp --n-cpu-moe N: 앞에서부터 N개 층의 전문가 텐서(ffn_up/down/gate_exps)만 RAM에 두고 나머지는 카드에 둔다. 카드가 모자라면
+//  기본값(--fit on)이 이 배치를 스스로 고르지만 RAM이 충분한지는 보지 않는다 — 그래서 여기서 함께 센다.
+//    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/arg.cpp (--n-cpu-moe)
+//    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/fit.cpp (--fit)
+//  속도는 답하지 않는다: 카드에 다 올린 것보다 느리다는 사실만 말한다.
+//  정답지: 공개 GGUF 41개의 층별 실제 크기 · llama.cpp가 계산한 배치 72건 · 실제로 돈 공개 실행 51건(test/system-ram.test.mjs).
+// ============================================================================
+// 행의 experts: count 전문가 수 · used 토큰마다 쓰는 수 · width 전문가의 중간 폭 · first 전문가가 처음 나오는 층(기본 0) · at 띄엄띄엄 있을 때의 층 번호
+//   · parts 텐서 수(기본 3 = 게이트·업·다운, Nemotron은 게이트가 없어 2). 값은 공식 config.json이고 공개 GGUF 머리글과 같다.
+export function expertLayers(model) {
+  const x = model.experts;
+  if (!x || !(model.hiddenSize > 0)) return null;
+  const first = x.first || 0;
+  const layers = x.at || Array.from({ length: model.layerCount / (model.layerLoops || 1) - first }, (_, i) => first + i);
+  return { layers, paramsPerLayer: x.count * (x.parts || 3) * model.hiddenSize * x.width, used: x.used };
+}
+// RAM에 남겨 둘 몫 — 운영체제·다른 프로그램·카드로 보낼 때 쓰는 자리. 공개된 규칙(RAM = 남은 전문가 + 10 GB)을 그대로 쓴다:
+//   https://github.com/Niko1221/Strata/blob/main/terminal/setup.py#L8529-L8548 (2026-12-30)
+export const SYSTEM_RAM_RESERVE_GB = 10;
+// 전문가가 아닌 텐서는 어느 공개 파일에서도 평균 9비트를 넘지 않는다(41개 가운데 최대 8.87, F16 파일은 16) — 나머지가 전문가의 몫이다.
+const NON_EXPERT_BITS = 9;
+// 층마다 정밀도가 조금씩 달라, 앞 k개 층의 합은 k × 평균보다 작을 수 있다. 41개 파일에서 모자란 몫은 많아야 0.72층이었다.
+const UNEVEN_LAYERS = 0.75;
+
+// 반환 null = 이 길로 답하지 않는다(카드만으로 들어감 · 전문가 층을 모름 · 맥 · 여러 장 · 통합 메모리).
+// systemRamGB를 모르면 verdict는 null이고 필요한 RAM(ramNeededGB)만 돌려준다. layers를 주면 그 수만큼 옮긴 배치를 센다.
+export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRamGB = null, layers = null } = {}) {
+  if (systemRamGB !== null && !(Number.isFinite(systemRamGB) && systemRamGB > 0)) throw new Error('system RAM must be a positive number of GB');
+  const device = toDevice(deviceOrRam);
+  const x = expertLayers(model);
+  if (!x || !isSingleDiscreteCard(device)) return null;
+  const whole = simulate(model, device, ctx, bitsOrQuant);
+  if ((layers === null && whole.verdict !== 'no') || !Number.isFinite(whole.used)) return null;
+  const GB = 1024 ** 3;
+  const count = x.layers.length;
+  // 행의 totalParams는 본체만 센 값일 수 있다 — 초안용(MTP) 층까지 든 파일이 있으므로 체크포인트의 텐서 수와 견줘 큰 쪽을 쓴다
+  const tensors = Object.values(model.ggufFileSource?.parameters || {}).reduce((sum, n) => sum + n, 0);
+  const params = Math.max(residentParamsB(model, device) * 1e9, tensors - guardedPleParamsB(model) * 1e9);
+  const otherBits = whole.weightBpw > NON_EXPERT_BITS ? whole.weightBpw * GGUF_F16_SMALL_TENSOR_ALLOWANCE : NON_EXPERT_BITS;
+  const shipped = Math.max(count, Math.round((nativeFp4ParamsB(model) * 1e9) / x.paramsPerLayer)); // DeepSeek-V4는 초안 블록에도 전문가 한 층이 있다
+  const others = (Math.max(0, params - shipped * x.paramsPerLayer) * otherBits) / 8 / GB;
+  const average = Math.max(0, whole.param - others) / shipped; // 한 층의 전문가 — 적게 잡은 값(카드에서 덜어낼 몫)
+  const most = (x.paramsPerLayer / params) * whole.param; // 한 층의 전문가 — 많게 잡은 값(RAM과 잠깐 올라오는 자리)
+  // 프롬프트를 읽을 때 RAM에 있는 전문가를 한 층씩 카드로 복사해 계산한다(ggml-backend.cpp op offload) — 그 자리를 계산 버퍼와 견줘 큰 쪽
+  const copy = most + (3 * x.used * ubatchOf(whole.ctx) * model.hiddenSize * 4) / GB + LLAMACPP_COMPUTE_MARGIN_GB;
+  const buffer = Math.max(0, copy - computeBufferGB(model, whole.ctx));
+  const at = (k) => {
+    const cardWeightsGB = Math.max(0, whole.param - (k === count ? count : k - UNEVEN_LAYERS) * average);
+    return { layers: k, cardWeightsGB, cardUsedGB: whole.used - whole.param + cardWeightsGB + buffer };
+  };
+  let plan = null;
+  for (let k = layers ?? 1; k <= count && !plan; k++) {
+    const p = at(k);
+    if (layers !== null || p.cardUsedGB <= device.memoryGB) plan = p;
+  }
+  const fitsCard = plan !== null && plan.cardUsedGB <= device.memoryGB;
+  plan ??= at(count);
+  const ramWeightsGB = plan.layers * most + whole.pleOffloadGB;
+  const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
+  const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
+  return {
+    ...plan,
+    expertLayers: count,
+    cpuMoe: x.layers[plan.layers - 1] + 1, // --n-cpu-moe는 전문가 층이 아니라 층 번호로 센다
+    memoryGB: device.memoryGB,
+    ramWeightsGB,
+    ramReserveGB: SYSTEM_RAM_RESERVE_GB,
+    ramNeededGB,
+    systemRamGB,
+    verdict: reason ? 'no' : systemRamGB === null ? null : 'yes',
+    ...(reason ? { reason } : {}),
+  };
+}
+
 // 멀티모델 스택 fit — 여러 모델이 같은 디바이스에 "동시 상주"할 때 (speculative decoding draft+target,
 // IDE 자동완성+챗 등). 모델별 weights+KV+동적오버헤드를 각각 계산해 합산, reserve는 디바이스당 1회.
 // 근거: llama.cpp speculative.md "need enough VRAM to load both models simultaneously" — 합산이 정확한 수학.
@@ -2989,6 +3065,27 @@ function nativeFp4FromEvidence({ container, safetensorsParameters, checkpointByt
   return slack >= 0 && slack <= maxSlack ? fp4 / 1e9 : undefined;
 }
 
+// 공식 config의 전문가 층 — 여기서 읽은 값이 공개 GGUF의 텐서와 같음을 확인한 계열만(test/system-ram.test.mjs). 그 밖은 undefined.
+const EXPERT_CONFIG_TYPES = new Set(['glm4_moe_lite', 'glm_moe_dsa', 'gpt_oss', 'qwen3_5_moe', 'qwen4_moe', 'gemma4', 'hy_v3', 'laguna', 'deepseek_v4', 'mellum', 'flint', 'sarvam_mla', 'minicpm5_moe']);
+export function expertsFromConfig(c) {
+  const type = String(c.model_type || '').replace(/_text$/, '');
+  const whole = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
+  const count = whole(c.num_experts ?? c.n_routed_experts ?? c.num_local_experts);
+  const used = whole(c.num_experts_per_tok ?? c.top_k_experts);
+  const width = whole(c.moe_intermediate_size ?? (type === 'gpt_oss' ? c.intermediate_size : 0));
+  const total = whole(c.num_hidden_layers);
+  if (!EXPERT_CONFIG_TYPES.has(type) || !count || !used || !width || !total) return undefined;
+  if ((c.decoder_sparse_step ?? 1) !== 1 || (c.moe_layer_freq ?? 1) !== 1) return undefined;
+  const dense = new Set(Array.isArray(c.mlp_layer_types)
+    ? c.mlp_layer_types.flatMap((t, i) => (t === 'sparse' ? [] : [i]))
+    : [...(c.mlp_only_layers || []), ...Array.from({ length: c.first_k_dense_replace || 0 }, (_, i) => i)]);
+  const at = Array.from({ length: total }, (_, i) => i).filter((i) => !dense.has(i));
+  if (!at.length) return undefined;
+  const first = at[0];
+  const run = at.length === total - first;
+  return { count, used, width, ...(run ? (first ? { first } : {}) : { at }) };
+}
+
 export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   // 일반 파싱은 의도적으로 fail-closed다. 익숙한 필드명을 쓰면서 메모리 레이아웃이 다른 config
   // (반복 레이어·혼합 linear/GQA·압축/인덱스 어텐션·멀티모달 프로젝터)는 그럴듯한 오답을 만든다.
@@ -3481,6 +3578,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     ...(Number.isSafeInteger(c.vocab_size) && c.vocab_size > 0 ? { vocabSize: c.vocab_size } : {}), // 계산 버퍼(computeBufferGB)
     numExperts,
     expertsPerToken,
+    experts: expertsFromConfig(c),
     mlaKvLoraRank,
     mlaRopeDim,
     compressedKv,

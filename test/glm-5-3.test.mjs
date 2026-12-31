@@ -193,7 +193,7 @@ const QUANTS = WEIGHT_BPW.flatMap((bpw) => [
 const withoutModel = (sim) => JSON.stringify({ ...sim, model: undefined });
 
 test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identical except the model field over ≥5,000 cases', () => {
-  const { aliases, ...math } = glm52(); // 별칭은 이름이라 계산과 무관하다
+  const { aliases, experts, ...math } = glm52(); // 별칭은 이름이고, experts는 RAM에 나눠 두는 배치(simulateOffload)만 읽는다 — 이 계산과 무관하다
   assert.deepEqual(math, GLM52_BASELINE_ROW);
   const a = glm52();
   const b = glm53();

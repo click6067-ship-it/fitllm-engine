@@ -2,7 +2,7 @@
 // Conformance runner — an implementation conforms if every vector passes.
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
-import { LOCAL_MODELS, GPUS, gpuDevice, simulate, calcKVCache, calcLinearState, calcRuntimeOverhead } from '../engine.js';
+import { LOCAL_MODELS, GPUS, gpuDevice, simulate, simulateOffload, calcKVCache, calcLinearState, calcRuntimeOverhead } from '../engine.js';
 
 const { vectors, version } = JSON.parse(readFileSync(new URL('./fit-vectors-v1.json', import.meta.url), 'utf8'));
 const byModel = (n) => LOCAL_MODELS.find((m) => m.name === n);
@@ -22,6 +22,14 @@ for (const v of vectors) {
       const extra = calcRuntimeOverhead(model, v.ctx, quant, s.device);
       const bytes = (gib) => Math.round(gib * 1024 ** 3);
       assert.deepEqual({ kvBytes: bytes(s.kv + extra.kvOverheadGB), bufferBytes: bytes(extra.activationOverheadGB) }, v.expect);
+    }
+    else if (v.kind === 'card_and_ram') { // one graphics card with part of the expert layers in system RAM
+      const o = simulateOffload(model, toDevice(v.device), v.ctx, { weightBpw: v.weightBpw, kvBits: v.kvBits }, { systemRamGB: v.systemRamGB });
+      const bytes = (gib) => Math.round(gib * 1024 ** 3);
+      assert.deepEqual({
+        verdict: o.verdict, layersInRam: o.layers, cpuMoe: o.cpuMoe,
+        cardWeightsBytes: bytes(o.cardWeightsGB), cardUsedBytes: bytes(o.cardUsedGB), ramWeightsBytes: bytes(o.ramWeightsGB),
+      }, v.expect);
     }
     else throw new Error(`unknown kind ${v.kind}`);
     pass++; console.log(`PASS ${v.id}`);

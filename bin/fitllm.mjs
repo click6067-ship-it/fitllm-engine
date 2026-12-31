@@ -5,9 +5,10 @@ import { detectHardware } from './detect-hardware.mjs';
 import { fetchHfModel, fetchTableBytes } from './hf-model.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { buildExplanation } from './explain.mjs';
+import { totalmem } from 'node:os';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
-  gpuDevice, combineGpus, simulate, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
+  gpuDevice, combineGpus, simulate, simulateOffload, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
   resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, hostTableTensor,
 } from '../engine.js';
 
@@ -20,7 +21,7 @@ process.on('uncaughtException', (error) => {
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const has = (name) => argv.includes(name);
-const FLAGS_WITH_VALUE = ['--gpu', '--mac', '--quant', '--ctx', '--kv', '--count', '--measured', '--kind', '--unit', '--runtime'];
+const FLAGS_WITH_VALUE = ['--gpu', '--mac', '--system-ram', '--quant', '--ctx', '--kv', '--count', '--measured', '--kind', '--unit', '--runtime'];
 const positional = argv.filter((a, i) => !a.startsWith('--') && !FLAGS_WITH_VALUE.includes(argv[i - 1]));
 
 const HELP = `fitllm — will this LLM fit your hardware? (open engine: github.com/click6067-ship-it/fitllm-engine)
@@ -42,9 +43,10 @@ options:
   --ctx N          context tokens (default 8192)
   --kv 16|8|4      KV-cache quant (default 16 = F16)
   --count N        copies of --gpu (1-8, default 1)
+  --system-ram GB  the PC's own memory: answer for card + RAM together (mixture-of-experts models, llama.cpp)
   --json           machine-readable output
   --why            include the calculation basis and limitations
-exit codes: 0 fits · 1 won't fit · 2 error (guard-friendly: run before you download)`;
+exit codes: 0 fits (with --system-ram: card + RAM) · 1 won't fit · 2 error (guard-friendly: run before you download)`;
 
 if (has('--help') || argv.length === 0) { console.log(HELP); process.exit(argv.length ? 0 : 2); }
 
@@ -201,6 +203,15 @@ if (gpuName) {
   }
 } else { console.error('need --gpu "<name>", --mac <GB>, or --detect'); process.exit(2); }
 
+// ── --system-ram: 전문가 층 일부를 컴퓨터 메모리에 두는 실행까지 답한다 ──
+const ramRaw = flag('--system-ram');
+const systemRamGB = ramRaw != null && /^\d+(\.\d+)?$/.test(ramRaw) ? Number(ramRaw) : null;
+if (has('--system-ram') && !(systemRamGB > 0)) {
+  console.error(`--system-ram needs the PC's memory in GB (e.g. --system-ram 32)${ramRaw == null ? '' : ` (got "${ramRaw}")`}`);
+  process.exit(2);
+}
+if (systemRamGB && !isGpu) { console.error('--system-ram is for graphics cards: a Mac has one memory, so give it with --mac'); process.exit(2); }
+
 // ── quant / ctx / kv ──
 const kvRaw = flag('--kv');
 if (kvRaw != null && !['16', '8', '4'].includes(kvRaw)) { // 'q8'을 16비트로 바꿔 답하지 않는다
@@ -320,6 +331,8 @@ if (s.kvBits !== kvBits) { // llama.cpp가 시작하지 않는 캐시 — 16비�
   process.exit(2);
 }
 const maxCtx = calcMaxContext(model, device, { weightBpw, kvBits });
+const offload = isGpu ? simulateOffload(model, s.device, ctx, { weightBpw, kvBits }, { systemRamGB }) : null; // 카드만으로 들어가면 null
+const runsWithRam = Boolean(systemRamGB && offload?.verdict === 'yes');
 const basis = has('--why') ? buildExplanation({
   model,
   device: s.device,
@@ -370,12 +383,23 @@ if (has('--json')) {
     verdict: s.verdict, usedGB: +s.used.toFixed(2), memoryGB: s.memoryGB, freeGB: +s.free.toFixed(2),
     breakdown: { paramGB: +s.param.toFixed(2), kvGB: +s.kv.toFixed(2), linearStateGB: +s.linearState.toFixed(2), overheadGB: +s.rtDyn.toFixed(2), reserveGB: +s.reserve.toFixed(2) }, // reserve 병기 분해는 rtDyn(s.rt는 Apple 고정 2GB 중복). linearState=선형어텐션 고정상태(표준 어텐션은 0)
     maxContext: maxCtx, engine: 'fitllm-engine', detection, modelSource,
+    ...(offload ? { offload: {
+      verdict: offload.verdict, ...(offload.reason ? { reason: offload.reason } : {}), cpuMoe: offload.cpuMoe, layersInRam: offload.layers, expertLayers: offload.expertLayers,
+      cardUsedGB: +offload.cardUsedGB.toFixed(2), ramWeightsGB: +offload.ramWeightsGB.toFixed(2), ramReserveGB: offload.ramReserveGB, ramNeededGB: +offload.ramNeededGB.toFixed(2), systemRamGB,
+    } } : {}),
     ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
     ...(basis ? { basis } : {}),
   }, null, 2));
 } else {
   const WORD = { yes: 'FITS', tight: 'TIGHT', no: "WON'T FIT" };
   const mark = s.verdict === 'no' ? '✗' : s.verdict === 'tight' ? '△' : '✓';
+  const split = offload && `the experts of ${offload.layers} of ${offload.expertLayers} layers`;
+  if (runsWithRam) {
+    console.log(`✓ RUNS WITH SYSTEM RAM — ${model.name} on ${hwLabel} + ${systemRamGB} GB of RAM @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
+    console.log(`  card ${fmtGB(offload.cardUsedGB)} / ${s.memoryGB} GB · RAM ${fmtGB(offload.ramWeightsGB)} of weights + ${offload.ramReserveGB} for the system and other programs = ${fmtGB(offload.ramNeededGB)} / ${systemRamGB} GB`);
+    console.log(`  ${split} stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe ${offload.cpuMoe}). Slower than a model that fits on the card.`);
+    console.log('  on the card alone:');
+  }
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
   const lsPart = s.linearState > 0 ? ` + linear-state ${fmtGB(s.linearState)}` : ''; // 하이브리드 선형 어텐션만 표시(표준 어텐션은 0이라 생략)
   console.log(`  weights ${fmtGB(s.param)} + KV ${fmtGB(s.kv)}${lsPart} + overhead ${fmtGB(s.rtDyn)} + reserve ${fmtGB(s.reserve)} = ${fmtGB(s.used)} / ${s.memoryGB} GB  (${s.verdict === 'no' ? 'short by ' + fmtGB(-s.free) : 'free ' + fmtGB(s.free)} GB)`);
@@ -391,9 +415,17 @@ if (has('--json')) {
   if (maxCtx >= 1024) console.log(`  max context at this quant: ~${formatTokens(maxCtx, EN)}`);
   if (s.verdict === 'no') {
     const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, { weightBpw, kvBits }, EN);
+    if (offload && !runsWithRam) {
+      const sizes = [16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048];
+      const need = sizes.find((gb) => gb >= offload.ramNeededGB);
+      const here = detection ? totalmem() / 1024 ** 3 : null;
+      if (offload.reason === 'card') console.log(`  → system RAM does not help: with every expert layer in RAM the card still needs ${fmtGB(offload.cardUsedGB)} GB`);
+      else if (offload.reason === 'ram') console.log(`  → with ${systemRamGB} GB of system RAM it does not run either: ${split} would have to stay there, which needs ${fmtGB(offload.ramNeededGB)} GB`);
+      else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
+    }
     console.log(`  → ${fix.text}`);
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
-    console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that overflow to RAM or stream from SSD are not calculated)`);
+    console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
@@ -419,4 +451,4 @@ if (has('--json')) {
   }
   console.log('  architecture inputs pinned to official configs; runtime/OS reserves are estimates — audit: github.com/click6067-ship-it/fitllm-engine');
 }
-process.exit(s.verdict === 'no' ? 1 : 0);
+process.exit(s.verdict === 'no' && !runsWithRam ? 1 : 0);

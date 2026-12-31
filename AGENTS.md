@@ -18,13 +18,14 @@ Single ESM file, zero deps: `engine.js` (also `https://cdn.jsdelivr.net/npm/fitl
 import { simulate, LOCAL_MODELS, parseHfConfig, GPUS, gpuDevice, combineGpus, simulateStack } from './engine.js';
 simulate(model, 64, 131072, 8)                          // Mac 64GB, 128K ctx, 8-bit → {verdict, used, free, ...}
 simulate(model, gpuDevice(gpu), ctx, {weightBpw, kvBits}) // GPU path; combineGpus([a,b]) for rigs
+simulateOffload(model, gpuDevice(gpu), ctx, quant, {systemRamGB}) // MoE experts partly in system RAM (one card); null when not applicable
 parseHfConfig(id, configJson, totalSizeBytes)            // modeled HF architecture → engine shape; unsupported configs fail closed
 ```
 
 ## Rules for agents modifying this repo
 
 1. **Every hardware number needs ≥2 independent source URLs** embedded next to the value — no source, no merge.
-2. **Engine math changes require conformance vectors to pass**: `node vectors/run.mjs` (61 byte-exact anchors). A port in any language is conformant iff all vectors pass.
+2. **Engine math changes require conformance vectors to pass**: `node vectors/run.mjs` (64 byte-exact anchors). A port in any language is conformant iff all vectors pass.
 3. Run `npm test` (CLI behavior) — exit codes 0/1/2 are a public contract.
 4. `npm run census` regenerates the dataset after model/hardware changes.
 5. Never add tokens/sec predictions — fit is a verifiable claim, speed is not (project principle).

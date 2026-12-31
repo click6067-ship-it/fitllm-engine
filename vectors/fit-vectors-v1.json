@@ -1,6 +1,6 @@
 {
-  "version": "1.12.0",
-  "generated": "2026-12-30",
+  "version": "1.13.0",
+  "generated": "2026-12-31",
   "source": "Derived independently from official HuggingFace config.json values; pinned by fitllm unit tests. An implementation conforms if every vector passes.",
   "vectors": [
     {
@@ -743,6 +743,75 @@
         "bufferBytes": 415760384
       },
       "note": "kvBytes = the whole cache llama.cpp allocates on one graphics card; bufferBytes = compute buffer (vocabulary + 2 x width) x 512 x 4 B + 64 MiB margin, plus the attention mask of 1,024 B per cell. Only what is stored at the cache precision takes the Q4_0 block scale: (3,440 elements per token x 65,536 + windows 128 x 512 x 44) x 18/32 = 128,434,176 B; the fp32 compressor state 12,206,080 B and the 512 MiB indexer workspace stay as they are. Buffers: (129,280 + 2 x 4,096) x 2,048 + 67,108,864 = 348,651,520 B + mask 67,108,864 B. The model does not fit such a card; the vector pins the arithmetic"
+    },
+    {
+      "id": "gpt-oss-120b-4090-8k-with-64gb-ram",
+      "kind": "card_and_ram",
+      "model": "gpt-oss-120b",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4090",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 64,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 25,
+        "cpuMoe": 25,
+        "cardWeightsBytes": 22153297885,
+        "cardUsedBytes": 24987340139,
+        "ramWeightsBytes": 42830484198
+      },
+      "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe). One layer of experts = 128 x 3 x 2,880 x 2,880 = 3,185,049,600 weights. Everything else = 116,829,156,672 - 36 x that = 2,167,371,072 weights, counted at 9 bits. Average layer = (62,841,713,344 - 2,438,292,456) / 36 = 1,677,872,802 B; k layers in RAM free (k - 0.75) x average. Beside the weights: cache 18 x (8,192 + 768) x 2,048 B = 330,301,440 B, mask 8,388,608 B, room for one layer of experts (3,185,049,600 / 116,829,156,672 of the file + 3 x 4 x 512 x 2,880 x 4 B) + 64 MiB, reserve 0.6 GiB. RAM needed = k layers + 10 GiB"
+    },
+    {
+      "id": "qwen36-35b-4060-32k-with-32gb-ram",
+      "kind": "card_and_ram",
+      "model": "Qwen 3.6 35B-A3B",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060",
+        "env": "windows-display"
+      },
+      "systemRamGB": 32,
+      "ctx": 32768,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 39,
+        "cpuMoe": 39,
+        "cardWeightsBytes": 4997929379,
+        "cardUsedBytes": 8581885731,
+        "ramWeightsBytes": 19467896478
+      },
+      "note": "One layer of experts = 256 x 3 x 2,048 x 512 = 805,306,368 weights. Everything else = 35,951,822,704 - 40 x that = 3,739,567,984 weights at 9 bits. Cache: 10 attention layers x 32,768 x 2,048 B, plus 64,880,640 B of linear-attention state. The room for one layer of experts (499,172,268 + 100,663,296 B) is larger than the output scores (252,416 x 2,048 B), so it sets the compute buffer"
+    },
+    {
+      "id": "glm47-flash-4060-8k-with-32gb-ram",
+      "kind": "card_and_ram",
+      "model": "GLM-4.7-Flash",
+      "device": {
+        "type": "gpu",
+        "gpu": "RTX 4060",
+        "env": "linux-headless"
+      },
+      "systemRamGB": 32,
+      "ctx": 8192,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "verdict": "yes",
+        "layersInRam": 38,
+        "cpuMoe": 39,
+        "cardWeightsBytes": 6743742077,
+        "cardUsedBytes": 8326878767,
+        "ramWeightsBytes": 14041563424
+      },
+      "note": "The first layer has no experts, so k expert layers in RAM are --n-cpu-moe k + 1. Weights = 31.2B x 4.8944 bits; one layer of experts = 64 x 3 x 2,048 x 1,536 = 603,979,776 weights; cache 47 x 576 x 2 B x 8,192"
     }
   ]
 }

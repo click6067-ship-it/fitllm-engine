@@ -3,7 +3,7 @@
 FitLLM is an open-source, zero-dependency engine that checks whether a local LLM fits on a GPU or Apple Silicon Mac using architecture-aware memory math.
 
 [![npm](https://img.shields.io/npm/v/fitllm-engine?color=cb3837&label=npm)](https://www.npmjs.com/package/fitllm-engine)
-[![conformance](https://img.shields.io/badge/conformance_vectors-61%2F61-brightgreen)](vectors/fit-vectors-v1.json)
+[![conformance](https://img.shields.io/badge/conformance_vectors-64%2F64-brightgreen)](vectors/fit-vectors-v1.json)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![zero deps](https://img.shields.io/badge/dependencies-0-success)](package.json)
 
@@ -43,6 +43,8 @@ Two things stated plainly rather than buried: each binary embeds its JavaScript 
 npx fitllm "Gemma 4 12b" --gpu "RTX 4090"     # one line, exit 0 fits / 1 won't — run before you download
 npx fitllm --top --gpu 4090                    # what can this hardware run?
 npx fitllm --top --detect --json               # detect every supported local GPU; agent-ready JSON
+npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090   # paste a Hugging Face link: the real file sizes in that repository
+npx fitllm "Qwen 3.6 35B-A3B" --gpu 4060 --system-ram 32      # card + system RAM, for mixture-of-experts models
 npx fitllm Qwen/Qwen3-32B --detect --json      # public Hugging Face ID or URL; unsupported configs fail closed
 npx fitllm "Gemma 4 12b" --detect --json --why # include architecture, evidence, assumptions, and exact memory inputs
 npx fitllm scan                                # what you already downloaded — does it fit this machine?
@@ -242,7 +244,7 @@ Some verdicts are valid only under a structural premise about the artifact or th
 - `gb10-cluster-tensor-parallel-incompatible` — attached when the model's attention, KV or linear-attention head counts do not divide across the units (vLLM / TensorRT-LLM refuse that tensor-parallel size); the verdict is `no` and no cluster fit is claimed. Source: [vLLM `llama.py` head-divisibility asserts](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/llama.py).
 - `gb10-unified-memory-reserve` — attached to every GB10 (DGX Spark-class) verdict: the reserve subtracts the memory DGX OS cannot see, idle DGX OS use and a 2 GiB runtime allowance; on one unit the GGUF weights count at file size with no extra percentage, plus 15% of the KV cache and a context-scaled activation allowance — calibrated on llama.cpp/Ollama runs with flash attention on (both default to `--flash-attn auto`: [llama.cpp `common.h`](https://github.com/ggml-org/llama.cpp/blob/7adf160c411e7a55d9ee75b5d41deb497969dac4/common/common.h) · [Ollama `llama_server.go`](https://github.com/ollama/ollama/blob/e51196fe8c705fcadaf0669c3c4e7198ecf68287/llm/llama_server.go)); flash attention off (llama.cpp then holds the full attention scores) and vLLM (CUDA graphs, a pre-allocated KV pool) need more and are not budgeted; other running apps, the file page cache, llama-server's host-side prompt cache (`--cache-ram`, 8 GiB by default) and context checkpoints are not budgeted, and weights are assumed resident once (a loader that keeps an mmap page-cache copy can need up to the weight size again while loading). Sources: [NVIDIA DGX Spark porting guide — no fixed GPU carve-out](https://docs.nvidia.com/dgx/dgx-spark-porting-guide/overview.html) · [NVIDIA DGX Spark known issues — `nvidia-smi` memory "Not Supported", page-cache flush](https://docs.nvidia.com/dgx/dgx-spark/known-issues.html) · `MemTotal`/CUDA total measurements: [bloomery #13](https://github.com/midagedev/bloomery/issues/13) · [NVIDIA developer forum](https://forums.developer.nvidia.com/t/driver-issue-with-580-178-04/383859) · [Back2Gaming](https://www.back2gaming.com/review/gigabyte-ai-top-atom-128gb-dgx-spark/) · idle use: [AAIF](https://aaif.io/blog/running-goose-fully-offline-on-a-dgx-spark) · [Techno Tim](https://technotim.com/posts/ubuntu-gb10/).
 
-**Resident scope.** SSD/NVMe streaming, expert paging, swap and general CPU/RAM offload stay outside ordinary FitLLM fit verdicts. The one disclosed structural exception is a placement fact, not storage paging: for the verified Gemma 4 e2b/e4b entries the discrete-GPU verdict excludes the per-layer-embedding (PLE) tensor because the pinned llama.cpp/GGUF path deterministically assigns that input-layer tensor to CPU/host buffers instead of accelerator memory (premise `ple-llamacpp-non-gpu-residency`, shown with the verdict). That host/system memory is not budgeted by the discrete-GPU verdict, a runtime that loads PLE onto the accelerator invalidates the PLE estimate, and on Apple unified memory — and on GB10 (DGX Spark) unified memory — the full weights stay counted.
+**Resident scope.** SSD/NVMe streaming, expert paging, swap and general CPU/RAM offload stay outside ordinary FitLLM fit verdicts. Expert layers kept in system RAM are answered separately ([`--system-ram`](#one-graphics-card--system-ram-mixture-of-experts-models)) and never turn the card verdict into "fits". The one disclosed structural exception is a placement fact, not storage paging: for the verified Gemma 4 e2b/e4b entries the discrete-GPU verdict excludes the per-layer-embedding (PLE) tensor because the pinned llama.cpp/GGUF path deterministically assigns that input-layer tensor to CPU/host buffers instead of accelerator memory (premise `ple-llamacpp-non-gpu-residency`, shown with the verdict). That host/system memory is not budgeted by the discrete-GPU verdict, a runtime that loads PLE onto the accelerator invalidates the PLE estimate, and on Apple unified memory — and on GB10 (DGX Spark) unified memory — the full weights stay counted.
 
 ```bash
 npx fitllm "GLM-4.7-Flash" --gpu "RTX 4090"          # text adds:  premise [mla-compressed-latent-cache]: KV memory assumes …
@@ -330,11 +332,30 @@ Checked 2026-12-30. **Measured** is the highest whole-card reading of `nvidia-sm
 
 **Limits:** three models on one card for the readings, all with llama.cpp, flash attention on, the default batch and one slot. With flash attention off, a larger batch, more slots or vLLM, more memory is used than we count, and the image encoder of a vision model is not counted. llama.cpp builds from before 2026-05-29 keep a second, larger copy of the attention mask: 0.5 GiB at 256K, though the one log we have at that length shows a compute buffer only 0.18 GiB above ours. The 2.0 GiB kept for Windows with a display is an estimate. What we got wrong before, and what is still wrong, is in [CORRECTIONS.md](CORRECTIONS.md).
 
+### One graphics card + system RAM (mixture-of-experts models)
+
+A mixture-of-experts model uses a few experts per token, so llama.cpp can keep the expert weights of some layers in the PC's own memory and still compute on the card. It does this by itself when the card is too small (`--fit`, on by default), but it does not check whether the PC has enough RAM. FitLLM answers both halves:
+
+```bash
+$ npx fitllm "Qwen 3.6 35B-A3B" --gpu 4060 --ctx 32768 --system-ram 32
+✓ RUNS WITH SYSTEM RAM — Qwen 3.6 35B-A3B on RTX 4060 (8GB) + 32 GB of RAM @ Q4_K_M, 33K tokens
+  card 8.0 / 8 GB · RAM 18.1 of weights + 10 for the system and other programs = 28.1 / 32 GB
+  the experts of 39 of 40 layers stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe 39). Slower than a model that fits on the card.
+```
+
+With `--system-ram` the exit code is for card and RAM together. Without it, the card verdict and its exit code stay as they are, and one line says how much RAM would make the model run.
+
+**How it is counted:** the card keeps the cache, the buffers and everything that is not an expert, plus room for one layer of experts, because llama.cpp copies them to the card while it reads your prompt. RAM holds the moved experts plus 10 GB for the system and other programs, the rule [Strata](https://github.com/Niko1221/Strata/blob/main/terminal/setup.py#L8529-L8548) publishes.
+
+**What it was checked against (2026-12-31):** the size of every expert layer in 41 public GGUF files; 72 splits computed by llama.cpp's own `llama-fit-params` for six models, where we are never below its card total and at most 3% + 4 GiB above it; and 51 public runs that kept experts in RAM, all of which we answer with "runs". The data is in [`test/fixtures`](test/fixtures), the checks in `test/system-ram.test.mjs`.
+
+**Limits:** one graphics card and llama.cpp only. No whole-card reading of such a run has been compared yet. Because we round to the safe side, `--n-cpu-moe` can be a few layers higher than what llama.cpp picks. We do not predict speed.
+
 All figures are estimates — real usage varies with the runtime (MLX/Ollama/llama.cpp), OS state, and quantization scheme.
 
 ## Conformance vectors
 
-[`vectors/fit-vectors-v1.json`](vectors/fit-vectors-v1.json) pins **61 language-neutral test vectors** (exact KV bytes, per-token costs, cache and buffer bytes on one card, fit verdicts) derived by hand from official `config.json` values — e.g. *"Gemma 4 31B at 262,144 ctx, bf16 = exactly 22,313,697,280 bytes"*. **Any implementation in any language conforms if every vector passes** — run ours with `node vectors/run.mjs`.
+[`vectors/fit-vectors-v1.json`](vectors/fit-vectors-v1.json) pins **64 language-neutral test vectors** (exact KV bytes, per-token costs, cache and buffer bytes on one card, expert layers in system RAM, fit verdicts) derived by hand from official `config.json` values — e.g. *"Gemma 4 31B at 262,144 ctx, bf16 = exactly 22,313,697,280 bytes"*. **Any implementation in any language conforms if every vector passes** — run ours with `node vectors/run.mjs`.
 
 **Why this matters:** the formulas are easy to copy; a verified answer key is not. If you port this engine to Python, Rust or Go, you don't become an untrusted fork — pass the vectors and you're a **conformant implementation of the same standard**. Port the engine, keep the vectors.
 

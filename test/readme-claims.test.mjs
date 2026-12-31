@@ -37,7 +37,7 @@ test('Quick start 첫 예시는 실제로 성공(FITS) 데모 — Gemma 4 12b ×
 
 test('README: 현행 사실 필수 표기', () => {
   for (const required of [
-    '61 language-neutral', `${GPUS.length} graphics cards`, `× ${CENSUS_MANIFEST.devices} GPUs/Macs`, 'M1–M6', '61%2F61', CENSUS_VERDICTS,
+    '64 language-neutral', `${GPUS.length} graphics cards`, `× ${CENSUS_MANIFEST.devices} GPUs/Macs`, 'M1–M6', '64%2F64', CENSUS_VERDICTS,
     'npm install fitllm-engine', '?template=measurement.yml',
     "from 'fitllm-engine'",
     'The CLI, API, and MCP use a curated catalog pinned to official configs.', // 문법 파손 정정문(감사 제안) 고정
