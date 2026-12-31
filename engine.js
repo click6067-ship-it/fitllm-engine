@@ -2509,7 +2509,7 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   }),
   macLimit: Object.freeze({
     id: 'macos-graphics-memory-limit',
-    statement: "By default macOS lets graphics use two thirds of the memory on Macs up to 32 GB and three quarters on larger ones, and more since macOS 26 (51.8 of 64 GB, 107.5 of 128). This run needs more than two thirds or three quarters. If it stops or crawls, raise the limit until the next restart: sudo sysctl iogpu.wired_limit_mb=N, with N in megabytes, larger than the run and smaller than the Mac's memory.",
+    statement: "By default macOS lets graphics use two thirds of the memory on Macs up to 32 GB and three quarters on larger ones, somewhat more since macOS 26 (51.8 of 64 GB, 107.5 of 128). This run, together with the program itself, needs more than two thirds or three quarters. If it stops or crawls, raise the limit until the next restart: sudo sysctl iogpu.wired_limit_mb=N, with N in megabytes, larger than the run and smaller than the Mac's memory.",
   }),
   mtp: Object.freeze({
     id: 'mtp-ordinary-generation',
