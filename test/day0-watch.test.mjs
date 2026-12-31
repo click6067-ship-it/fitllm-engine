@@ -301,8 +301,10 @@ test('Qwen official config는 five blocker와 numeric-null unsupported로 분류
     weightsIndex: { totalSizeBytes: 359999963128 }, id: 'Qwen/Qwen3.8-Flash-Next',
   });
   assert.deepEqual(capability, blockers);
+  // 2.26.0에 자기 행이 생겨, 공식 config 그대로는 그 행으로 답한다. 값이 하나라도 다르면 종래처럼 모르는 구조로 거부한다
+  assert.equal(parseHfConfig('Qwen/Qwen3.8-Flash-Next', rawConfig, 359999963128).quantAdjustRow, 'Qwen3.8-Flash-Next');
   assert.throws(
-    () => parseHfConfig('Qwen/Qwen3.8-Flash-Next', rawConfig, 359999963128),
+    () => parseHfConfig('Qwen/Qwen3.8-Flash-Next', { ...rawConfig, text_config: { ...rawConfig.text_config, indexer_budget: 4096 } }, 359999963128),
     /구조를 알 수 없는|linear\/recurrent/,
   );
   for (const key of ['verdict', 'usedGB', 'maxContext']) assert.ok(!(key in capability));

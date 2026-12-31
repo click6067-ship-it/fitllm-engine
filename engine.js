@@ -2997,11 +2997,12 @@ const VERIFIED_STRUCTURES = Object.freeze({
     fields: { fullAttnLayers: 6, recurrentStateBytes: 49930240 },
   },
 });
-// 목록의 모델과 구조 값이 전부 같은 config(개조판 · 미러 · QAT 원본) → 그 행. 표준 공식이 모르는 키를 쓰는 Gemma 4 다섯 모델만 있다.
-// 값 = 공식 text_config의 구조 키 전부(google/gemma-4-{E2B,E4B,12B,26B-A4B,31B}-it config.json, 2026-12-31). 하나라도 다르거나 여기 없는 구조 키가 있으면 인정하지 않는다.
+// 목록의 모델과 구조 값이 전부 같은 config(개조판 · 미러 · QAT 원본) → 그 행. 표준 공식이 모르는 키를 쓰는 Gemma 4 다섯 모델과 Qwen3.8-Flash-Next만 있다.
+// 값 = 공식 text_config의 구조 키 전부(google/gemma-4-{E2B,E4B,12B,26B-A4B,31B}-it config.json, 2026-12-31 · Qwen/Qwen3.8-Flash-Next@812d96e1).
+// layers = 층마다의 어텐션 종류. 하나라도 다르거나 여기 없는 구조 키가 있으면 인정하지 않는다.
 const GEMMA4_COMMON = { head_dim: 256, global_head_dim: 512, vocab_size: 262144, vocab_size_per_layer_input: 262144, tie_word_embeddings: true, expert_intermediate_size: null };
 const gemma4Shape = (row, fullEvery, type, layers, hidden, ffn, heads, kv, globalKv, shared, window, kEqV, experts, topK, ple) => ({
-  row, fullEvery, type,
+  row, type, layers: Array.from({ length: layers }, (_, i) => ((i + 1) % fullEvery === 0 ? 'full_attention' : 'sliding_attention')),
   shape: {
     ...GEMMA4_COMMON, num_hidden_layers: layers, hidden_size: hidden, intermediate_size: ffn, num_attention_heads: heads, num_key_value_heads: kv, num_global_key_value_heads: globalKv,
     num_kv_shared_layers: shared, sliding_window: window, attention_k_eq_v: kEqV, enable_moe_block: experts !== null, num_experts: experts, top_k_experts: topK, hidden_size_per_layer_input: ple,
@@ -3013,14 +3014,23 @@ const ROW_SHAPES = [
   gemma4Shape('Gemma 4 12b', 6, 'gemma4_unified_text', 48, 3840, 15360, 16, 8, 1, 0, 1024, true, null, null, 0),
   gemma4Shape('Gemma 4 26b A4B', 6, 'gemma4_text', 30, 2816, 2112, 16, 8, 2, 0, 1024, true, 128, 8, 0),
   gemma4Shape('Gemma 4 31b', 6, 'gemma4_text', 60, 5376, 21504, 32, 16, 4, 0, 1024, true, null, null, 0),
+  {
+    row: 'Qwen3.8-Flash-Next', type: 'qwen4_exp_text', layers: Array.from({ length: 48 }, (_, i) => (i % 4 === 3 ? 'full_attention' : 'linear_attention')),
+    shape: {
+      num_hidden_layers: 48, hidden_size: 2560, num_attention_heads: 24, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false, full_attention_interval: 4,
+      linear_num_key_heads: 16, linear_num_value_heads: 48, linear_key_head_dim: 128, linear_value_head_dim: 128, linear_conv_kernel_dim: 4, mamba_ssm_dtype: 'float32',
+      indexer_head_dim: 128, indexer_kv_heads: 1, indexer_n_heads: 4, indexer_compress_ratio: 4, indexer_budget: 2048,
+      ple_layer_ids: [2], ple_embed_dim: 2560, ple_conv_kernel_size: 4, heads_per_ngram: 8, ngram_size: 3, ngram_vocab_size_base: 20000000,
+      make_ngram_vocab_size_divisible_by: 128, split_ngram_parts: 128, hc_count: 4, hc_lowrank: 320,
+      num_experts: 512, num_experts_per_tok: 10, moe_intermediate_size: 640, shared_expert_intermediate_size: 640, mtp_num_hidden_layers: 1,
+    },
+  },
 ];
 const SHAPE_NEUTRAL_KEYS = new Set(['layer_types', 'use_bidirectional_attention']); // 둘 다 아래에서 값으로 본다
 function rowOfShape(raw, c) {
   const type = c.model_type || raw.model_type;
   const hit = ROW_SHAPES.find((s) => s.type === type
-    && Object.entries(s.shape).every(([k, v]) => (v === null ? c[k] == null : c[k] === v))
-    && Array.isArray(c.layer_types) && c.layer_types.length === s.shape.num_hidden_layers
-    && c.layer_types.every((t, i) => t === ((i + 1) % s.fullEvery === 0 ? 'full_attention' : 'sliding_attention')));
+    && Object.entries({ ...s.shape, layer_types: s.layers }).every(([k, v]) => (v === null ? c[k] == null : JSON.stringify(c[k]) === JSON.stringify(v))));
   if (!hit || (c.use_bidirectional_attention ?? 'vision') !== 'vision') return null; // 'vision' = 그림 토큰끼리만 양방향. 글을 만드는 캐시는 그대로다
   const unknown = (scope) => Object.entries(scope).some(([k, v]) => STRUCTURAL_KEY_RE.test(k) && !(k in hit.shape) && !SHAPE_NEUTRAL_KEYS.has(k) && !BENIGN_STRUCTURAL_KEYS.has(k) && !isNumberTag(k, v));
   return unknown(c) || (raw !== c && unknown(raw)) ? null : MODELS.find((m) => m.name === hit.row);
@@ -4097,7 +4107,10 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   // GGUF에는 이미지 인코더·MTP 층이 빠질 수 있고(−25%까지), 묶인 임베딩을 한 번 더 담을 수 있다(+어휘 × 폭).
   // 파라미터 수는 저장소의 보조 파일에서 읽힌 경우가 있어(LoRA 34M) 원본의 절반이 안 되면 근거로 쓰지 않는다 — 파일 크기가 대신 거른다.
   const most = params * 1.02 + (vocab && hidden ? vocab * hidden : params * 0.05);
-  if (builds.paramCount >= params / 2 && !(builds.paramCount >= params * 0.75 && builds.paramCount <= most)) throw mismatch('its parameter count differs');
+  // 입력층 표를 따로 둔 저장소는 표가 없는 파일의 수가 읽힌다(agentionai/Qwen3.8-Flash-Next-Gyro-GGUF) — 표를 뺀 원본과 견준다
+  const withoutTable = origin.pleParams ? params - origin.pleParams * 1e9 : 0;
+  const tableApart = withoutTable > 0 && builds.paramCount >= withoutTable * 0.9 && builds.paramCount <= withoutTable * 1.02;
+  if (builds.paramCount >= params / 2 && !tableApart && !(builds.paramCount >= params * 0.75 && builds.paramCount <= most)) throw mismatch('its parameter count differs');
   const layers = source?.num_hidden_layers || origin.layerCount / (origin.layerLoops || 1);
   if ((builds.shape?.layers && builds.shape.layers !== layers) || (builds.shape?.hidden && hidden && builds.shape.hidden !== hidden)) throw mismatch('its layers differ');
   const all = Object.entries(builds.files);
