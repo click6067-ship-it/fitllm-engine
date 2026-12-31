@@ -212,3 +212,14 @@ test('CLI: an official Hugging Face link resolves to the catalog row, and the do
   assert.equal(qwen.status, 1);
   assert.match(qwen.stdout, /checked before a ~34\.\d GB download/);
 });
+
+// 데이터셋 설명은 엔진이 다는 전제에서 만든다 — 2.26.0 준비판은 Hy4.1-flash 줄에 "undefined sparse-attention layers"라고 적었다.
+test('census README names every model that carries a table or index-key premise, with its numbers', () => {
+  const readme = readFileSync(new URL('../census/README.md', import.meta.url), 'utf8');
+  assert.doesNotMatch(readme, /undefined|NaN|\[object/);
+  const card = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
+  const carrying = (id) => LOCAL_MODELS.filter((m) => simulate(m, card, 8192, { weightBpw: 4.8944, kvBits: 16 }).structuralAssumptions?.some((a) => a.id === id));
+  const line = (id) => readme.split('\n').find((l) => l.startsWith(`- **Structural premise disclosed — \`${id}\`**`)) ?? '';
+  for (const m of carrying('sparse-attention-index-keys')) assert.ok(line('sparse-attention-index-keys').includes(`\`${m.name}\` (${m.indexerLayers ?? m.fullAttnLayers} layers)`), m.name);
+  for (const m of carrying('ngram-table-llamacpp-non-gpu-residency')) assert.ok(line('ngram-table-llamacpp-non-gpu-residency').includes(`\`${m.name}\` (${m.pleParams}B of ${m.totalParams}B parameters; `), m.name);
+});

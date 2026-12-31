@@ -3926,7 +3926,7 @@ export function readModelInput(input) {
 }
 
 // 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' → 줄기 · 단계 · 조각 번호
-const GGUF_TIER = /(?:^|[-._])((?:UD-)?(?:(?:I?Q|TQ)\d(?:_(?:[A-Z]{1,3}|\d))*|BF16|FP?16|F32|FP8|MXFP4(?:_MOE)?|NVFP4))(?=$|[-._])/gi;
+const GGUF_TIER = /(?:^|[-._])((?:UD-)?(?:(?:I?Q|TQ)\d(?:_(?:[A-Z]{1,3}|\d))*|BF16|FP?16|F32|FP8|MXFP4(?:_MOE)?|NVFP4|\d+(?:\.\d+)?bpw))(?=$|[-._])/gi;
 function ggufNameParts(file) {
   const [, name, part, parts] = /^(.*?)(?:-(\d{5})-of-(\d{5}))?(?:\.gguf)?$/is.exec(file.split('/').pop());
   const hit = [...name.matchAll(GGUF_TIER)].pop();
@@ -3970,10 +3970,14 @@ function ggufFilesOf(repo, list, file) {
   const folderOf = (path) => path.slice(0, path.lastIndexOf('/') + 1);
   const target = lettersOf(repo.replace(/[-._]?gguf$/i, ''));
   const sets = new Map();
+  const unnamed = []; // 이름에 단계가 없는 본체(3진수 판 loyal-6gb.gguf)
   for (const { rfilename, size } of list) {
-    if (!/\.gguf$/i.test(rfilename)) continue;
+    if (!/\.gguf$/i.test(rfilename) || wordsOf(rfilename.replace(/\.gguf$/i, '')).some((w) => HELPER_WORD.test(w) && !repoWords.has(w))) continue;
     const p = ggufNameParts(rfilename);
-    if (!p.tier || wordsOf(rfilename.replace(/\.gguf$/i, '')).some((w) => HELPER_WORD.test(w) && !repoWords.has(w))) continue;
+    if (!p.tier) {
+      if (p.parts === 1 && (!file || file === rfilename)) unnamed.push({ tier: p.stem, bytes: size + (table?.size || 0), names: [rfilename] });
+      continue;
+    }
     if (wanted !== null && (lettersOf(p.stem) !== wanted || (p.tier === ggufNameParts(file).tier && folderOf(rfilename) !== folderOf(file)))) continue;
     const key = [lettersOf(p.stem), p.tier, p.parts].join('|');
     if (!sets.has(key)) sets.set(key, { stem: lettersOf(p.stem), words: wordsOf(p.stem), tier: p.tier, parts: p.parts, files: new Map() });
@@ -3992,6 +3996,11 @@ function ggufFilesOf(repo, list, file) {
     if (files[s.tier]) continue;
     const parts = [...s.files].sort((a, b) => a[0] - b[0]).map(([, f]) => f);
     files[s.tier] = { bytes: sizeOf(s) + (table?.size || 0), names: parts.map((f) => f.rfilename), ...(table && { tableBytes: table.size }) };
+  }
+  // 그런 파일이 하나뿐일 때만 그것이 본체다. 몇 비트인지 모르므로(anyBits) 원본과 견줄 때는 파라미터 수를 본다.
+  if (!Object.keys(files).length && unnamed.length === 1) {
+    const [{ tier, bytes, names }] = unnamed;
+    files[tier] = { bytes, names, anyBits: true, ...(table && { tableBytes: table.size }) };
   }
   return files;
 }
@@ -4030,7 +4039,7 @@ export function hfBuilds(metadata, config, { gguf = false, file = null } = {}) {
 }
 
 // 단계 고르기 — 말이 없으면 Q4_K_M(Ollama·llama.cpp -hf의 기본값), 그 이름이 없고 UD- 판만 있으면 그것, 그것도 없으면 4비트에 가장 가까운 큰 파일.
-const tierBits = (tier) => Number(/^(?:UD-)?(?:F|BF|FP)(\d+)$/.exec(tier)?.[1] || /(\d)/.exec(tier)?.[1] || 4);
+const tierBits = (tier) => Number(/^(?:UD-)?(?:F|BF|FP)(\d+)$/.exec(tier)?.[1] || /^([\d.]+)BPW$/.exec(tier)?.[1] || /(\d)/.exec(tier)?.[1] || 4);
 export function pickHfBuild(files, want) {
   const names = Object.keys(files);
   const has = (tier) => names.find((n) => n.toUpperCase() === tier);
@@ -4110,11 +4119,15 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   // 입력층 표를 따로 둔 저장소는 표가 없는 파일의 수가 읽힌다(agentionai/Qwen3.8-Flash-Next-Gyro-GGUF) — 표를 뺀 원본과 견준다
   const withoutTable = origin.pleParams ? params - origin.pleParams * 1e9 : 0;
   const tableApart = withoutTable > 0 && builds.paramCount >= withoutTable * 0.9 && builds.paramCount <= withoutTable * 1.02;
-  if (builds.paramCount >= params / 2 && !tableApart && !(builds.paramCount >= params * 0.75 && builds.paramCount <= most)) throw mismatch('its parameter count differs');
+  const sameCount = tableApart || (builds.paramCount >= params * 0.75 && builds.paramCount <= most);
+  if (builds.paramCount >= params / 2 && !sameCount) throw mismatch('its parameter count differs');
   const layers = source?.num_hidden_layers || origin.layerCount / (origin.layerLoops || 1);
   if ((builds.shape?.layers && builds.shape.layers !== layers) || (builds.shape?.hidden && hidden && builds.shape.hidden !== hidden)) throw mismatch('its layers differ');
   const all = Object.entries(builds.files);
-  const files = Object.fromEntries(all.filter(([tier, f]) => plausibleFile(tier, f.bytes, params, (origin.pleParams || 0) * 1e9, fp4)).map(([tier, f]) => [tier, { ...f }]));
+  if (all.some(([, f]) => f.anyBits) && !sameCount) throw mismatch('its file name does not say how it is compressed, and its parameter count is not known to be the same');
+  const fits = ([tier, f]) => (f.anyBits ? f.bytes * 8 >= params * 0.75 && f.bytes * 8 <= most * 17 // 1비트 ~ 16비트
+    : plausibleFile(tier, f.bytes, params, (origin.pleParams || 0) * 1e9, fp4));
+  const files = Object.fromEntries(all.filter(fits).map(([tier, f]) => [tier, { ...f }]));
   if (Object.keys(files).length * 2 < all.length) throw mismatch('its file sizes differ'); // 섞여 든 파일 한둘은 빼고 답하지만, 절반이 안 맞으면 다른 모델이다
   return {
     ...rowAs(origin, id),

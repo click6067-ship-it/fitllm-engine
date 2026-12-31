@@ -163,7 +163,7 @@ async function readCheckpoint({ bounded, get }, { metadata, revision, root }) {
     : null;
   const safetensorsTotal = metadata?.safetensors?.total ?? null;
   if (!safetensorsParameters && !totalSize) {
-    throw new Error('Hugging Face model size is unavailable; refusing to guess');
+    throw Object.assign(new Error('Hugging Face model size is unavailable; refusing to guess'), { noSize: true });
   }
   return { totalSize, parameterEvidence: safetensorsParameters ? { revision, safetensorsParameters, safetensorsTotal } : null };
 }
@@ -188,8 +188,13 @@ function ownStructure({ metadata, revision }, config, builds) {
   return { id: metadata.id, revision, config: plain, totalSize: params * 2, parameterEvidence: { revision, safetensorsParameters: { BF16: params }, safetensorsTotal: params } };
 }
 
+const finetuneOf = (metadata) => {
+  const ids = [...new Set((metadata.tags || []).map((t) => /^base_model:finetune:(.+)$/.exec(t)?.[1]).filter(Boolean))];
+  return ids.length === 1 && parseHfId(ids[0]) === ids[0] ? ids[0] : null; // 둘을 섞은 판은 어느 쪽 구조인지 모른다
+};
+
 // 양자화 저장소의 구조가 어디서 오는가 → { baseId, base }. 목록에 있는 모델이면 base는 null, 아니면 읽어 온 원본.
-// 원본이 또 다른 양자화 저장소면 그 원본까지 따라간다. 서로를 가리키거나 끝이 없으면 구조를 모르는 것이다.
+// 원본이 또 다른 양자화 저장소거나 크기를 읽을 수 없는 개조판이면 그 원본까지 따라간다. 서로를 가리키거나 끝이 없으면 구조를 모르는 것이다.
 async function structureOf(hf, id, seen) {
   if (inCatalog(id)) return { baseId: id, base: null };
   if (seen.has(id.toLowerCase()) || seen.size > MAX_ORIGIN_HOPS) throw noOrigin(id);
@@ -198,8 +203,15 @@ async function structureOf(hf, id, seen) {
   let builds = hfBuilds(repo.metadata, null);
   const config = builds ? null : await readConfig(hf, repo.root);
   builds ||= hfBuilds(repo.metadata, config);
-  if (!builds) return { baseId: id, base: { id, revision: repo.revision, config, ...await readCheckpoint(hf, repo) } };
-  return structureBehind(hf, repo, config, builds, seen);
+  if (builds) return structureBehind(hf, repo, config, builds, seen);
+  try {
+    return { baseId: id, base: { id, revision: repo.revision, config, ...await readCheckpoint(hf, repo) } };
+  } catch (error) {
+    const next = error.noSize ? finetuneOf(repo.metadata) : null;
+    if (!next) throw error;
+    const text = config.text_config || config;
+    return { ...await structureOf(hf, next, seen), shape: { layers: text.num_hidden_layers, hidden: text.hidden_size } }; // 층을 덜어 낸 판이면 여기서 걸린다
+  }
 }
 async function structureBehind(hf, repo, config, builds, seen) {
   const { id } = repo.metadata;
@@ -238,8 +250,8 @@ export async function fetchHfModel(input, { fetchImpl = globalThis.fetch, timeou
     tier = Object.keys(builds.files).find((t) => builds.files[t].names.includes(file));
     if (!tier) throw coded('not_main_file', `${file.split('/').pop()} is not the model itself (it is an image encoder, a draft model or another helper file)`);
   }
-  const { baseId, base } = await structureBehind(hf, repo, config, builds, new Set([id.toLowerCase()]));
-  return { id, tier, revision: repo.revision, builds: { ...builds, baseId }, base };
+  const { baseId, base, shape } = await structureBehind(hf, repo, config, builds, new Set([id.toLowerCase()]));
+  return { id, tier, revision: repo.revision, builds: { ...builds, baseId, ...(shape && { shape }) }, base };
 }
 
 // 카드 밖에 놓이는 표(per_layer_token_embd)의 바이트를 파일 머리글에서 읽는다. 표의 정밀도는 배포자마다 달라(4.5~8.5비트) 추정하지 않는다.

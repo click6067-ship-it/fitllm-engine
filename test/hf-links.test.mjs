@@ -379,6 +379,61 @@ test('가져오기: 목록에 없는 원본은 그 모델의 config를 같은 �
   close(calcParamMemory(model, 4.8944, card('RTX 4090')).totalGB, 4_920_739_232 / GIB);
 });
 
+// 3진수처럼 새로 나온 압축 판은 파일 이름에 단계가 없다 — 2026-12-31 인기 목록 상위 두 저장소가 "그 파일은 모델이 아니다"로 거절됐다.
+test('단계 이름이 없는 파일: 본체가 그것 하나거나 콕 집은 링크면 그 파일로 답하고, 파라미터 수로 원본과 견준다', async () => {
+  const id = 'LoyalAI/loyal-6gb'; // Qwen3.8-27B의 3진수 판 · 6,161,190,240 B · 268억 9,599만 8,464개(비전·MTP를 뺀 본체)
+  const bytes = repos[id].siblings[0].size;
+  for (const input of [id, `https://huggingface.co/${id}/blob/main/loyal-6gb.gguf`]) {
+    const model = modelFromHfRepo(await fetchHfModel(input, fakeHf()));
+    assert.deepEqual([model.builds.baseId, Object.keys(model.builds.files)], ['Qwen/Qwen3.8-27B', ['loyal-6gb']], input);
+    const build = hfBuildFor(model, null, card('RTX 3060 12GB'));
+    assert.deepEqual([build.tier, build.bytes], ['loyal-6gb', bytes]);
+    const s = simulate(model, card('RTX 3060 12GB'), 8192, { weightBpw: build.weightBpw, kvBits: 16 });
+    close(s.param, bytes / GIB);
+    assert.equal(s.kv, simulate(row('Qwen 3.8 27B'), card('RTX 3060 12GB'), 8192, { weightBpw: 4.8944, kvBits: 16 }).kv); // 구조는 원본 그대로다
+    assert.throws(() => hfBuildFor(model, 'Q4_K_M', card('RTX 4090')), /no Q4_K_M file in LoyalAI\/loyal-6gb — it has: loyal-6gb/);
+  }
+  const lone = (patch) => modelFromHfRepo({ id, builds: buildsOf(id, patch) });
+  const file = (rfilename, size) => ({ rfilename, size });
+  // 몇 비트인지 이름이 말해 주지 않으므로 파라미터 수가 유일한 근거다
+  assert.throws(() => lone({ gguf: { total: 14e9 } }), code('base_mismatch')); // 절반만 남긴 판
+  assert.throws(() => lone({ gguf: undefined }), code('base_mismatch'));
+  assert.throws(() => lone({ siblings: [file('loyal-6gb.gguf', 90e9)] }), code('base_mismatch')); // 16비트보다 크다
+  // 이름 없는 파일이 둘이면 고르지 않는다. 콕 집으면 그것이다. 단계 이름이 있는 파일이 있으면 그쪽이 본체다.
+  const two = { siblings: [file('loyal-6gb.gguf', bytes), file('loyal-7gb.gguf', 7.4e9)] };
+  assert.throws(() => lone(two), code('no_main_file'));
+  const picked = modelFromHfRepo(await fetchHfModel(`https://huggingface.co/${id}/resolve/main/loyal-7gb.gguf`, fakeHf({ [id]: { ...repos[id], ...two } })));
+  assert.deepEqual(Object.values(picked.builds.files).map((f) => f.bytes), [7.4e9]);
+  assert.deepEqual(Object.keys(lone({ siblings: [file('loyal-6gb.gguf', bytes), file('Loyal-Q4_K_M.gguf', 16.5e9)] }).builds.files), ['Q4_K_M']);
+  // 보조 파일은 하나뿐이어도 본체가 아니다
+  assert.throws(() => lone({ siblings: [file('mmproj-loyal.gguf', 9e8)] }), code('no_main_file'));
+  await assert.rejects(fetchHfModel(`https://huggingface.co/${id}/blob/main/mmproj-loyal.gguf`, fakeHf({ [id]: { ...repos[id], siblings: [...repos[id].siblings, file('mmproj-loyal.gguf', 9e8)] } })), code('not_main_file'));
+});
+
+test("비트 수를 '3.1bpw'처럼 적은 파일도 단계다", async () => {
+  const id = 'oracomputing/Muse-Glimmer-1.5-30B-Ora-GGUF';
+  const model = modelFromHfRepo(await fetchHfModel(id, fakeHf()));
+  const size = (name) => repos[id].siblings.find((f) => f.rfilename.endsWith(name)).size;
+  assert.deepEqual(Object.fromEntries(Object.entries(model.builds.files).map(([t, f]) => [t, f.bytes])), { '3.1BPW': size('3.1bpw.gguf'), '2.5BPW': size('2.5bpw.gguf') });
+  assert.equal(pickHfBuild(model.builds.files, null), '3.1BPW'); // 4비트에 가까운 쪽
+  assert.equal(hfBuildFor(model, '2.5bpw', card('RTX 3080 10GB')).bytes, size('2.5bpw.gguf'));
+  assert.equal(parseHfRef(`https://huggingface.co/${id}/blob/main/Muse-Glimmer-1.5-30B-Ora-2.5bpw.gguf`).tier, '2.5BPW');
+});
+
+test('가져오기: 원본이 크기를 읽을 수 없는 개조판이면 그 개조판의 원본까지 따라간다', async () => {
+  const id = 'LoyalAI/Loyal-Puli-1.5-30B-GGUF'; // 원본 Loyal-Puli-1.5-30B는 .st 조각뿐이고, Muse-Glimmer-1.5-30B를 고친 것이라고 적혀 있다
+  const model = modelFromHfRepo(await fetchHfModel(id, fakeHf()));
+  assert.deepEqual([model.builds.baseId, model.layerCount], ['meta-models/Muse-Glimmer-1.5-30B', row('Muse-Glimmer-1.5-30B').layerCount]);
+  assert.equal(hfBuildFor(model, 'TQ1_G', card('RTX 4060')).bytes, repos[id].siblings.find((f) => f.rfilename.includes('TQ1_G')).size);
+  const base = 'LoyalAI/Loyal-Puli-1.5-30B';
+  const without = (tags) => fakeHf({ [base]: { ...repos[base], tags } });
+  await assert.rejects(fetchHfModel(id, without([])), code('base_model_unread')); // 원본을 적지 않은 개조판
+  await assert.rejects(fetchHfModel(id, without(['base_model:finetune:meta-models/Muse-Glimmer-1.5-30B', 'base_model:finetune:Qwen/Qwen3.8-27B'])), code('base_model_unread')); // 둘을 섞은 판
+  await assert.rejects(fetchHfModel(id, without([`base_model:finetune:${base}`])), code('no_base_model')); // 자기 자신
+  const pruned = structuredClone(repos[base]); pruned.config.text_config.num_hidden_layers = 40; // 층을 덜어 낸 개조판
+  await assert.rejects(async () => modelFromHfRepo(await fetchHfModel(id, fakeHf({ [base]: pruned }))), code('base_mismatch'));
+});
+
 test('가져오기: 원본을 적지 않은 저장소 — 같은 조직의 같은 이름, 어댑터 관계, 맥용이면 자기 config', async () => {
   const sha = 'c'.repeat(40);
   const config = { model_type: 'qwen3', architectures: ['Qwen3ForCausalLM'], hidden_size: 4096, num_hidden_layers: 36, num_attention_heads: 32, num_key_value_heads: 8, head_dim: 128, vocab_size: 151936, intermediate_size: 13312, max_position_embeddings: 262144, torch_dtype: 'bfloat16', tie_word_embeddings: false };
