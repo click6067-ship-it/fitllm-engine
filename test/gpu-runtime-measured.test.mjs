@@ -46,27 +46,24 @@ test('메모리 부족: Gemma 4 31B Q4_K_M · 64K · 16비트 캐시는 RTX 4090
   assert.equal(s.verdict, 'no', s.used.toFixed(2));
 });
 
-test('공개 실행 기록: 카드에 다 올려 돌린 220건 중 "안 맞음"은 파일 크기 차이로 설명되는 것만 남는다', () => {
+test('공개 실행 기록: 카드에 다 올려 돌린 220건 가운데 "안 맞음"이라고 하는 것은 하나도 없다', () => {
+  // 2.24.0은 19건, 2.25.0은 4건(Qwen 3.8 27B Q6_K — 가장 큰 공개 파일로 세던 때)을 틀렸다. 2.26.0부터 가장 많이 받는 파일로 센다.
   const full = open.rows.filter((r) => r[5] === 'full');
   assert.equal(full.length, 220);
-  const wrong = full.map(([gpu, model, quant, ctx, fileGiB]) => ({ gpu, model, quant, ctx, fileGiB, s: simulate(byName(model), card(gpu), ctx, { weightBpw: bpwOf(quant), kvBits: 16 }) })).filter((r) => r.s.verdict === 'no');
-  // 2.24.0은 19건, 2.25.0은 4건. 남는 행은 우리가 기준으로 삼는 가장 큰 공개 파일이 실제로 쓴 파일보다 1.5 GiB 넘게 큰 Qwen 3.8 27B Q6_K뿐이다.
-  assert.ok(wrong.length <= 4, wrong.map((r) => `${r.gpu} ${r.model} ${r.quant} ${r.ctx}`).join('; '));
-  for (const r of wrong) {
-    assert.equal(`${r.model} ${r.quant}`, 'Qwen 3.8 27B Q6_K');
-    assert.ok(r.s.param - r.fileGiB > 1.5, `${r.gpu}: file ${r.fileGiB} vs counted ${r.s.param.toFixed(2)}`);
-  }
+  const wrong = full.filter(([gpu, model, quant, ctx]) => simulate(byName(model), card(gpu), ctx, { weightBpw: bpwOf(quant), kvBits: 16 }).verdict === 'no');
+  assert.deepEqual(wrong, []);
 });
 
-test('공개 실행 기록: 전문가 층을 RAM에 둔 51건을 "넉넉"이라고 하지 않고, 4K 이상 문맥은 전부 "안 맞음"이다', () => {
+test('공개 실행 기록: 전문가 층을 RAM에 둔 51건을 "넉넉"이라고 하지 않고, 12GB 카드의 gpt-oss-20b(4K) 말고는 4K 이상 문맥이 전부 "안 맞음"이다', () => {
   const ram = open.rows.filter((r) => r[5] === 'experts-in-ram');
   assert.equal(ram.length, 51);
   for (const [gpu, model, quant, ctx] of ram) {
     const s = simulate(byName(model), card(gpu), ctx, { weightBpw: bpwOf(quant), kvBits: 16 });
-    // 원본에는 같은 구성을 카드에 다 올려 실패한 기록이 없다 — "다 올리면 안 들어간다"의 증거가 아니라 배포자의 선택이다. 특히 512토큰 행은
-    // (12GB 카드의 gpt-oss-20b 3건: 우리 답은 11.95 / 12 "빠듯" — #15789 로그로 더하면 10,949 + 398 + CUDA 약 394 MiB).
+    // 원본에는 같은 구성을 카드에 다 올려 실패한 기록이 없다 — "다 올리면 안 들어간다"의 증거가 아니라 배포자의 선택이다. 특히 12GB 카드의
+    // gpt-oss-20b 6건은 다 올려도 들어간다: 공식 파일로 문맥 4,608에 11.89 / 12 "빠듯"이고, 실제 로그(#15789)의 합도 10,949 + 398 + CUDA 약 394 = 11,741 MiB다.
     assert.notEqual(s.verdict, 'yes', `${gpu} ${model} ${quant} ${ctx}: ${s.used.toFixed(2)} of ${s.memoryGB}`);
-    if (ctx > 512) assert.equal(s.verdict, 'no', `${gpu} ${model} ${quant} ${ctx}: ${s.used.toFixed(2)} of ${s.memoryGB}`);
+    if (model === 'gpt-oss-20b' && s.memoryGB === 12 && ctx <= 4608) assert.equal(s.verdict, 'tight', `${gpu} ${ctx}: ${s.used.toFixed(2)}`);
+    else if (ctx > 512) assert.equal(s.verdict, 'no', `${gpu} ${model} ${quant} ${ctx}: ${s.used.toFixed(2)} of ${s.memoryGB}`);
   }
 });
 
@@ -157,14 +154,14 @@ test('손계산: 8비트·4비트 캐시는 블록 스케일까지 센다 — Q8
   }
 });
 
-test('손계산: 문맥은 256칸 단위로 올려 잡는다 — Gemma 4 31B Q8_0 · 513토큰은 32GB 카드를 넘는다', () => {
-  // llama-context.cpp: cparams.n_ctx = GGML_PAD(cparams.n_ctx, 256) → 768칸. 빠진 255칸 × 901,120 B = 219.14 MiB
-  const q = { weightBpw: bpwOf('Q8_0'), kvBits: 16 };
-  const at = (ctx) => simulate(byName('Gemma 4 31b'), card('RTX 5090'), ctx, q);
-  assert.equal(at(512).verdict, 'tight', at(512).used.toFixed(3));
-  assert.equal(at(513).verdict, 'no', at(513).used.toFixed(3));
-  near(at(513).used - at(512).used, 256 * (901120 + 1024) / GiB, 1e-9, 'one more block of 256 cells');
-  assert.equal(at(513).used, at(768).used);
+test('손계산: 문맥은 256칸 단위로 올려 잡는다 — Gemma 4 31B Q5_K_M · 18,945토큰은 24GB 카드를 넘는다', () => {
+  // llama-context.cpp: cparams.n_ctx = GGML_PAD(cparams.n_ctx, 256) → 18,944(74묶음) 다음은 19,200칸. 창(1,024)보다 긴 문맥에서는 풀어텐션 10층만 늘어 칸마다 81,920 B다
+  const q = { weightBpw: bpwOf('Q5_K_M'), kvBits: 16 };
+  const at = (ctx) => simulate(byName('Gemma 4 31b'), card('RTX 4090'), ctx, q);
+  assert.equal(at(18944).verdict, 'tight', at(18944).used.toFixed(3));
+  assert.equal(at(18945).verdict, 'no', at(18945).used.toFixed(3));
+  near(at(18945).used - at(18944).used, 256 * (10 * 2 * 8 * 256 * 2 + 1024) / GiB, 1e-9, 'one more block of 256 cells');
+  assert.equal(at(18945).used, at(19200).used);
   // 마스크도 같은 칸 수를 쓴다
   const ov = (ctx) => calcRuntimeOverhead(byName('Qwen 3.6 27B'), ctx, q, card('RTX 4090')).activationOverheadGB;
   assert.equal(ov(8193), ov(8448));
@@ -212,7 +209,9 @@ test('압축할 수 없는 캐시: 헤드 폭이 32의 배수가 아니면 llama
 test('512토큰보다 짧은 문맥은 배치도 그만큼 짧다 — 배치는 요청한 토큰 수로 줄고, 칸은 그 뒤에 256 단위로 올린다', () => {
   // llama-context.cpp: n_batch = min(n_ctx, n_batch), n_ubatch = min(n_batch, n_ubatch), 그다음 n_ctx = GGML_PAD(n_ctx, 256).
   // Qwen 3.6 27B: 어휘 248,320 · 폭 5,120 · 캐시 토큰당 64 KiB
-  const m = byName('Qwen 3.6 27B');
+  // 더 큰 공개 파일의 몫을 여유로 남기는 규칙은 public-files.test.mjs가 본다 — 여기서는 센 파일 하나만 둔다
+  const row = byName('Qwen 3.6 27B');
+  const m = { ...row, ggufFiles: { Q6_K: { counted: row.ggufFiles.Q6_K.counted } } };
   const q = { weightBpw: bpwOf('Q6_K'), kvBits: 16 };
   const ov = (ctx) => calcRuntimeOverhead(m, ctx, q, card('RTX 4090')).activationOverheadGB * GiB;
   const bytes = (batch, cells) => (248320 + 2 * 5120) * batch * 4 + 64 * MiB + cells * batch * 2;
@@ -220,7 +219,7 @@ test('512토큰보다 짧은 문맥은 배치도 그만큼 짧다 — 배치는 
     assert.equal(ov(ctx), bytes(batch, cells), `${ctx} tokens`);
   }
   // 판정과 최대 문맥도 같은 셈을 쓴다: 512칸 캐시(32 MiB)와 고정분을 뺀 자리를 토큰 하나 몫((어휘 + 2 × 폭) × 4 B + 마스크 512칸 × 2 B)으로 나눈다
-  const d = card('RTX 4090', 'linux-display');
+  const d = { ...card('RTX 4090', 'linux-display'), memoryGB: 21.83 }; // 답이 257과 512 사이에 오도록 고른 크기
   const s = simulate(m, d, 8192, q);
   const room = (d.memoryGB - d.reserveGB - s.param - s.linearState) * GiB - 32 * MiB - 64 * MiB;
   const most = Math.floor(room / ((248320 + 2 * 5120) * 4 + 512 * 2));

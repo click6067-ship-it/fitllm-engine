@@ -24,12 +24,27 @@ const byId = (id) => LOCAL_MODELS.find((m) => m.aliases?.includes(id));
 const byName = (name) => LOCAL_MODELS.find((m) => m.name === name);
 const bpwOf = (tier) => GPU_QUANTS.find((q) => q.tier === tier).bpw;
 const spread = (rle) => rle.flatMap(([bytes, n]) => Array(n).fill(bytes));
+// 머리글에서 읽은 파일 하나 → 본체의 전문가 층(real) · 전문가를 다 옮겨도 카드에 남는 몫(rest). 파일 끝에 초안용(MTP) 층이 붙어 있기도 한데, 켜지 않으면 올라가지 않는다
+// (llamacpp-own-numbers.test.mjs의 GLM-5.2·GLM-5.3-Flash) — Hy3만 늘 카드에 올린다(llamacpp-memory 픽스처: 카드 173,390 MiB = 초안용 층까지 전부).
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const partsOf = (f) => {
+  const real = spread(f.layerBytes);
+  const draft = sum(real.splice(expertLayers(byId(f.model)).layers.length));
+  const tied = f.model.startsWith('google/gemma'); // 출력층이 토큰 임베딩과 같은 텐서라 카드에도 있어야 한다
+  return { real, draft, rest: f.fileBytes - f.tableBytes - sum(real) - (f.model === 'tencent/Hy3' ? 0 : draft) - (tied ? 0 : f.tokenEmbeddingBytes) };
+};
 // 이 파일을 그 모델의 공식 구조에 붙인 것 — 붙여넣은 링크가 만드는 모델과 같다
 const Q4 = bpwOf('Q4_K_M');
 const withFile = (id, bytes, table, tier = 'Q4_K_M') => ({ ...byId(id), builds: { kind: 'gguf', baseId: id, files: { [tier]: { bytes, ...(table ? { tableBytes: table } : {}) } } } });
 
 test('구조: 전문가 층의 위치와 크기가 공개 GGUF 머리글과 같다', () => {
-  assert.ok(headers.length >= 40, `${headers.length} files`);
+  assert.ok(headers.length >= 190, `${headers.length} files`);
+  // 표에 적힌 전문가 모델의 파일(이름으로 물으면 세는 것 · 가장 큰 것 · 가장 작은 것)은 하나도 빠짐없이 머리글을 읽었다
+  for (const m of LOCAL_MODELS.filter((x) => x.experts && x.ggufFiles)) {
+    for (const [tier, listed] of Object.entries(m.ggufFiles)) {
+      for (const [repo, bytes] of Object.values(listed)) assert.ok(headers.some((f) => f.repo === repo && f.fileBytes === bytes), `${m.name} ${tier} ${repo}`);
+    }
+  }
   for (const f of headers) {
     const row = byId(f.model);
     const x = expertLayers(row);
@@ -38,9 +53,9 @@ test('구조: 전문가 층의 위치와 크기가 공개 GGUF 머리글과 같�
     // GGUF에는 초안용(MTP) 층이 맨 뒤에 하나 더 붙기도 한다 — 본체의 층만 견준다
     assert.deepEqual(x.layers, inFile.slice(0, x.layers.length), `${row.name} · ${f.repo} ${f.tier}`);
     assert.ok(inFile.length - x.layers.length <= 1, `${row.name}: ${inFile.length} layers in the file, ${x.layers.length} here`);
-    // 끝자리까지 같다. gpt-oss는 전문가마다 바이어스 셋, Gemma 4는 전문가마다 배율 하나가 더 있다
-    const extra = row.name.startsWith('gpt-oss') ? 3 * row.experts.count * row.experts.width : row.name.startsWith('Gemma 4') ? row.experts.count : 0;
-    for (const p of f.expertParams) assert.equal(p, x.paramsPerLayer + extra, `${row.name} · ${f.repo}`);
+    // 끝자리까지 같다. gpt-oss는 전문가마다 바이어스 셋, Gemma 4는 전문가마다 배율 하나, unsloth의 Inkling은 배율 둘이 더 있다
+    const extra = row.name.startsWith('gpt-oss') ? [3 * row.experts.count * row.experts.width] : row.name.startsWith('Gemma 4') ? [row.experts.count] : f.repo === 'unsloth/Inkling-2-Mini-GGUF' ? [0, 2 * row.experts.count] : [0];
+    assert.deepEqual(f.expertParams, extra.map((n) => x.paramsPerLayer + n), `${row.name} · ${f.repo}`);
   }
 });
 
@@ -66,75 +81,105 @@ test('구조: 처음 보는 계열이나 뜻을 모르는 배치는 읽지 않�
   }
 });
 
-test('붙여넣은 파일: 어떤 공개 파일에서 몇 층을 옮겨도, 카드에 남는 가중치와 RAM으로 간 전문가를 실제보다 작게 세지 않는다', () => {
+test('머리글을 읽지 못한 파일: 어떤 공개 파일에서 몇 층을 옮겨도, 카드에 남는 가중치와 RAM으로 간 전문가를 실제보다 작게 세지 않는다', () => {
   for (const f of headers) {
+    if (f.repo === 'poolside/Laguna-S-2.1-GGUF' && f.tier === 'Q4_K_M') continue; // 마지막 8개 층만 16비트인 파일 — 아래 시험이 따로 본다
     const tier = f.tier === 'F16' ? 'FP16' : 'Q4_K_M'; // 이름이 아니라 크기로 센다 — F16 파일만 나머지 텐서가 16비트다
     const model = withFile(f.model, f.fileBytes, f.tableBytes, tier);
     const n = expertLayers(model).layers.length;
-    const real = spread(f.layerBytes);
-    // 파일 끝에 초안용(MTP) 층이 붙어 있어도 켜지 않으면 카드에 올라가지 않는다(llamacpp-own-numbers.test.mjs의 GLM-5.2·GLM-5.3-Flash).
-    // 그 층의 전문가는 여기서 빼고, 카드에 올라가지 않는 나머지(그 층의 작은 텐서, 토크나이저가 든 머리글)는 64 MiB까지 봐준다
-    const draft = real.splice(n).reduce((sum, b) => sum + b, 0);
-    // 토큰 임베딩은 늘 RAM에 있다(출력층이 같은 텐서를 쓰는 Gemma만 카드에도 올린다)
-    const file = f.fileBytes - f.tableBytes - draft - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
-    let moved = 0;
-    for (let k = 1; k <= n; k++) {
+    const { real, draft, rest } = partsOf(f);
+    for (let k = 1, moved = 0; k <= n; k++) {
       moved += real[k - 1];
-      const stays = file - moved;
+      const stays = rest + sum(real) - moved;
       const s = simulateOffload(model, card('RTX 4090'), 8192, { weightBpw: bpwOf(tier), kvBits: 16 }, { layers: k });
+      assert.equal(s.upperBound, true);
+      // 카드에 올라가지 않는 나머지(초안용 층의 작은 텐서, 토크나이저가 든 머리글)는 64 MiB까지 봐준다
       assert.ok(s.cardWeightsGB * GiB + 64 * MiB >= stays, `${f.repo} ${f.tier}, ${k}/${n}: ${(s.cardWeightsGB).toFixed(2)} < real ${(stays / GiB).toFixed(2)} GiB`);
       assert.ok(s.ramWeightsGB * GiB >= moved, `${f.repo} ${f.tier}, ${k}/${n}: RAM ${s.ramWeightsGB.toFixed(2)} < real ${(moved / GiB).toFixed(2)} GiB`);
       // 다 옮기면 여유로 얹는 층이 없다 — 늘 RAM에 있는 토큰 임베딩까지 세야 상한이다(lmstudio-community의 Gemma 4 26B: 14.16이라 답했는데 14.66)
       if (k === n) assert.ok(s.ramWeightsGB * GiB >= moved + f.tokenEmbeddingBytes, `${f.repo} ${f.tier}: RAM ${s.ramWeightsGB.toFixed(2)} < experts + embedding ${((moved + f.tokenEmbeddingBytes) / GiB).toFixed(2)}`);
-      // 넉넉해도 한 층 + 전문가가 아닌 몫의 정밀도 차이까지다
-      const slack = draft + f.tokenEmbeddingBytes + Math.max(...real) + moved / k + (f.elements - expertLayers(model).paramsPerLayer * n) * (9.5 / 8);
+      // 넉넉해도 고르지 않은 몫(전체의 1/16 + 옮긴 만큼의 정밀도 차이)과 전문가가 아닌 몫의 상한까지다
+      const slack = draft + f.tokenEmbeddingBytes + (n / 16 + 1) * Math.max(...real) + moved / k + (f.elements - expertLayers(model).paramsPerLayer * n) * (17.1 / 8);
       assert.ok(s.cardWeightsGB * GiB <= stays + slack, `${f.repo} ${f.tier}, ${k}/${n}: too cautious by ${((s.cardWeightsGB * GiB - stays) / GiB).toFixed(2)} GiB`);
     }
   }
 });
 
-test('목록 모델: 권하는 배치(--n-cpu-moe)가 읽어 본 공개 파일 전부에서 카드에 들어가고, RAM도 옮긴 전문가보다 작게 세지 않는다', () => {
-  // 층마다 크기가 다르다: bartowski의 Nex-N2.5-Pro는 앞쪽 층이 커서 앞 15층이 평균 18층만큼이고, unsloth의 Qwen4는 앞 32층이 평균 30.6층만큼이다
+test('목록 모델: 세는 파일과 가장 큰 파일의 배치는 머리글의 층별 크기 그대로다', () => {
   let checked = 0;
-  for (const f of headers) {
-    const row = byId(f.model);
-    if (!row.ggufRamSplit?.[f.tier] || row.nativeFp4Params) continue; // 출시 4비트를 더 큰 정밀도로 다시 만든 파일(DeepSeek-V4-Pro)은 세는 대상이 아니다
-    const n = expertLayers(row).layers.length;
-    const real = spread(f.layerBytes);
-    const draft = real.splice(n).reduce((sum, b) => sum + b, 0);
-    const file = f.fileBytes - f.tableBytes - draft - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
-    for (let k = 1, moved = 0; k <= n; k++) {
-      moved += real[k - 1];
-      const s = simulateOffload(row, card('RTX 4090'), 8192, { weightBpw: bpwOf(f.tier), kvBits: 16 }, { layers: k });
-      assert.ok(s.cardWeightsGB * GiB + 64 * MiB >= file - moved, `${f.repo} ${f.tier}, ${k}/${n}: card ${s.cardWeightsGB.toFixed(2)} < real ${((file - moved) / GiB).toFixed(2)} GiB`);
-      assert.ok(s.ramWeightsGB * GiB + 64 * MiB >= moved, `${f.repo} ${f.tier}, ${k}/${n}: RAM ${s.ramWeightsGB.toFixed(2)} < real ${(moved / GiB).toFixed(2)} GiB`);
-      if (k === n) assert.ok(s.ramWeightsGB * GiB >= moved + f.tokenEmbeddingBytes, `${f.repo} ${f.tier}: RAM ${s.ramWeightsGB.toFixed(2)} < experts + embedding`);
-      checked++;
+  for (const m of LOCAL_MODELS.filter((x) => x.experts && x.ggufFiles)) {
+    for (const [tier, listed] of Object.entries(m.ggufFiles)) {
+      const q = { weightBpw: bpwOf(tier), kvBits: 16 };
+      for (const kind of ['counted', 'largest']) {
+        if (!listed[kind]) continue;
+        const f = headers.find((h) => h.repo === listed[kind][0] && h.fileBytes === listed[kind][1]);
+        const { real, rest } = partsOf(f);
+        const model = { ...m, ggufFiles: { [tier]: { counted: listed[kind] } }, ggufRamSplit: { [tier]: { counted: m.ggufRamSplit[tier][kind] } } };
+        for (let k = 1, moved = 0; k <= real.length; k++) {
+          moved += real[k - 1];
+          const s = simulateOffload(model, card('RTX 4090'), 8192, q, { layers: k });
+          assert.ok(!('upperBound' in s), `${m.name} ${tier}`);
+          assert.ok(Math.abs(s.cardWeightsGB * GiB - (rest + sum(real) - moved)) < 8, `${f.repo} ${tier}, ${k}: card ${s.cardWeightsGB.toFixed(2)}`);
+          assert.ok(Math.abs(s.ramWeightsGB * GiB - (moved + f.tokenEmbeddingBytes)) < 8, `${f.repo} ${tier}, ${k}: RAM ${s.ramWeightsGB.toFixed(2)}`);
+          checked++;
+        }
+      }
     }
   }
-  assert.ok(checked >= 1500, String(checked));
+  assert.ok(checked >= 7000, String(checked));
 });
 
-test('카드 전체: llama.cpp가 스스로 계산한 72개 배치보다 작게 답하지 않는다', () => {
+test('층마다 크기가 크게 다른 파일: poolside의 Laguna S 2.1 Q4_K_M은 마지막 8개 층만 16비트다 — 앞 39층을 옮겨도 카드에 36 GiB가 남는다', () => {
+  const m = byName('Laguna S 2.1');
+  const [repo, bytes] = m.ggufFiles.Q4_K_M.largest;
+  assert.equal(repo, 'poolside/Laguna-S-2.1-GGUF');
+  const big = { ...m, ggufFiles: { Q4_K_M: { counted: m.ggufFiles.Q4_K_M.largest } }, ggufRamSplit: { Q4_K_M: { counted: m.ggufRamSplit.Q4_K_M.largest } } };
+  const q = { weightBpw: Q4, kvBits: 16 };
+  const at = (k) => simulateOffload(big, card('RTX 4090'), 8192, q, { layers: k }).cardWeightsGB;
+  assert.ok(Math.abs(at(39) - at(47) - (8 * 4831838208) / GiB) < 1e-6, `${at(39)} − ${at(47)}`);
+  assert.ok(Math.abs(at(1) - at(39) - (38 * 1358954496) / GiB) < 1e-6, `${at(1)} − ${at(39)}`);
+  // 24 GB 카드에는 47층 가운데 거의 다 옮겨야 하고, 이름으로 물은 답(bartowski의 파일)은 그 사실을 따로 알려 준다
+  const s = simulateOffload(m, card('RTX 4090'), 8192, q, { systemRamGB: 64 });
+  assert.equal(s.verdict, 'yes');
+  assert.equal(s.largest.repo, repo);
+  assert.equal(s.largest.sizeGB, bytes / GiB);
+  assert.equal(s.largest.verdict, 'no');
+  assert.equal(s.largest.reason, 'ram');
+  assert.ok(s.largest.layers >= 44 && s.largest.ramNeededGB > 80, JSON.stringify(s.largest));
+});
+
+// llama.cpp에 준 파일의 머리글(픽스처의 파일 이름 → 저장소와 단계)
+const SPLIT_FILES = {
+  'Qwen/Qwen3.6-35B-A3B': ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 'Q4_K_M'], // 준 파일은 초안용 층이 없는 쪽이고, 본체의 텐서는 같다
+  'google/gemma-4-26B-A4B-it': ['unsloth/gemma-4-26B-A4B-it-GGUF', 'Q4_K_M'],
+  'openai/gpt-oss-120b': ['ggml-org/gpt-oss-120b-GGUF', 'Q4_K_M'],
+  'openai/gpt-oss-20b': ['ggml-org/gpt-oss-20b-GGUF', 'Q4_K_M'],
+  'deepseek-ai/DeepSeek-V4-Flash': ['unsloth/DeepSeek-V4-Flash-GGUF', 'UD-Q2_K_XL'],
+  'Qwen/Qwen4-35B-A3B': ['unsloth/Qwen4-35B-A3B-GGUF', 'Q4_K_M'],
+};
+test('카드와 RAM: llama.cpp가 스스로 계산한 72개 배치 — 가중치는 같고, 카드 전체는 작게 답하지 않는다', () => {
   assert.equal(splits.splits.length, 72);
+  let widest = 0;
   for (const [id, ctx, cpuMoe, onCard, inRam] of splits.splits) {
-    const whole = splits.splits.find((s) => s[0] === id && s[1] === 8192 && s[2] === 0);
-    const table = headers.find((h) => h.model === id && h.tableBytes)?.tableBytes || 0;
-    const model = withFile(id, (whole[3][0] + whole[4][0]) * MiB, table);
-    const x = expertLayers(model);
-    const k = x.layers.filter((i) => i < cpuMoe).length;
-    const llama = (onCard[0] + onCard[1] + onCard[2]) / 1024;
-    const s = k === 0
-      ? { cardUsedGB: simulate(model, card('RTX 4090'), ctx, { weightBpw: Q4, kvBits: 16 }).used }
-      : simulateOffload(model, card('RTX 4090'), ctx, { weightBpw: Q4, kvBits: 16 }, { layers: k });
-    const ours = s.cardUsedGB - card('RTX 4090').reserveGB;
-    const label = `${id} at ${ctx}, --n-cpu-moe ${cpuMoe}: ${ours.toFixed(2)} vs llama.cpp ${llama.toFixed(2)} GiB`;
-    assert.ok(ours >= llama, label);
-    assert.ok(ours <= llama * 1.03 + 4, label); // 넉넉해도 여기까지
-    // RAM: 옮긴 전문가 + 낱말 표(4 GiB가 넘으면 파일에서 읽지만 llama.cpp는 이 칸에 적는다). 토큰 임베딩(1.2 GiB까지)은 10 GB 여유 안에 있다
-    const ram = k && s.ramWeightsGB + (s.tableOnDiskGB || 0);
-    if (k) assert.ok(ram + 1.2 >= inRam[0] / 1024, `${label} · RAM ${ram.toFixed(2)} vs ${(inRam[0] / 1024).toFixed(2)}`);
+    const f = headers.find((h) => h.repo === SPLIT_FILES[id][0] && h.tier === SPLIT_FILES[id][1]);
+    const { real, rest } = partsOf(f);
+    const model = withFile(id, f.fileBytes, f.tableBytes);
+    model.builds.files.Q4_K_M.inputTableBytes = f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes;
+    model.builds.files.Q4_K_M.ramSplit = [rest, f.largestTensor, f.tokenEmbeddingBytes, real.flatMap((bytes) => [bytes, 1])];
+    const k = expertLayers(model).layers.filter((i) => i < cpuMoe).length;
+    if (k === 0) continue; // 다 올린 배치는 input-table.test.mjs가 본다
+    const s = simulateOffload(model, card('RTX 4090'), ctx, { weightBpw: Q4, kvBits: 16 }, { layers: k });
+    const label = `${id} at ${ctx}, --n-cpu-moe ${cpuMoe}`;
+    const weights = s.cardWeightsGB * 1024 - onCard[0];
+    assert.ok(weights >= -1 && weights <= 64, `${label}: card weights ${weights.toFixed(0)} MiB off`); // 토크나이저가 든 머리글과 초안용 층의 작은 텐서만큼 넉넉하다
+    const ram = (s.ramWeightsGB + (s.tableOnDiskGB || 0)) * 1024 - inRam[0]; // 낱말 표는 4 GiB가 넘으면 파일에서 읽지만 llama.cpp는 이 칸에 적는다
+    assert.ok(Math.abs(ram) <= 2, `${label}: RAM ${ram.toFixed(0)} MiB off`);
+    const over = s.cardUsedGB - card('RTX 4090').reserveGB - sum(onCard) / 1024;
+    assert.ok(over >= 0, `${label}: ${over.toFixed(2)} GiB below llama.cpp`);
+    widest = Math.max(widest, over);
   }
+  // 가장 넉넉한 것은 DeepSeek-V4-Flash에서 한 층만 옮길 때다 — 복사하는 자리를 늘 텐서 둘로 본다. 그 밖에는 0.75 GiB 안이다
+  assert.ok(widest < 1.25, `${widest.toFixed(2)} GiB above llama.cpp`);
 });
 
 test('실행: 전문가를 RAM에 두고 실제로 끝까지 돈 51건을 "안 돌아감"이라고 하지 않는다 (RAM 크기는 보고에 없어 64 GB로 묻는다)', () => {
@@ -146,7 +191,7 @@ test('실행: 전문가를 RAM에 두고 실제로 끝까지 돈 51건을 "안 �
     const s = simulateOffload(byName(name), device, ctx, q, { systemRamGB: 64 });
     if (s === null) { assert.notEqual(simulate(byName(name), device, ctx, q).verdict, 'no', `${gpu} ${name} ${ctx}`); onCard++; } else assert.equal(s.verdict, 'yes', `${gpu} ${name} ${ctx}: ${JSON.stringify(s)}`);
   }
-  assert.equal(onCard, 3); // 카드만으로 들어가는 것 — README가 나눠 적는다
+  assert.equal(onCard, 6); // 카드만으로도 들어간다고 답하는 것(12 GB 카드 세 종의 gpt-oss-20b, 512와 4,608 토큰: "빠듯") — README가 나눠 적는다
 });
 
 test('llama.cpp 저자의 gpt-oss 안내와 어긋나지 않는다', () => {
@@ -164,26 +209,32 @@ test('llama.cpp 저자의 gpt-oss 안내와 어긋나지 않는다', () => {
 
 test('손계산: RTX 4090 한 장과 gpt-oss-120b, 문맥 8K', () => {
   const s = simulateOffload(byName('gpt-oss-120b'), card('RTX 4090'), 8192, { weightBpw: Q4, kvBits: 16 }, { systemRamGB: 64 });
-  const whole = simulate(byName('gpt-oss-120b'), card('RTX 4090'), 8192, { weightBpw: Q4, kvBits: 16 });
-  // 전문가 한 층 = 128 × 3 × 2880 × 2880 = 3,185,049,600개. 전문가가 아닌 몫 = 체크포인트 116,829,156,672개 − 36층
-  const layer = 3185049600;
-  assert.equal(expertLayers(byName('gpt-oss-120b')).paramsPerLayer, layer);
-  // 카드에 남는 몫 = unsloth Q4_K_M 62,768,723,552 B − 토큰 임베딩 398,154,240 B − 전문가 1,696,481,280 × 36층
-  const others = 62768723552 - 398154240 - 1696481280 * 36;
-  assert.equal(others, 1297243232);
-  const average = (whole.param * GiB - others) / 36;
-  const k = s.layers;
-  assert.ok(Math.abs(s.cardWeightsGB - (whole.param - (k - 1) * average / GiB)) < 1e-9);
+  // 전문가 한 층 = 128 × 3 × 2880 × 2880 = 3,185,049,600개 → 출시 4비트로 1,696,481,280 B
+  assert.equal(expertLayers(byName('gpt-oss-120b')).paramsPerLayer, 3185049600);
+  // 카드에 남는 몫 = 공식 파일(ggml-org) 63,387,346,208 B − 토큰 임베딩 615,329,280 B − 전문가 1,696,481,280 × 36층
+  const layer = 1696481280;
+  const others = 63387346208 - 615329280 - layer * 36;
+  assert.equal(others, 1698690848);
   // 카드에는 옮긴 층의 전문가 텐서가 둘까지(한 층의 2/3) 잠깐 올라온다: 텐서 둘 + 전문가 4개 × 텐서 3개 × 배치 512 × 폭 2880 × 4바이트 + 여유 64 MiB.
   // 마스크 8 MiB(8192 × 512 × 2), 캐시 315 MiB(llama.cpp가 이 문맥에서 잡는 값), 카드 예약 0.6 GiB
-  const copy = (1696481280 + 564019200) / 2 + 4 * 3 * 512 * 2880 * 4 + 64 * MiB; // 가장 큰 층과 가장 큰 텐서의 평균 = 텐서 둘
-  const expected = s.cardWeightsGB + (copy + 8 * MiB + 315 * MiB) / GiB + 0.6;
-  assert.ok(Math.abs(s.cardUsedGB - expected) < 0.002, `${s.cardUsedGB} vs ${expected}`);
-  assert.ok(s.cardUsedGB <= 24 && s.cardUsedGB > 24 - 1.6, '한 층만 덜 옮겨도 넘치는 가장 작은 수');
+  const copy = (layer + 564019200) / 2 + 4 * 3 * 512 * 2880 * 4 + 64 * MiB; // 한 층과 가장 큰 텐서의 평균 = 텐서 둘
+  const used = (k) => (others + (36 - k) * layer + copy + 8 * MiB + 315 * MiB) / GiB + 0.6;
+  const k = [...Array(37).keys()].slice(1).find((n) => used(n) <= 24); // 들어가는 가장 작은 수
+  assert.equal(k, 24);
+  assert.equal(s.layers, k);
   assert.equal(s.cpuMoe, k);
+  assert.ok(Math.abs(s.cardWeightsGB - (others + (36 - k) * layer) / GiB) < 1e-9);
+  assert.ok(Math.abs(s.cardUsedGB - used(k)) < 0.002, `${s.cardUsedGB} vs ${used(k)}`);
+  // RAM = 옮긴 24층 + 늘 RAM에 있는 토큰 임베딩, 거기에 시스템 몫 10 GB
+  assert.ok(Math.abs(s.ramWeightsGB - (k * layer + 615329280) / GiB) < 1e-9);
   assert.equal(s.ramReserveGB, 10);
   assert.ok(Math.abs(s.ramNeededGB - (s.ramWeightsGB + 10)) < 1e-9);
   assert.equal(s.verdict, 'yes');
+  // 같은 이름의 가장 큰 파일(Ollama, 65,369,800,832 B)은 나머지 텐서가 16비트다: 카드에 3,138,207,872 B가 남아 1.34 GiB를 더 쓰고, 같은 24층으로 겨우 들어간다
+  const { largest } = s;
+  assert.deepEqual([largest.repo, largest.layers, largest.verdict], ['ollama.com/library/gpt-oss:120b', 24, 'yes']);
+  assert.ok(Math.abs(largest.cardUsedGB - s.cardUsedGB - (3138207872 - others) / GiB) < 1e-6);
+  assert.ok(Math.abs(largest.ramNeededGB - s.ramNeededGB - (1158266880 - 615329280) / GiB) < 1e-6);
 });
 
 test('RAM이 모자라면 안 돌아간다고 하고, 까닭을 나눠 말한다', () => {
@@ -220,37 +271,33 @@ test('계산하지 않는 경우: 카드만으로 들어감 · 전문가 없는 
   assert.equal(simulateOffload(byName('Qwen 3.8 2.4T-A95B'), gpuDevice(spark), 8192, q), null);
 });
 
-test('카드에 남는 몫과 한 번에 복사하는 몫은 읽은 공개 파일 가운데 가장 큰 값이다 — 모양이 같은 행은 함께 쓴다', () => {
-  const shape = (m) => JSON.stringify([m.hiddenSize, m.experts.count, m.experts.width, m.experts.others]);
-  const largest = {};
-  for (const f of headers) {
-    const row = byId(f.model);
-    const tied = f.model.startsWith('google/gemma'); // 출력층이 토큰 임베딩과 같은 텐서라 카드에 있어야 한다
-    const rest = f.fileBytes - f.tableBytes - spread(f.layerBytes).reduce((sum, b) => sum + b, 0) - (tied ? 0 : f.tokenEmbeddingBytes);
-    const main = spread(f.layerBytes).slice(0, expertLayers(row).layers.length);
-    const pair = row.experts.parts === 2 ? Math.max(...main) : Math.floor((Math.max(...main) + f.largestTensor) / 2);
-    const inRam = main.reduce((sum, b) => sum + b, 0) + f.tokenEmbeddingBytes;
-    const key = `${shape(row)} ${f.tier}`;
-    largest[key] = [rest, pair, inRam].map((bytes, i) => Math.max(largest[key]?.[i] || 0, bytes));
-  }
-  let stored = 0;
-  for (const m of LOCAL_MODELS.filter((x) => x.ggufRamSplit)) {
-    for (const [tier, stored3] of Object.entries(m.ggufRamSplit)) {
-      const [bytes] = stored3;
-      // DeepSeek-V4-Pro는 출시 4비트를 더 큰 정밀도로 다시 만든 파일만 읽었다 — RAM 몫은 출시 크기로 센다
-      assert.deepEqual(stored3, largest[`${shape(m)} ${tier}`].slice(0, m.name === 'DeepSeek-V4-Pro' ? 2 : 3), `${m.name} ${tier}`);
-      assert.ok(bytes * 8 <= m.experts.others * 9.5, `${m.name} ${tier}: ${((bytes * 8) / m.experts.others).toFixed(2)} bits`); // 모르는 단계에 쓰는 상한이 이것보다 작지 않다
-      stored++;
+test('층별 크기는 세는 파일마다 있고, 파일을 모르는 단계에 쓰는 상한은 읽은 모든 파일에서 성립한다', () => {
+  for (const m of LOCAL_MODELS.filter((x) => x.experts)) {
+    for (const [tier, listed] of Object.entries(m.ggufFiles || {})) {
+      for (const kind of ['counted', 'largest']) assert.equal(Boolean(m.ggufRamSplit?.[tier]?.[kind]), Boolean(listed[kind]), `${m.name} ${tier} ${kind}`);
     }
   }
-  assert.ok(stored >= 30, String(stored));
-  // 상한 9.5비트는 읽은 모든 파일에서 성립한다(F16 파일만 16비트)
-  for (const f of headers.filter((h) => h.tier !== 'F16')) {
+  // K-quant 9.5비트, 16비트 파일 17.1비트. 빼는 것은 출시 4비트 전문가를 그대로 두고 나머지를 16비트로 둔 gpt-oss · NemoChonk 파일뿐이다(이름으로 물으면 어느 단계든 파일을 안다)
+  const seen = { K: 0, F16: 0 };
+  for (const f of headers) {
     const m = byId(f.model);
-    const draft = spread(f.layerBytes).slice(expertLayers(m).layers.length);
-    const rest = f.fileBytes - f.tableBytes - spread(f.layerBytes).reduce((sum, b) => sum + b, 0) - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
-    if (!draft.length) assert.ok(rest * 8 <= m.experts.others * 9.5, `${f.repo} ${f.tier}: ${((rest * 8) / m.experts.others).toFixed(2)} bits`);
+    const { rest, draft } = partsOf(f);
+    if (draft) continue; // 초안용 층의 작은 텐서가 함께 들어 있다
+    const bits = (rest * 8) / m.experts.others;
+    if (f.tier === 'F16') { assert.ok(bits <= 17.1, `${f.repo} F16: ${bits.toFixed(2)} bits`); seen.F16++; }
+    else if (!m.ggufFiles?.Q8_0 || !m.nativeFp4Params) { assert.ok(bits <= 9.5, `${f.repo} ${f.tier}: ${bits.toFixed(2)} bits`); seen.K++; }
   }
+  assert.ok(seen.K > 100 && seen.F16 > 12, JSON.stringify(seen));
+});
+
+test('파일을 모르는 16비트 단계도 읽은 파일보다 작게 세지 않는다 — 나머지 텐서의 일부를 32비트로 두는 파일이 있다', () => {
+  // Serveurperso의 Hy4.1-flash BF16: 전문가가 아닌 몫 13.18 GiB = 17.08비트
+  const f = headers.find((h) => h.repo === 'Serveurperso/Hy4.1-flash-GGUF' && h.tier === 'F16');
+  const model = { ...byId(f.model), ggufRamSplit: undefined };
+  const n = expertLayers(model).layers.length;
+  const s = simulateOffload(model, card('RTX PRO 6000 Blackwell'), 8192, { weightBpw: bpwOf('FP16'), kvBits: 16 }, { layers: n });
+  const rest = f.fileBytes - f.tableBytes - f.tokenEmbeddingBytes - spread(f.layerBytes).reduce((sum, b) => sum + b, 0);
+  assert.ok(s.cardWeightsGB * GiB >= rest, `${s.cardWeightsGB.toFixed(2)} < ${(rest / GiB).toFixed(2)} GiB`);
 });
 
 const BIN = new URL('../bin/fitllm.mjs', import.meta.url).pathname;

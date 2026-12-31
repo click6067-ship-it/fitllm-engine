@@ -6,6 +6,7 @@ import { fetchFileFacts, fetchHfModel } from './hf-model.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { buildExplanation } from './explain.mjs';
 import { readMacFlag } from './mac-flag.mjs';
+import { readFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
@@ -19,10 +20,14 @@ process.on('uncaughtException', (error) => {
   process.exit(2);
 });
 
-const argv = process.argv.slice(2);
+const FLAGS_WITH_VALUE = ['--gpu', '--mac', '--system-ram', '--quant', '--ctx', '--kv', '--count', '--measured', '--kind', '--unit', '--runtime'];
+const FLAGS = [...FLAGS_WITH_VALUE, '--detect', '--top', '--json', '--why', '--list', '--from-ollama', '--help', '--version'];
+const argv = process.argv.slice(2).flatMap((a) => { // --ctx=32768은 --ctx 32768과 같다
+  const [, name, value] = /^(--[a-z-]+)=(.*)$/s.exec(a) || [];
+  return [...FLAGS_WITH_VALUE, '--top'].includes(name) ? [name, value] : [a === '-h' ? '--help' : a];
+});
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const has = (name) => argv.includes(name);
-const FLAGS_WITH_VALUE = ['--gpu', '--mac', '--system-ram', '--quant', '--ctx', '--kv', '--count', '--measured', '--kind', '--unit', '--runtime'];
 const positional = argv.filter((a, i) => !a.startsWith('--') && !FLAGS_WITH_VALUE.includes(argv[i - 1]));
 
 const HELP = `fitllm — will this LLM fit your hardware? (open engine: github.com/click6067-ship-it/fitllm-engine)
@@ -48,9 +53,17 @@ options:
   --system-ram GB  the PC's own memory: answer for card + RAM together (mixture-of-experts models, llama.cpp)
   --json           machine-readable output
   --why            include the calculation basis and limitations
+  --version        print the version
 exit codes: 0 fits (with --system-ram: card + RAM) · 1 won't fit · 2 error (guard-friendly: run before you download)`;
 
 if (has('--help') || argv.length === 0) { console.log(HELP); process.exit(argv.length ? 0 : 2); }
+if (has('--version')) { console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
+// 모르는 옵션을 말없이 버리면 --ctx를 잘못 친 사람이 8K의 답을 받는다
+const unknownFlag = argv.find((a, i) => /^--./.test(a) && !FLAGS.includes(a) && !FLAGS_WITH_VALUE.includes(argv[i - 1]));
+if (unknownFlag) {
+  console.error(`unknown option ${unknownFlag.split('=')[0]} — the options are ${FLAGS.join(' ')} (put a run command you paste in quotes)`);
+  process.exit(2);
+}
 
 if (has('--list')) {
   console.log('MODELS:');
@@ -247,12 +260,36 @@ function contextReach({ verdict, maxContext, maxContextTight }, { brief = false 
   if (maxContext < 1024 || (brief && verdict === 'tight')) return `~${most} at most`;
   return brief ? `~${roomy}` : `~${roomy} with room to spare, ~${most.replace(' tokens', '')} at most`;
 }
+// 이름만으로 답할 때 센 파일과 같은 이름의 다른 파일
+const publicFilesJson = ({ tier, ...files }) => ({
+  tier,
+  ...Object.fromEntries(Object.entries(files).map(([key, f]) => [key, { repo: f.repo, sizeGB: +f.sizeGB.toFixed(2), ...(f.usedGB === undefined ? {} : { usedGB: +f.usedGB.toFixed(2), fits: f.fits }) }])),
+});
+function publicFileLines(s) {
+  const { tier, counted, largest, smallest } = s.publicFiles;
+  const released = s.model.nativeFp4Params && tier !== 'FP16'; // 4비트로 출시된 모델 — 단계 이름이 아니라 출시 형식 그대로의 파일이다
+  const kind = released ? 'file' : `${tier} file`;
+  const lines = [`counted: the ${kind} people download most${counted.repo ? `, ${counted.repo}` : ' of a model with the same tensors'} (${fmtGB(counted.sizeGB)} GB)${released ? '; it keeps the released 4-bit weights' : ''}`];
+  if (largest && largest.usedGB > s.used) {
+    const why = s.verdict === 'tight' && s.free >= s.memoryGB * s.device.headroomRatio ? ' — that is why this says TIGHT' : '';
+    lines.push(`other ${kind}s differ: ${largest.repo ?? 'the biggest public one'} is ${fmtGB(largest.sizeGB)} GB and needs ${fmtGB(largest.usedGB)} GB here${largest.fits ? '' : `, too much${why}`}`);
+  }
+  if (s.verdict === 'tight' && smallest?.repo && s.memoryGB - smallest.usedGB >= s.memoryGB * s.device.headroomRatio) {
+    lines.push(`a smaller ${kind} leaves room: ${smallest.repo} is ${fmtGB(smallest.sizeGB)} GB and needs ${fmtGB(smallest.usedGB)} GB here`);
+  }
+  return lines;
+}
 const offloadJson = (o) => ({
   verdict: o.verdict, ...(o.reason ? { reason: o.reason } : {}), cpuMoe: o.cpuMoe, layersInRam: o.layers, expertLayers: o.expertLayers,
   cardUsedGB: +o.cardUsedGB.toFixed(2), ramWeightsGB: +o.ramWeightsGB.toFixed(2), ramReserveGB: o.ramReserveGB, ramNeededGB: +o.ramNeededGB.toFixed(2), systemRamGB: o.systemRamGB,
   ...(o.tableOnDiskGB ? { tableOnDiskGB: +o.tableOnDiskGB.toFixed(2) } : {}), // llama.cpp가 파일에서 바로 읽는 표 — RAM에 넣지 않은 몫
   ...(o.upperBound ? { upperBound: true } : {}), // 이 파일의 층별 크기를 읽지 않은 답
+  ...(o.largest ? { largest: { // 같은 이름의 가장 큰 공개 파일이면
+    repo: o.largest.repo, sizeGB: +o.largest.sizeGB.toFixed(2), verdict: o.largest.verdict, ...(o.largest.reason ? { reason: o.largest.reason } : {}),
+    cpuMoe: o.largest.cpuMoe, layersInRam: o.largest.layers, cardUsedGB: +o.largest.cardUsedGB.toFixed(2), ramNeededGB: +o.largest.ramNeededGB.toFixed(2),
+  } } : {}),
 });
+const largerFile = (o) => `the larger file ${o.largest.repo} (${fmtGB(o.largest.sizeGB)} GB)`;
 
 // ── --top: "이 하드웨어에서 뭘 돌릴 수 있나" — 모델별 최고 quant 티어로 fit 스캔 ──
 if (TOP) {
@@ -299,15 +336,16 @@ if (TOP) {
     } else {
       console.log(`What fits ${where} @ ${formatTokens(ctxReq, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''} — best quant per model, largest first (size ≠ quality):`);
       const W = Math.max(...top.map(({ m }) => m.name.length));
+      const notes = new Map(); // 전제는 여러 모델이 같이 쓴다 — 줄마다 번호만 달고 문장은 목록 아래에 한 번 적는다
+      const markOf = ({ id, statement }) => { if (!notes.has(id)) notes.set(id, { n: notes.size + 1, statement }); return `[${notes.get(id).n}]`; };
       top.forEach(({ m, t, s, offload }, i) => {
         const mark = s.verdict === 'tight' ? '△' : '✓';
         const memory = offload ? `${fmtGB(offload.cardUsedGB)}/${s.memoryGB} GB + ${fmtGB(offload.ramNeededGB)}/${systemRamGB} GB of RAM` : `${fmtGB(s.used)}/${s.memoryGB} GB`;
         const reach = !offload && contextReach(s, { brief: true });
-        console.log(`  ${String(i + 1).padStart(2)}. ${m.name.padEnd(W)}  ${String(+m.totalParams.toFixed(1)).padStart(6)}B  ${t.label.padEnd(6)}  ${mark} ${memory}${reach ? `  max ctx ${reach}` : ''}`);
-        for (const { id, statement } of s.structuralAssumptions || []) {
-          console.log(`      premise [${id}]: ${statement}`);
-        }
+        const marks = (s.structuralAssumptions || []).map(markOf).join('');
+        console.log(`  ${String(i + 1).padStart(2)}. ${m.name.padEnd(W)}  ${String(+m.totalParams.toFixed(1)).padStart(6)}B  ${t.label.padEnd(6)}  ${mark} ${memory}${reach ? `  max ctx ${reach}` : ''}${marks ? `  ${marks}` : ''}`);
       });
+      for (const [id, { n: number, statement }] of notes) console.log(`  [${number}] ${id}: ${statement}`);
       if (leftOut.length) console.log(`  left out, because they read fewer than ${formatTokens(ctxReq, EN)}: ${leftOut.map((m) => `${m.model} (${formatTokens(m.maxContext, EN).replace(' tokens', '')})`).join(', ')}`);
       if (top.some(({ offload }) => offload)) console.log('  "GB of RAM" rows keep part of the experts in system RAM (llama.cpp --n-cpu-moe; 10 GB counted for the system and other programs): slower than a model that fits on the card');
       console.log('  architecture inputs pinned to official configs; runtime/OS reserves are estimates — audit: github.com/click6067-ship-it/fitllm-engine');
@@ -415,6 +453,7 @@ if (has('--json')) {
     maxContext: s.maxContext, maxContextTight: s.maxContextTight, engine: 'fitllm-engine', detection, modelSource,
     ...(systemRamGB ? { runsWithSystemRam: inThisPc } : {}), // verdict는 카드만의 답 — 종료 코드는 둘을 함께 본다
     ...(offload ? { offload: offloadJson(offload) } : {}),
+    ...(s.publicFiles ? { publicFiles: publicFilesJson(s.publicFiles) } : {}), // 이름만으로 답할 때 센 GGUF 파일
     ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
     ...(basis ? { basis } : {}),
   }, null, 2));
@@ -429,6 +468,7 @@ if (has('--json')) {
     console.log(`  ${split} stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe ${offload.cpuMoe}). Slower than a model that fits on the card.`);
     if (offload.tableOnDiskGB) console.log(`  ${fmtGB(offload.tableOnDiskGB)} GB of the file (a lookup table) is read from disk while it runs, so keep it on a fast SSD.`);
     if (unread) console.log('  the header of this file could not be read, so the card and RAM numbers are an upper bound.');
+    if (offload.largest?.verdict === 'no') console.log(`  ${largerFile(offload)} does not run this way: it needs ${offload.largest.reason === 'card' ? `${fmtGB(offload.largest.cardUsedGB)} GB on the card` : `${fmtGB(offload.largest.ramNeededGB)} GB of RAM`}`);
     console.log('  on the card alone:');
   }
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
@@ -439,6 +479,7 @@ if (has('--json')) {
   if (olderMlx > s.used + 1) console.log(`  (for macOS 26.2 and MLX 0.32.5 or later; older versions need ${fmtGB(olderMlx)} GB)`);
   if (asked?.released && !rawQ && !model.builds) console.log(`  counted at 16-bit because that is what this ${/^vllm\s/.test(positional[MEASURE ? 1 : 0].trim()) ? 'command' : 'file'} loads; for a GGUF file add --quant Q4_K_M`);
   if (modelSource?.file) console.log(`  weights are the real size of the ${modelSource.file.tier} ${model.builds.kind === 'gguf' ? 'file' : 'build'} in ${modelSource.id}; structure from ${modelSource.baseModel}`);
+  if (s.publicFiles) for (const line of publicFileLines(s)) console.log(`  ${line}`);
   for (const { id, statement } of s.structuralAssumptions || []) {
     console.log(`  premise [${id}]: ${statement}`);
   }
@@ -459,7 +500,12 @@ if (has('--json')) {
       else if (offload.reason === 'card' && offload.upperBound) console.log(`  → system RAM may not be enough: with every expert layer in RAM the card needs up to ${fmtGB(offload.cardUsedGB)} GB`);
       else if (offload.reason === 'card') console.log(`  → system RAM does not help: with every expert layer in RAM the card still needs ${fmtGB(offload.cardUsedGB)} GB`);
       else if (offload.reason === 'ram') console.log(`  → with ${systemRamGB} GB of system RAM it does not run either: ${split} would have to stay there, which needs ${fmtGB(offload.ramNeededGB)} GB`);
-      else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM${offload.tableOnDiskGB ? ' and a fast SSD' : ''}: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
+      else if (need) {
+        console.log(`  → it runs in a PC with ${need} GB of system RAM${offload.tableOnDiskGB ? ' and a fast SSD' : ''}: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
+        const larger = offload.largest && (offload.largest.reason === 'card' ? null : sizes.find((gb) => gb >= offload.largest.ramNeededGB));
+        if (offload.largest?.reason === 'card') console.log(`    ${largerFile(offload)} does not: with every expert layer in RAM it still needs ${fmtGB(offload.largest.cardUsedGB)} GB on the card`);
+        else if (larger > need) console.log(`    ${largerFile(offload)} needs a PC with ${larger} GB`);
+      }
     }
     if (systemRamGB && inThisPc === null) console.log('  → system RAM: not calculated for this model — only mixture-of-experts models are (experts in RAM); whole layers in RAM would be much slower');
     console.log(`  → ${fix.text}`);
@@ -469,21 +515,26 @@ if (has('--json')) {
       if (m5.verdict !== 'no') console.log(`  → an M5 or newer Mac with this much memory ${m5.verdict === 'yes' ? 'fits it' : 'just fits it'} (${fmtGB(m5.used)} GB): name yours, e.g. --mac "${newer} ${s.memoryGB}"`);
     }
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
-    console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
+    console.log(`  (checked before a ~${fmtGB(s.publicFiles?.counted.sizeGB ?? s.param + (s.pleOffloadGB || 0) + (s.inputTableGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
   // fitllm.run 영수증은 맥의 GGUF 단계와 칩 이름을 아직 읽지 못한다 — 다른 조건의 답을 여는 주소는 내지 않는다.
-  if (runsWithRam) console.log('  receipt: n/a — fitllm.run receipts answer for the card alone, which this model does not fit');
-  else if (receiptCatalogModel && !macGguf && !(s.device.chip && s.used !== simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used) && receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu })) {
+  const chipMatters = s.device.chip && s.used !== simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used;
+  const noReceipt = runsWithRam ? 'receipts answer for the card alone, which this model does not fit'
+    : !receiptCatalogModel ? 'receipts are for models on our list, not for a pasted repository'
+    : macGguf ? 'receipts count Macs with MLX builds, not GGUF files'
+    : chipMatters ? 'receipts count a Mac without its chip name, which needs more memory for a long prompt'
+    : !receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu }) ? 'receipts cover catalog GPUs, up to 8 cards, and Macs 8–2048GB'
+    : null;
+  if (noReceipt) console.log(`  receipt: n/a — fitllm.run ${noReceipt}${runsWithRam ? '' : ' (the calculation above is still valid)'}`);
+  else {
     const slug = canonicalReceiptSlug({
       modelName: model.name, quantLabel, isGpu,
       hwLabel: hwLabel.split(' (')[0], ramGB: isGpu ? 0 : s.memoryGB,
       ctx, kvBits, maxContext: model.maxContext,
     });
     console.log(`  receipt: https://fitllm.run/r/${slug}`);
-  } else {
-    console.log('  receipt: n/a — fitllm.run receipts cover catalog GPUs, up to 8 cards, and Macs 8–2048GB with MLX (the calculation above is still valid)');
   }
   if (basis) {
     console.log(`  basis: model ${basis.model.name} (${basis.model.source.type}) · ${basis.model.totalParamsB}B params · ${basis.model.layers} layers`);

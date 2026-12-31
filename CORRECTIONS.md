@@ -7,7 +7,7 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 - **DeepSeek-V4 models on a Mac still use a flat allowance for long prompts.** We have not measured what MLX needs for their compressed cache, so answers at a long context may be too low.
 - **Several graphics cards still use the old percentages** (12% of the weights, 15% of the KV cache). They are probably too high there as well, but the public logs for such rigs vary too much to calibrate on yet.
 - **The image encoder of vision models is not counted.** With `-hf`, llama.cpp also downloads a model's `mmproj` file and puts it on the card: 1.1 GiB for Gemma 4 31B and 0.9 GiB for Qwen3.6-27B and Qwen3.8-27B at 16-bit, plus its own buffer. If you do not send images, add `--no-mmproj`.
-- **Weights follow the largest public file of a tier.** Files with the same tier name differ between uploaders (Qwen3.6-27B Q4_K_M: 15.4 to 17.8 GiB), so a smaller one can fit where we say it does not. Where the largest file is less than 1% above the tier average we count the average, so a file can be slightly larger than our figure (0.77% at most).
+- **A model name stands for one file, and yours may be another.** Files with the same tier name differ between publishers (Qwen 3.8 27B Q4_K_M: 15.4 to 18.1 GiB). We count the one people download most and name it in the answer; paste the link of yours to count its real size. The download counts are from 2026-12-31 and are not renewed automatically.
 - **The 2.0 GiB kept for Windows with a display is an estimate**, not a measurement.
 
 ## 2.26.0 — 2026-12-31
@@ -28,19 +28,26 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 `--mac 36 --quant Q4_K_M` ignored the file type and answered for 8-bit without a word. (A pasted file name or an Ollama tag got no answer at all: exit 2.) GGUF files on a Mac are now counted at their own size with llama.cpp's buffers, and an unknown precision ends with exit 2.
 
+### Graphics cards: we counted a different file than the one most people download
+
+**What was wrong.** Files with the same tier name differ between publishers, and for each model and tier we counted the largest one. Most people use a smaller one. We also counted the token table (0.1 to 1.1 GiB) on the card, although llama.cpp always keeps it in system RAM. And our list of files had holes: names that start with `UD-`, which is how Unsloth names most of its mixture-of-experts files, Ollama's own files, and publishers we had not looked at.
+
+**What it did.**
+
+- *Too high:* on an RTX 4090 our figures were 1.3 to 3.4 GiB above twelve published readings, and 4 of 220 public runs that had finished were answered "won't fit" (Qwen 3.8 27B at Q6_K on 24 GB cards).
+- *Too low:* eleven sizes of five models were 0.9 to 9.5% below the file people download most. The largest gaps were Gemma 4 26B A4B at Q5_K_M (18.0 GiB, the file is 19.7) and Hy3 (170.3 GiB at Q4_K_M, the file is 182.9). For gpt-oss-20b from Ollama we were 0.9 GiB too low.
+
+**The fix.** A model name now stands for the public file with the most downloads, and every answer names it. If a larger file of the same name would not fit, the answer is "tight" instead of "fits" and names that one too. For gpt-oss the released 4-bit file counts; Ollama's is larger and is named when it matters. The token table is no longer counted on a single card. Compared with 2.25.0 over 190,650 combinations of card, model, file type, cache type and context, 2,303 answers became looser, 1,253 of them from "won't fit", and 121 stricter. At the default 8K context with a 16-bit cache it is 88 and 6.
+
+**How it was checked.** The same twelve readings: we are now 0.15 to 0.57 GiB above them and below none. The same 220 runs: none is answered "won't fit". The sizes come from 730 public files of 48 models, [stored here](test/fixtures/gguf-public-files-2026-12-31.json) with their download counts; the token tables were read from the file headers and compared with what llama.cpp itself puts on the card. [The table is in the README](README.md#one-graphics-card-rtx-4090-calculated-vs-measured).
+
 ### GLM-5.2 and GLM-5.3 need more memory at a long context than we said
 
 **What was wrong.** 21 of their 78 layers choose what to look at, and llama.cpp keeps an extra key per token for that. We did not count it, so the KV cache was 5.6% too small. For these models, Qwen4-35B-A3B and the two small Gemma 4 models, llama.cpp also needs a larger compute buffer at a long context than the formula of 2.25.0 gives.
 
-**What it did.** At 1M tokens GLM-5.2 and GLM-5.3 were 7.1 GiB too low (0.7 GiB at 128K), Qwen4-35B-A3B 0.4 GiB, and Gemma 4 e2b and e4b 0.1 GiB at 128K. Six answers change among 152,750 combinations of card, model, file type, cache type and context, all of them for the two small Gemma 4 models: from "tight" to "won't fit".
+**What it did.** At 1M tokens GLM-5.2 and GLM-5.3 were 7.1 GiB too low (0.7 GiB at 128K), Qwen4-35B-A3B 0.4 GiB, and Gemma 4 e2b and e4b 0.1 GiB at 128K. On one graphics card this alone makes 73 of the 190,650 answers stricter, for Qwen4-35B-A3B and Gemma 4 e4b.
 
 **How it was checked.** For 50 of the 52 catalog models we had the official llama.cpp build b13845 calculate the memory for a public GGUF file at contexts up to 1M tokens. Of the 173 comparisons for models that 2.25.0 already had, 18 were above its figure and none is above the new one. The numbers are [stored here](test/fixtures/llamacpp-memory-2026-12-31.json).
-
-### Unsloth's `UD-Q4_K_M` files were left out of "the largest public file"
-
-**What was wrong.** For each file type we count the largest public file. We skipped files whose name starts with `UD-`. For many mixture-of-experts models Unsloth publishes its Q4_K_M, Q5_K_M and Q6_K files only under such names.
-
-**What it did.** Ten sizes of five models were 1.1 to 9.5% too low: Gemma 4 26B A4B Q5_K_M (18.0 GiB, the file is 19.7) and Q6_K, all three of Qwen-AgentWorld-35B-A3B and GLM-5.2, Laguna S 2.1 Q5_K_M and Qwen 3.6 35B-A3B Q5_K_M. With the real sizes 100 of the same 152,750 answers become stricter. Gemma 4 26B A4B Q5_K_M with a 16K context on an RTX 4090 goes from "fits" to "tight".
 
 ### A name was answered with a different product
 
@@ -52,7 +59,7 @@ An MLX repository was counted from its parameter count (12.8 GiB for one that is
 
 ### A "tight" answer came with a maximum context below the one it had just answered
 
-`Granite-4.2-30B` at Q5_K_M with 8K tokens on an RTX 4090 was "tight", and the next line said the maximum context was about 4K. That number was the longest context that still leaves some room. The answer now gives both, "~4K tokens with room to spare, ~9K at most", and the JSON output has `maxContextTight` next to `maxContext`.
+`Granite-4.2-30B` at Q5_K_M with 8K tokens on an RTX 4090 was "tight", and the next line said the maximum context was about 4K. That number was the longest context that still leaves some room. The answer now gives both, "~6K tokens with room to spare, ~11K at most", and the JSON output has `maxContextTight` next to `maxContext`.
 
 ### A context longer than the model can read was answered at a shorter one
 
@@ -61,6 +68,10 @@ An MLX repository was counted from its parameter count (12.8 GiB for one that is
 ### `scan` counted a model of unknown precision as Q4_K_M
 
 When Ollama or LM Studio did not name the precision, `scan` assumed Q4_K_M, even for a 33 GB file of a model whose Q4_K_M is 20 GB. It now takes the precision whose size matches the installed file, and gives no answer when none does.
+
+### A mistyped option was ignored
+
+`--ctx=262144` (with an equals sign) and `--cxt 262144` were dropped without a word, and the answer was for 8K tokens: "fits", exit code 0. `--name=value` works now, and an option the tool does not know ends with exit 2.
 
 ### A crash looked like "won't fit"
 

@@ -205,10 +205,12 @@ test('census README discloses the PLE deduction for Gemma 4 e2b/e4b GPU rows wit
   assert.ok(line.includes('No row treats SSD/NVMe streaming, expert paging or swap as capacity'));
   assert.ok(line.includes('https://github.com/click6067-ship-it/fitllm-engine#structural-premises'));
   assert.doesNotMatch(line, /lazy/i);
-  // 공개 행 자체는 그대로다: e2b GPU Q4_K_M 행의 predicted_param_gb는 (params − PLE) × bpw 산술과 일치한다
+  // 공개 행은 사람들이 가장 많이 받는 파일에서 PLE 표를 뺀 크기다(e2b는 출력층이 토큰 표와 같은 텐서라 토큰 표는 빼지 않는다)
   const row = rows.find((r) => r.model === 'Gemma 4 e2b' && r.platform === 'gpu' && r.device === 'RTX 3060 12GB' && r.quant === 'Q4_K_M');
   assert.ok(row, 'e2b RTX 3060 12GB Q4_K_M row');
-  assert.ok(Math.abs(row.predicted_param_gb - ((e2b().totalParams - e2b().pleParams) * 1e9 * (4.8944 / 8)) / 1024 ** 3) < 0.0051);
+  const [, fileBytes, tokenTable, lookupTable] = e2b().ggufFiles.Q4_K_M.counted;
+  assert.equal(tokenTable, 0);
+  assert.ok(Math.abs(row.predicted_param_gb - (fileBytes - lookupTable) / 1024 ** 3) < 0.0051);
   const macRow = rows.find((r) => r.model === 'Gemma 4 e2b' && r.platform === 'mac' && r.quant === '4bit');
   assert.ok(macRow, 'e2b Mac 4bit row');
   assert.ok(Math.abs(macRow.predicted_param_gb - simulate(e2b(), macRow.memory_gb, 8192, { weightBpw: 4, kvBits: 16 }).param) < 0.0051);

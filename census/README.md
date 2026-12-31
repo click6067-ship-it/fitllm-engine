@@ -15,29 +15,29 @@ Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/he
 | M5 Max 64GB | 64GB | **Qwen4-35B-A3B** (56.8B) — free 25.36GB, up to ~307K ctx |
 | M4 Max 128GB | 128GB | **Laguna S 2.1** (117.6B) — free 57.66GB, up to ~654K ctx |
 | M3 Ultra 512GB | 512GB | **GLM-5.4** (754B) — free 103.69GB, up to ~10K ctx |
-| RTX 3060 12GB | 12GB | **Mellum2.1-12B-A2.5B-Thinking** (12.1B) — free 1.35GB, up to ~60K ctx |
-| RTX 4060 Ti 16GB | 16GB | **gpt-oss-20b** (20.9B) — free 2.46GB, up to ~78K ctx |
-| RTX 4090 | 24GB | **Laguna XS 2.1** (33.4B) — free 2.25GB, up to ~35K ctx |
-| RTX 5090 | 32GB | **Qwen4-35B-A3B** (56.8B) — free 7.56GB, up to ~248K ctx |
-| RX 7900 XTX | 24GB | **Laguna XS 2.1** (33.4B) — free 2.25GB, up to ~35K ctx |
-| RTX PRO 6000 Blackwell | 96GB | **Qwen3.8-Flash-Next** (180B) — free 14.5GB, up to ~262K ctx |
-| A100 80GB | 80GB | **gpt-oss-120b** (116.8B) — free 18.7GB, up to ~131K ctx |
-| H200 141GB | 141GB | **Hy4.1-flash** (220.3B) — free 47.41GB, up to ~1049K ctx |
+| RTX 3060 12GB | 12GB | **MiniCPM5-15B-A2.5B** (15B) — free 1.1GB, up to ~26K ctx |
+| RTX 4060 Ti 16GB | 16GB | **gpt-oss-20b** (20.9B) — free 2.63GB, up to ~74K ctx |
+| RTX 4090 | 24GB | **Nex-N2.5-mini** (35.1B) — free 1.78GB, up to ~37K ctx |
+| RTX 5090 | 32GB | **Qwen4-35B-A3B** (56.8B) — free 7.48GB, up to ~245K ctx |
+| RX 7900 XTX | 24GB | **Nex-N2.5-mini** (35.1B) — free 1.78GB, up to ~37K ctx |
+| RTX PRO 6000 Blackwell | 96GB | **Qwen3.8-Flash-Next** (180B) — free 14.83GB, up to ~262K ctx |
+| A100 80GB | 80GB | **gpt-oss-120b** (116.8B) — free 18.77GB, up to ~131K ctx |
+| H200 141GB | 141GB | **Hy4.1-flash** (220.3B) — free 47.77GB, up to ~1049K ctx |
 
 ## Smallest device that runs each model (~4-bit, 8K ctx)
 
 | Model | Params | Smallest GPU | Smallest Mac |
 |---|---|---|---|
-| GLM-4.7-Flash | 31.2B | RTX 4090 | M6 32GB |
+| GLM-4.7-Flash | 31.2B | RX 7900 XT | M6 32GB |
 | GLM-5.2 | 753B | — | M3 Ultra 512GB |
 | gpt-oss-20b | 20.9B | RTX 5080 | M6 24GB |
 | gpt-oss-120b | 116.8B | RTX PRO 5000 Blackwell 72GB | M5 Ultra 96GB |
-| Qwen 3.6 27B | 27.2B | RTX 4090 | M6 32GB |
+| Qwen 3.6 27B | 27.2B | RX 7900 XT | M6 32GB |
 | Qwen 3.6 35B-A3B | 35B | RTX 4090 | M6 32GB |
 | Qwen-AgentWorld-35B-A3B | 34.7B | RTX 4090 | M6 32GB |
 | Gemma 4 e2b | 5.1B | RTX 3050 6GB | M6 16GB |
 | Gemma 4 e4b | 8B | RTX 3050 6GB | M6 16GB |
-| Gemma 4 12b | 11.9B | RTX 2080 Ti | M3 Pro 18GB |
+| Gemma 4 12b | 11.9B | RTX 3080 10GB | M3 Pro 18GB |
 | Gemma 4 26b A4B | 25.5B | RX 7900 XT | M6 32GB |
 | Gemma 4 31b | 30.7B | RTX 4090 | M6 32GB |
 | Llama-3.2-3B-Instruct | 3.2B | RTX 3050 6GB | M6 16GB |
@@ -47,36 +47,36 @@ Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/he
 | Qwen3-1.7B | 1.72B | RTX 3050 6GB | M6 16GB |
 | Llama-3.2-1B-Instruct | 1.24B | GTX 1650 SUPER | M6 16GB |
 | Gemma-3-1B-it | 1B | GTX 1650 SUPER | M6 16GB |
-| Hy3 | 298.8B | B200 | M2 Ultra 192GB |
-| Qwen 3.8 27B | 27.8B | RTX 4090 | M6 32GB |
+| Hy3 | 298.8B | 2× DGX Spark 128GB | M2 Ultra 192GB |
+| Qwen 3.8 27B | 27.8B | RX 7900 XT | M6 32GB |
 | Qwen 3.8 2.4T-A95B | 2446.2B | — | — |
 | Laguna XS 2.1 | 33.4B | RTX 4090 | M6 32GB |
-| Laguna S 2.1 | 117.6B | RTX PRO 6000 Blackwell | M5 Ultra 96GB |
-| Spark-X2.5-4B | 4.11B | RTX 4060 Ti 8GB | M6 16GB |
+| Laguna S 2.1 | 117.6B | RTX PRO 5000 Blackwell 72GB | M5 Ultra 96GB |
+| Spark-X2.5-4B | 4.11B | RTX 3050 6GB | M6 16GB |
 | Granite-4.2-30B | 29.3B | RTX 4090 | M6 32GB |
 | GLM-5.3 | 753B | — | M3 Ultra 512GB |
-| MiniCPM5-2B | 2.52B | RTX 3050 6GB | M6 16GB |
+| MiniCPM5-2B | 2.52B | GTX 1650 SUPER | M6 16GB |
 | Nex-N2.5-mini | 35.1B | RTX 4090 | M6 32GB |
 | Nex-N2.5-Pro | 396.8B | 4× DGX Spark 128GB | M5 Ultra 256GB |
 | DeepSeek-V4.1-Flash-1017 | 763.2B | — | — |
 | DeepSeek-V4-Flash | 290.9B | B200 | M2 Ultra 192GB |
 | DeepSeek-V4-Pro | 1598.8B | — | — |
 | Muse Spark Open | 822B | — | M3 Ultra 512GB |
-| Spark-X2.6-4B | 4.11B | RTX 4060 Ti 8GB | M6 16GB |
+| Spark-X2.6-4B | 4.11B | RTX 3050 6GB | M6 16GB |
 | Aion-1.0-Instruct-2.3B | 2.29B | RTX 3050 6GB | M6 16GB |
-| Mellum2.1-12B-A2.5B-Thinking | 12.1B | RTX 2080 Ti | M6 16GB |
+| Mellum2.1-12B-A2.5B-Thinking | 12.1B | RTX 3080 10GB | M6 16GB |
 | Flint | 39.8B | RTX 5090 | M6 32GB |
 | Sarvam-105B-1711-BF16 | 106B | RTX PRO 5000 Blackwell 72GB | M5 Ultra 96GB |
 | Qwen4-35B-A3B | 56.8B | RTX 5090 | M5 Pro 48GB |
-| Muse-Glimmer-1.5-30B | 29.8B | RTX 4090 | M6 32GB |
+| Muse-Glimmer-1.5-30B | 29.8B | RX 7900 XT | M6 32GB |
 | DeepSeek-V4.1-Flash-1214 | 763.2B | — | — |
-| MiniCPM5-15B-A2.5B | 15B | RTX 5070 | M3 Pro 18GB |
-| Nanbeige4.3-3B | 4.17B | RTX 4060 Ti 8GB | M6 16GB |
+| MiniCPM5-15B-A2.5B | 15B | RTX 2080 Ti | M3 Pro 18GB |
+| Nanbeige4.3-3B | 4.17B | RTX 3050 6GB | M6 16GB |
 | Flint v1.1 | 39.8B | RTX 5090 | M6 32GB |
 | Nemotron-Cascade-3-30B-A3B | 31.6B | RTX 5090 | M6 32GB |
-| GLM-5.4 | 754B | — | M3 Ultra 512GB |
+| GLM-5.4 | 754B | 4× DGX Spark 128GB | M3 Ultra 512GB |
 | Hy4.1-flash | 220.3B | RTX PRO 6000 Blackwell | M2 Ultra 192GB |
-| Inkling 2 Mini | 26.4B | RTX 4090 | M6 32GB |
+| Inkling 2 Mini | 26.4B | RX 7900 XT | M6 32GB |
 | NemoChonk Nano 95B | 100.2B | RTX PRO 5000 Blackwell 72GB | M5 Pro 64GB |
 | Qwen3.8-Flash-Next | 180B | RTX PRO 6000 Blackwell | M5 Max 128GB |
 | GLM-5.3-Flash | 321.3B | 2× DGX Spark 128GB | M5 Ultra 256GB |
@@ -103,8 +103,8 @@ The answer depends on how much memory a card has, so cards with the same memory 
 
 - [`census-v1.csv`](census-v1.csv) / [`census-v1.json`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (`predicted_total_to_run_gb` = weights + KV + runtime + reserve — what the verdict uses; `predicted_resident_weights_gb` = quantized weights **plus what is stored next to them**: half a bit per parameter for MLX at 4 and 8 bits on a Mac, ~12% on several cards and GB10 clusters, nothing on one graphics card or one GB10 unit, where GGUF weights count at file size — the number resident-weights measurements should be compared against; `predicted_param_gb` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
 - **Measurements are typed** (from [`fixtures/measured.json`](../fixtures/README.md), community PRs): `measurement_kind` says what was measured. `idle_resident` readings (e.g. oMLX `actual_size`) are a resident-weights **floor** — compare them to `predicted_resident_weights_gb`, not to the total; only `system_total_peak` is comparable to `predicted_total_to_run_gb`. An idle_resident value below the predicted total is expected, not an over-prediction. `measurement_match` names what differs between the row and the reading: the RTX 4090 readings were taken on Linux with no display attached (`different_env`), while these rows reserve 2.0 GiB for Windows with a display, 1.4 GiB more. The ledger holds 25 readings; 20 match a model, device and quant in this census and appear on 9 rows, one reading per row (`measured_count` says how many there are). The rest cover models or devices outside the catalog, or do not say exactly what they were measured on.
-- **Structural premise disclosed — `ple-llamacpp-non-gpu-residency`**: every discrete-GPU row for `Gemma 4 e2b` and `Gemma 4 e4b` excludes the per-layer-embedding (PLE) tensor — 2.349B of e2b's 5.1B and 2.819B of e4b's 8B parameters — from `predicted_param_gb`, `predicted_resident_weights_gb`, `predicted_total_to_run_gb`, `free_gb`, `max_context` and the verdict, because the pinned llama.cpp/GGUF path assigns that input-layer tensor to CPU/host buffers rather than the discrete GPU's memory pool. So `params_b` × bytes-per-weight will not reconcile against those columns for those rows (at Q4_K_M the excluded weights are ~1.34 GB for e2b and ~1.61 GB for e4b; at FP16 ~4.38 GB and ~5.25 GB). The excluded bytes still need host/system memory that this census neither budgets nor verifies; a runtime that loads PLE onto the accelerator invalidates those rows; the GB10 unified-memory rows (DGX Spark 128GB, 2× DGX Spark 128GB, 4× DGX Spark 128GB) and the Mac rows (Apple unified memory) count the full weights. No row treats SSD/NVMe streaming, expert paging or swap as capacity. Premise text and pinned sources: [Structural premises](https://github.com/click6067-ship-it/fitllm-engine#structural-premises).
-- **Structural premise disclosed — `ngram-table-llamacpp-non-gpu-residency`**: every discrete-GPU row leaves out the n-gram embedding table of `Qwen4-35B-A3B` (20.48B of 56.823B parameters; ~13.11 GB at Q4_K_M, ~38.15 GB at FP16), `Hy4.1-flash` (63.361B of 220.258B parameters; ~37.14 GB at Q4_K_M, ~118.02 GB at FP16), `Qwen3.8-Flash-Next` (51.2B of 180B parameters; ~32.78 GB at Q4_K_M, ~95.37 GB at FP16) for the same placement reason, so that much host memory or fast storage is needed as well and is not budgeted; the GB10 unified-memory rows (DGX Spark 128GB, 2× DGX Spark 128GB, 4× DGX Spark 128GB) and the Mac rows count the table.
+- **Structural premise disclosed — `ple-llamacpp-non-gpu-residency`**: every discrete-GPU row for `Gemma 4 e2b` and `Gemma 4 e4b` excludes the per-layer-embedding (PLE) tensor — 2.349B of e2b's 5.1B and 2.819B of e4b's 8B parameters — from `predicted_param_gb`, `predicted_resident_weights_gb`, `predicted_total_to_run_gb`, `free_gb`, `max_context` and the verdict, because the pinned llama.cpp/GGUF path assigns that input-layer tensor to CPU/host buffers rather than the discrete GPU's memory pool. So `params_b` × bytes-per-weight will not reconcile against those columns for those rows (at Q4_K_M the excluded weights are ~1.50 GB for e2b and ~1.80 GB for e4b; at FP16 ~4.38 GB and ~5.25 GB). The excluded bytes still need host/system memory that this census neither budgets nor verifies; a runtime that loads PLE onto the accelerator invalidates those rows; the GB10 unified-memory rows (DGX Spark 128GB, 2× DGX Spark 128GB, 4× DGX Spark 128GB) and the Mac rows (Apple unified memory) count the full weights. No row treats SSD/NVMe streaming, expert paging or swap as capacity. Premise text and pinned sources: [Structural premises](https://github.com/click6067-ship-it/fitllm-engine#structural-premises).
+- **Structural premise disclosed — `ngram-table-llamacpp-non-gpu-residency`**: every discrete-GPU row leaves out the n-gram embedding table of `Qwen4-35B-A3B` (20.48B of 56.823B parameters; ~10.73 GB at Q4_K_M, ~38.15 GB at FP16), `Hy4.1-flash` (63.361B of 220.258B parameters; ~33.19 GB at Q4_K_M, ~118.02 GB at FP16), `Qwen3.8-Flash-Next` (51.2B of 180B parameters; ~32.78 GB at Q4_K_M, ~95.37 GB at FP16) for the same placement reason, so that much host memory or fast storage is needed as well and is not budgeted; the GB10 unified-memory rows (DGX Spark 128GB, 2× DGX Spark 128GB, 4× DGX Spark 128GB) and the Mac rows count the table.
 - **Structural premise disclosed — `sparse-attention-index-keys`**: `kv_cache_gb` includes the index keys llama.cpp keeps for every token on the sparse-attention layers that choose what to look at: `GLM-5.2` (21 layers), `GLM-5.3` (21 layers), `Qwen4-35B-A3B` (10 layers), `GLM-5.4` (21 layers), `Hy4.1-flash` (12 layers), `NemoChonk Nano 95B` (8 layers), `Qwen3.8-Flash-Next` (12 layers), `GLM-5.3-Flash` (11 layers).
 - **Structural premise disclosed — `gb10-unified-memory-reserve`**: the `DGX Spark 128GB` rows count GGUF weights at file size (no 12% weight overhead; `predicted_resident_weights_gb` = `predicted_param_gb`), plus 15% of the KV cache and the context-scaled activation allowance, and `reserve_gb` is the 13.3 GiB DGX OS and runtime reserve. That is calibrated on public llama.cpp and Ollama allocation logs on GB10 with flash attention on, the default in both ([fixtures](../fixtures/measured.json)); with flash attention off llama.cpp holds the full attention scores, and single-unit vLLM adds CUDA-graph memory and a pre-allocated KV pool — neither is budgeted, nor are llama-server's host prompt cache and context checkpoints.
 - **Structural premise disclosed — `gb10-cluster-tensor-parallel`**: the rows for `2× DGX Spark 128GB` and `4× DGX Spark 128GB` assume one model split across the units by vLLM with Ray or TensorRT-LLM (tensor parallel equal to the unit count; NVIDIA supports two units by a direct QSFP cable and four through a RoCE switch). `reserve_gb` is the per-unit DGX OS and runtime reserve times the units, activation buffers are counted per unit, and `kv_cache_gb` includes the replication when a model has fewer KV heads than units or uses an MLA latent cache or DeepSeek's compressed cache. Ollama and LM Studio use one unit, so these rows do not apply to them.

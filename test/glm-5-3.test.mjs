@@ -197,13 +197,15 @@ const QUANTS = WEIGHT_BPW.flatMap((bpw) => [
 const withoutModel = (sim) => JSON.stringify({ ...sim, model: undefined });
 
 test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identical except the model field over ≥5,000 cases', () => {
-  // 별칭은 이름이고, experts·ggufRamSplit은 RAM에 나눠 두는 배치(simulateOffload)만 읽는다. 색인 키·promptBuffer·ggufFileBytes는 2.26.0에서 고친 값이다(CORRECTIONS.md)
-  const { aliases, experts, ggufRamSplit, indexerKeyDim, indexerLayers, promptBuffer, ggufFileBytes, ggufFileSource, ...math } = glm52();
+  // 별칭은 이름이고, experts·ggufRamSplit은 RAM에 나눠 두는 배치(simulateOffload)만 읽는다. 색인 키·promptBuffer·ggufFiles는 2.26.0에서 고친 값이다(CORRECTIONS.md)
+  const { aliases, experts, ggufRamSplit, indexerKeyDim, indexerLayers, promptBuffer, ggufFiles, ggufFileSource, ...math } = glm52();
   assert.deepEqual({ indexerKeyDim, indexerLayers }, { indexerKeyDim: 128, indexerLayers: 21 });
   assert.deepEqual(math, GLM52_BASELINE_ROW);
+  // 공개 파일은 저장소마다 크기가 달라 행마다 따로 갖는다 — 같은 파일을 쥐여 주면 나머지 계산은 전부 같아야 한다
+  const own = glm53();
+  assert.ok(own, 'GLM-5.3 in LOCAL_MODELS');
   const a = glm52();
-  const b = glm53();
-  assert.ok(b, 'GLM-5.3 in LOCAL_MODELS');
+  const b = { ...own, ggufFiles: a.ggufFiles, ggufRamSplit: a.ggufRamSplit };
   const mismatches = [];
   const seen = new Set();
   let cases = 0;
@@ -283,27 +285,38 @@ test('AC9_dropdown_grouping: GLM group in catalog order, group order unchanged, 
   for (const m of flat) assert.ok(LOCAL_MODELS.indexOf(m) >= 0);
 });
 
-test('AC10_cli_parity: CLI text/JSON/--why for GLM-5.3 equal GLM-5.2 with only the name and receipt slug substituted', () => {
+// 공개 파일의 크기와 그것에서 나온 숫자만 다르다: 가중치·합계·여유·받을 용량, 어느 파일로 셌는지 적은 줄, 그리고 그 파일의 입력 단어표가
+// 0.5 GiB를 넘을 때만 붙는 전제(GLM-5.2 파일 0.94 · GLM-5.3 파일 0.498), 그 파일의 층별 크기로 센 카드 + RAM 배치(offload)
+const ownFile = (id) => id === 'llamacpp-input-table-in-ram';
+const FILE_NUMBERS = /"(?:paramGB|usedGB|freeGB|overheadGB|sizeGB)": -?[\d.]+/g;
+const withoutFileNumbers = (json) => {
+  const { publicFiles, offload, structuralAssumptions = [], ...rest } = JSON.parse(json.replace(FILE_NUMBERS, (m) => m.replace(/-?[\d.]+$/, '0')));
+  return { rest, tier: publicFiles?.tier, premises: structuralAssumptions.filter((a) => !ownFile(a.id)) };
+};
+
+test('AC10_cli_parity: CLI text/JSON/--why for GLM-5.3 equal GLM-5.2 with only the name, the receipt slug and the public files it counts substituted', () => {
   const substitute = (s) => s.replaceAll('GLM-5.2', 'GLM-5.3').replaceAll('glm-5-2-', 'glm-5-3-');
-  const cases = [
-    { args: ['--gpu', '4090'], code: 1 },
-    { args: ['--mac', '512', '--quant', '4'], code: 0 },
-    { args: ['--gpu', 'RTX 5090 + RTX 3090', '--ctx', '32768'], code: 1 },
-  ];
-  for (const { args, code } of cases) {
+  // 맥 4비트는 공개 GGUF를 쓰지 않는다 — 글자까지 같다
+  const mac = ['--mac', '512', '--quant', '4'];
+  for (const extra of [[], ['--json'], ['--json', '--why']]) {
+    const a = run(['GLM-5.2', ...mac, ...extra]);
+    const b = run(['GLM-5.3', ...mac, ...extra]);
+    assert.deepEqual([a.code, b.code], [0, 0]);
+    assert.equal(b.out, substitute(a.out), `mac ${extra.join(' ')}`);
+  }
+  for (const args of [['--gpu', '4090'], ['--gpu', 'RTX 5090 + RTX 3090', '--ctx', '32768']]) {
     const label = args.join(' ');
     const a = run(['GLM-5.2', ...args]);
     const b = run(['GLM-5.3', ...args]);
-    assert.equal(a.code, code, `GLM-5.2 ${label} exit`);
-    assert.equal(b.code, code, `GLM-5.3 ${label} exit`);
-    assert.equal(b.out, substitute(a.out), `text ${label}`);
+    assert.deepEqual([a.code, b.code], [1, 1], label);
+    assert.match(b.out, /DevQuasar\/zai-org\.GLM-5\.3-GGUF \(423 GB\)/);
+    assert.match(a.out, /unsloth\/GLM-5\.2-GGUF \(434 GB\)/);
+    const premises = (out) => out.split('\n').filter((l) => /premise|receipt/.test(l) && !ownFile(l.match(/\[([^\]]+)\]/)?.[1])).join('\n');
+    assert.equal(premises(b.out), substitute(premises(a.out)), `text ${label}`);
     const aj = run(['GLM-5.2', ...args, '--json']);
     const bj = run(['GLM-5.3', ...args, '--json']);
-    assert.equal(bj.code, aj.code, `json ${label} exit`);
-    assert.deepEqual(JSON.parse(bj.out), { ...JSON.parse(aj.out), model: 'GLM-5.3' }, `json ${label}`);
-    const aw = run(['GLM-5.2', ...args, '--json', '--why']);
+    assert.deepEqual(withoutFileNumbers(bj.out), withoutFileNumbers(substitute(aj.out)), `json ${label}`);
     const bw = run(['GLM-5.3', ...args, '--json', '--why']);
-    assert.equal(bw.out, substitute(aw.out), `why ${label}`);
     assert.ok(bw.out.includes('mla-compressed-latent-cache'), `why ${label} premise`);
   }
   const text = run(['GLM-5.3', '--gpu', '4090']);
@@ -328,6 +341,7 @@ test('AC11_action_parity: composite Action carries GLM-5.3 through the 0/1 exit 
   assert.match(fits.output, /"verdict": "yes"/);
   const reference = runAction({ INPUT_MODEL: 'GLM-5.2', INPUT_GPU: 'RTX 4090' });
   assert.equal(reference.status, 1);
-  const strip = (out) => out.replace(/^result<<.*$/m, 'result<<X').replace(/^FITLLM_RESULT_.*$/m, 'X');
-  assert.equal(strip(noFit.output), strip(reference.output).replaceAll('GLM-5.2', 'GLM-5.3'));
+  const json = (out) => out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);
+  const same = (out) => { const { hardware, quant, kvBits, ctx, verdict, memoryGB, maxContext, basis } = JSON.parse(json(out)); return { hardware, quant, kvBits, ctx, verdict, memoryGB, maxContext, attention: basis.attention }; };
+  assert.deepEqual(same(noFit.output), same(reference.output));
 });

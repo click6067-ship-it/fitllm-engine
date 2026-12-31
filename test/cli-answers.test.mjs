@@ -15,14 +15,38 @@ test('a tight answer says how far the context can go, instead of a maximum below
   const tight = json('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090');
   assert.deepEqual([tight.verdict, tight.exit], ['tight', 0]);
   assert.ok(tight.maxContext < 8192 && tight.maxContextTight >= 8192, JSON.stringify(tight));
-  assert.match(cli('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090').stdout, /max context at this quant: ~32K tokens at most/);
-  assert.match(cli('Granite-4.2-30B', '--gpu', 'RTX 4090', '--quant', 'Q5_K_M').stdout, /max context at this quant: ~4K tokens with room to spare, ~9K at most/);
+  assert.match(cli('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090').stdout, /max context at this quant: ~39K tokens at most/);
+  assert.match(cli('Granite-4.2-30B', '--gpu', 'RTX 4090', '--quant', 'Q5_K_M').stdout, /max context at this quant: ~6K tokens with room to spare, ~11K at most/);
   // 둘이 같으면(모델의 한계) 숫자 하나만 말한다
   const roomy = cli('Llama-3.1-8B-Instruct', '--gpu', 'RTX 5090');
   assert.match(roomy.stdout, /max context at this quant: ~\d+K tokens\n/);
   const top = json('--top', '--gpu', 'RTX 4090');
   for (const f of top.fits) assert.ok(f.maxContextTight >= Math.max(f.maxContext, f.verdict === 'tight' ? 8192 : 0), f.model);
-  assert.match(cli('--top', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').stdout, /Qwen 3\.6 35B-A3B .*△ .*max ctx ~32K tokens at most/);
+  assert.match(cli('--top', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').stdout, /Qwen 3\.6 35B-A3B .*△ .*max ctx ~39K tokens at most/);
+});
+
+test('a tight answer names the smaller file of the same tier that leaves room', () => {
+  const s = json('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090');
+  const { repo, sizeGB, usedGB, fits } = s.publicFiles.smallest;
+  assert.deepEqual([s.verdict, repo, fits], ['tight', 'ggml-org/Qwen3.6-35B-A3B-GGUF', true]);
+  assert.ok(24 - usedGB >= 24 * 0.05);
+  const line = cli('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090').stdout.split('\n').find((l) => l.includes(repo));
+  assert.equal(line.trim(), `a smaller Q4_K_M file leaves room: ${repo} is ${sizeGB.toFixed(1)} GB and needs ${usedGB.toFixed(1)} GB here`);
+  // 넉넉할 때는 말하지 않고, 작은 파일도 빠듯하면 말하지 않는다
+  assert.doesNotMatch(cli('Qwen 3.6 35B-A3B', '--gpu', 'RTX 5090').stdout, /leaves room/);
+});
+
+test('--top prints each premise once, under the list, and marks the rows it applies to', () => {
+  const out = cli('--top', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').stdout;
+  const rows = json('--top', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').fits;
+  const notes = new Map(out.split('\n').map((l) => l.match(/^  \[(\d+)\] ([a-z0-9-]+): .{40,}/)).filter(Boolean).map((m) => [m[1], m[2]]));
+  assert.ok(notes.size >= 4, out);
+  for (const { model, structuralAssumptions = [] } of rows) {
+    const line = out.split('\n').find((l) => new RegExp(`^ +\\d+\\. ${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} +[\\d.]+B `).test(l));
+    const marks = [...line.matchAll(/\[(\d+)\]/g)].map((m) => notes.get(m[1]));
+    assert.deepEqual(marks.sort(), structuralAssumptions.map((a) => a.id).sort(), model);
+  }
+  for (const id of new Set(rows.flatMap((r) => (r.structuralAssumptions || []).map((a) => a.id)))) assert.equal(out.split(id).length - 1, 1, id);
 });
 
 test('--top with --system-ram lists what runs with experts in RAM, and says so', () => {
@@ -34,16 +58,51 @@ test('--top with --system-ram lists what runs with experts in RAM, and says so',
   assert.ok(names.length >= 10, String(names.length));
   assert.equal(both.systemRamGB, 32);
   const qwen = names.find((f) => f.model === 'Qwen 3.6 35B-A3B');
-  assert.equal(qwen.quant, 'Q4_K_M');
+  assert.equal(qwen.quant, 'Q5_K_M'); // 32 GB에 들어가는 가장 높은 단계 — Q6_K는 전문가만 25.3 GiB라 시스템 몫 10 GB를 더하면 넘친다
   const card = gpuDevice(GPUS.find((g) => g.name === 'RTX 4060'), 'windows-display');
-  const plan = simulateOffload(LOCAL_MODELS.find((m) => m.name === qwen.model), card, 8192, { weightBpw: 4.8944, kvBits: 16 }, { systemRamGB: 32 });
+  const plan = simulateOffload(LOCAL_MODELS.find((m) => m.name === qwen.model), card, 8192, { weightBpw: 5.7036, kvBits: 16 }, { systemRamGB: 32 });
   assert.deepEqual([qwen.verdict, qwen.offload.verdict, qwen.offload.cpuMoe, qwen.offload.ramNeededGB], ['no', 'yes', plan.cpuMoe, +plan.ramNeededGB.toFixed(2)]);
   const text = cli('--top', '--gpu', 'RTX 4060', '--system-ram', '32').stdout;
   assert.match(text, /What fits RTX 4060 \(8GB\) \+ 32 GB of RAM @ 8K tokens/);
-  assert.match(text, /Qwen 3\.6 35B-A3B +35B +Q4_K_M +✓ [\d.]+\/8 GB \+ [\d.]+\/32 GB of RAM/);
+  assert.match(text, /Qwen 3\.6 35B-A3B +35B +Q5_K_M +✓ [\d.]+\/8 GB \+ [\d.]+\/32 GB of RAM/);
   assert.match(text, /llama\.cpp --n-cpu-moe.*slower/i);
   // 카드 한 장짜리 답이 아니면(맥) 거부하는 것은 그대로다
   assert.equal(cli('--top', '--mac', '64', '--system-ram', '32').status, 2);
+});
+
+test('a mistyped option is an error, never an answer to another question', () => {
+  // 2.25.0까지 --ctx=262144도 --cxt 262144도 말없이 버리고 8K로 "들어간다"고 답했다
+  for (const args of [['--cxt', '262144'], ['--chip', 'M5'], ['--quantt=Q8_0'], ['--n-gpu-layers', '99']]) {
+    const r = cli('Qwen 3.8 27B', '--gpu', 'RTX 4090', ...args);
+    assert.deepEqual([r.status, r.stdout], [2, ''], args[0]);
+    assert.match(r.stderr, new RegExp(`unknown option ${args[0].split('=')[0]}\\b`));
+  }
+  const spaced = cli('Qwen 3.8 27B', '--gpu', 'RTX 4090', '--ctx', '262144');
+  assert.equal(spaced.status, 1);
+  assert.deepEqual(cli('Qwen 3.8 27B', '--gpu=RTX 4090', '--ctx=262144').stdout, spaced.stdout);
+  assert.match(cli('--version').stdout, /^2\.\d+\.\d+\n$/);
+  assert.equal(cli('-h').stdout, cli('--help').stdout);
+});
+
+test('an answer without a receipt says why: which part of it the site cannot open yet', () => {
+  const why = (...args) => /receipt: n\/a — (.*)/.exec(cli(...args).stdout)?.[1];
+  assert.match(why('Qwen 3.8 27B', '--mac', '64', '--quant', 'Q4_K_M'), /^fitllm\.run receipts count Macs with MLX builds, not GGUF files/);
+  assert.match(why('Qwen 3.8 27B', '--mac', 'M5 Max 64', '--ctx', '131072'), /^fitllm\.run receipts count a Mac without its chip name/);
+});
+
+test('card + RAM: when a larger file of the same name needs a bigger PC, the answer names that file', () => {
+  // Laguna S 2.1 Q4_K_M: bartowski 66.8 GB(가장 많이 받는다) · poolside 89.4 GB(마지막 8개 층이 16비트)
+  const args = ['Laguna S 2.1', '--gpu', 'RTX 4090'];
+  const runs = cli(...args, '--system-ram', '64');
+  assert.equal(runs.status, 0);
+  assert.match(runs.stdout, /the larger file poolside\/Laguna-S-2\.1-GGUF \(89\.4 GB\) does not run this way: it needs [\d.]+ GB of RAM/);
+  assert.match(cli(...args).stdout, /it runs in a PC with 64 GB of system RAM: .*\n +the larger file poolside\/Laguna-S-2\.1-GGUF \(89\.4 GB\) needs a PC with 96 GB/);
+  const { largest } = json(...args, '--system-ram', '64').offload;
+  assert.deepEqual([largest.repo, largest.sizeGB, largest.verdict, largest.reason], ['poolside/Laguna-S-2.1-GGUF', 89.44, 'no', 'ram']);
+  assert.ok(largest.ramNeededGB > 80 && largest.cpuMoe >= 45, JSON.stringify(largest));
+  // 더 큰 파일도 같은 PC에서 돌아가면 말하지 않는다 — JSON에는 그 파일의 배치가 있다
+  for (const extra of [[], ['--system-ram', '64']]) assert.doesNotMatch(cli('gpt-oss-120b', '--gpu', 'RTX 4090', ...extra).stdout, /the larger file/);
+  assert.equal(json('gpt-oss-120b', '--gpu', 'RTX 4090', '--system-ram', '64').offload.largest.verdict, 'yes');
 });
 
 test('an answer that needs system RAM does not hand out a receipt that says it does not fit', () => {

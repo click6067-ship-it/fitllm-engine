@@ -110,9 +110,14 @@ test('census: a joined reading says which setup it was taken on and how many rea
 // (e2b 35L = 2,348,810,240 → 2.349B / e4b 42L = 2,818,572,288 → 2.819B, config.json 필드 산술)
 test('PLE: GPU weights = (totalParams - pleParams) × bpw — hand-derived literals', async () => {
   const { calcParamMemory } = await import('../engine.js');
-  const e2b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e2b');
-  const e4b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e4b');
+  const row = (name) => LOCAL_MODELS.find((m) => m.name === name);
   const gpu = { type: 'gpu' };
+  // 이름으로 물으면 그 단계에서 가장 많이 받는 파일(unsloth) − 그 안의 표: e2b 3,106,738,272 − 1,614,807,040 · e4b 4,977,171,584 − 1,937,768,448
+  assert.ok(Math.abs(calcParamMemory(row('Gemma 4 e2b'), 4.8944, gpu).totalGB - 1.3895) < 5e-5, 'e2b file');
+  assert.ok(Math.abs(calcParamMemory(row('Gemma 4 e4b'), 4.8944, gpu).totalGB - 2.8307) < 5e-5, 'e4b file');
+  // 파일을 모르는 단계는 공식이다
+  const e2b = { ...row('Gemma 4 e2b'), ggufFiles: undefined };
+  const e4b = { ...row('Gemma 4 e4b'), ggufFiles: undefined };
   // e2b Q4_K_M: (5.1-2.349)e9 × 4.8944/8 ÷ 1024³ = 1,683,181,800/1024³... 손계산 1.5675 GB
   assert.ok(Math.abs(calcParamMemory(e2b, 4.8944, gpu).totalGB - 1.5675) < 5e-4, 'e2b GPU Q4');
   // e2b FP16: 2.751e9 × 2 ÷ 1024³ = 5.1241 GB (구값 9.499 — 5.1e9×2×1.0 — 대비 4.37 GB 감소)

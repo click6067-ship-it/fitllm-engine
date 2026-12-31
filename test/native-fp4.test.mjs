@@ -1,17 +1,13 @@
-// 출시 FP4 전문가 가중치 — gpt-oss(MXFP4)·DeepSeek-V4 계열(FP4)은 전문가 텐서를 E2M1 4bit + 32원소당 E8M0 스케일 = 4.25 bit로
-// 내놓고, 공개 GGUF는 어느 단계에서도 그 텐서를 다시 펴지 않는다. 2.21.4까지 엔진은 모델 전체에 단계 평균 bit를 곱해
-// gpt-oss-120b Q8_0을 115.6 GiB(실파일 59.0)로 세어 GB10(128GB)에서 거짓 "안 들어감"을 냈다.
-// 기대 바이트는 HF 파일 목록(2026-10-23 조회, 리비전 고정)에서 옮겼다 — 테스트는 네트워크를 쓰지 않는다.
+// 출시 FP4 전문가 가중치 — gpt-oss(MXFP4)·DeepSeek-V4 계열(FP4)은 전문가 텐서를 E2M1 4bit + 32원소당 E8M0 스케일 = 4.25 bit로 내놓는다.
+// 2.21.4까지 엔진은 모델 전체에 단계 평균 bit를 곱해 gpt-oss-120b Q8_0을 115.6 GiB(실파일 59.0)로 세어 GB10(128GB)에서 거짓 "안 들어감"을 냈다.
+// 이름으로 물으면 그 4비트를 그대로 담은 공식 GGUF(ggml-org)로 센다. 어느 파일로 세는지는 public-files.test.mjs가 맡고, 여기 바이트는
+// HF 파일 목록(리비전 고정)에서 옮겼다 — 테스트는 네트워크를 쓰지 않는다.
 //   https://huggingface.co/api/models/openai/gpt-oss-120b/revision/b5c939de8f754692c1647ca79fbf85e8c1e70f8a?blobs=true
 //   https://huggingface.co/api/models/openai/gpt-oss-20b/revision/6cee5e81ee83917806bbde320786a8fb61efebee?blobs=true
-//   https://huggingface.co/api/models/unsloth/gpt-oss-120b-GGUF/revision/ff1a82da6ad466e32284fa3d2b86694db3204789?blobs=true
-//   https://huggingface.co/api/models/unsloth/gpt-oss-20b-GGUF/revision/d449b42d93e1c2c7bda5312f5c25c8fb91dfa9b4?blobs=true
 //   https://huggingface.co/api/models/ggml-org/gpt-oss-120b-GGUF/revision/7200b74bea78b0a2964ef9f3897eefa401e890ff?blobs=true
 //   https://huggingface.co/api/models/unsloth/DeepSeek-V4-Flash-GGUF/revision/e3aa0d6a5fa4f820d9e132ac1fd1d01e1b2b49e0?blobs=true
 //   https://huggingface.co/api/models/unsloth/GLM-5.3-GGUF/revision/346b3591c7f28d1a23716f97a065ecf12ec14771?blobs=true
 //   https://huggingface.co/api/models/bartowski/Nex-N2.5-Pro-GGUF/revision/f7c3c07945cf420f149226c010e10b1343f5d149?blobs=true
-//   https://huggingface.co/api/models/bartowski/openai_gpt-oss-120b-GGUF/revision/8d64014efc314685c68ad448590f905fcb20e534?blobs=true
-//   https://huggingface.co/api/models/bartowski/openai_gpt-oss-20b-GGUF/revision/e39ba3aa000c47c83dacdc9e1ca2c9dd0808c205?blobs=true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -29,17 +25,9 @@ const tier = (t) => GPU_QUANTS.find((q) => q.tier === t).bpw;
 const weightBytes = (model, bits, device) => calcParamMemory(model, bits, device).totalGB * GIB;
 
 const RELEASE_BYTES = { 'gpt-oss-120b': 65248893184, 'gpt-oss-20b': 13761316904 }; // safetensors 샤드 합(original/ 제외)
-// 단계별 공개 GGUF(분할 파일 합) — unsloth @ff1a82d/@d449b42 · bartowski @8d64014/@e39ba3a. 엔진은 단계마다 가장 큰 파일을 쓴다.
-const GGUF_BYTES = {
-  'gpt-oss-120b': {
-    Q4_K_M: [62768723552, 62841713344], Q5_K_M: [62889522272], Q6_K: [63284496960, 63284496064], Q8_0: [63387347520, 63387346368],
-    FP16: [65369017728, 65369016768],
-  },
-  'gpt-oss-20b': {
-    Q4_K_M: [11624759488, 11673418816], Q5_K_M: [11717357248, 11728415296], Q6_K: [12041000128, 12040998976], Q8_0: [12109567168, 12109566016],
-    FP16: [13792639168, 13792637760],
-  },
-};
+// 공식 MXFP4 GGUF(ggml-org)와, 작은 텐서만 F32로 푼 F16(unsloth) — [파일, 그 안의 입력 단어표]
+const OFFICIAL = { 'gpt-oss-20b': [12109566624, 615329280], 'gpt-oss-120b': [63387346208, 615329280] };
+const F16 = { 'gpt-oss-20b': [13792639168, 1158266880], 'gpt-oss-120b': [65369017728, 1158266880] };
 const FP4_ROWS = ['gpt-oss-20b', 'gpt-oss-120b', 'DeepSeek-V4.1-Flash-1017', 'DeepSeek-V4-Flash', 'DeepSeek-V4-Pro', 'DeepSeek-V4.1-Flash-1214', 'NemoChonk Nano 95B'];
 
 test('catalog: exactly the seven FP4-release rows carry nativeFp4Params, equal to the HF logical count of their FP4 tensors', () => {
@@ -63,33 +51,32 @@ test('DeepSeek-V4.1-Flash-1214: the public Q8_0 and BF16 GGUFs stay under the co
   // unsloth/DeepSeek-V4.1-Flash-1214-GGUF@d84dcdef7b153330554f89c54070152486b12b8f (분할 9개 합, UD- 제외)
   const m = byName('DeepSeek-V4.1-Flash-1214');
   for (const [t, file] of [['Q8_0', 514520947494], ['FP16', 698846431494]]) {
-    const w = weightBytes(m, tier(t), gpu('RTX 4090'));
+    const w = weightBytes(m, tier(t), gpu('DGX Spark 128GB')); // 카드에서는 입력 단어표가 빠진다 — 파일 전체를 세는 통합 메모리로 견준다
     assert.ok(w >= file && w <= file * 1.015, `${t}: ${w} vs ${file}`);
   }
 });
 
-test('gpt-oss: each GGUF tier counts the largest public file of that tier; only F16 is above the release, by its F32 small tensors (2.21.4: 9.5–257% over)', () => {
-  const discrete = gpu('RTX 4090');
+test('gpt-oss: every tier counts the official MXFP4 file, whole on unified memory and without its token table on a card; only F16 is above the release', () => {
   const over = [];
   for (const name of ['gpt-oss-20b', 'gpt-oss-120b']) {
     const m = byName(name);
-    for (const [t, files] of Object.entries(GGUF_BYTES[name])) {
-      const file = Math.max(...files);
-      assert.equal(m.ggufFileBytes[t], file, `${name} ${t} row = largest public file`);
-      const w = weightBytes(m, tier(t), discrete);
-      assert.ok(Math.abs(w - file) < 1, `${name} ${t}: engine ${w} vs file ${file}`);
-      // 단계 공식(MXFP4 4.25 bit + 나머지 단계 bpw)은 파일 아래로 0.1–3.7% — 그래서 공개 파일을 하한으로 둔다
-      const formula = (m.totalParams - m.nativeFp4Params) * 1e9 * tier(t) / 8 + m.nativeFp4Params * 1e9 * 4.25 / 8;
-      assert.ok(formula <= file && (file - formula) / file < 0.04, `${name} ${t} formula ${(formula / GIB).toFixed(2)}`);
+    for (const { tier: t, bpw } of GPU_QUANTS) {
+      const [file, table] = (t === 'FP16' ? F16 : OFFICIAL)[name];
+      assert.deepEqual(m.ggufFiles[t].counted.slice(1), [file, table], `${name} ${t}`);
+      assert.ok(Math.abs(weightBytes(m, bpw, gpu('DGX Spark 128GB')) - file) < 1, `${name} ${t} unified`);
+      assert.ok(Math.abs(weightBytes(m, bpw, gpu('RTX 4090')) - (file - table)) < 1, `${name} ${t} card`);
+      // 단계 공식(MXFP4 4.25 bit + 나머지 단계 bpw)은 파일 아래로 0.3–7.2% — 공개 파일이 있으면 파일을 쓴다
+      const formula = (m.totalParams - m.nativeFp4Params) * 1e9 * bpw / 8 + m.nativeFp4Params * 1e9 * 4.25 / 8;
+      assert.ok(formula <= file && (file - formula) / file < 0.072, `${name} ${t} formula ${(formula / GIB).toFixed(2)}`);
       if (t === 'FP16') assert.ok(file > RELEASE_BYTES[name] && (file - RELEASE_BYTES[name]) / RELEASE_BYTES[name] < 0.0025, `${name} F16`);
       else assert.ok(file <= RELEASE_BYTES[name], `${name} ${t} file above the release`);
-      over.push(m.totalParams * 1e9 * tier(t) / 8 / file - 1); // 2.21.4: 전부 단계 평균 bit
+      over.push(m.totalParams * 1e9 * bpw / 8 / file - 1); // 2.21.4: 전부 단계 평균 bit
     }
     // Mac 8·16bit는 GGUF 단계가 아니라 출시본이 하한이다(4bit는 4.25 미만이라 종래 그대로)
     for (const bits of [8, 16]) assert.equal(weightBytes(m, bits, appleDevice(128)), RELEASE_BYTES[name], `${name} mac ${bits}`);
     assert.equal(calcParamMemory(m, 4, appleDevice(128)).totalGB, (m.totalParams * 1e9 * 0.5) / GIB);
   }
-  assert.equal(+(Math.min(...over) * 100).toFixed(2), 9.54); // 20b Q4_K_M
+  assert.equal(+(Math.min(...over) * 100).toFixed(2), 5.59); // 20b Q4_K_M
   assert.equal(+(Math.max(...over) * 100).toFixed(2), 257.37); // 120b FP16
   // 바이트 확인: MXFP4 전문가 × 4.25/8 + BF16 × 2 = 원본 샤드 합(차는 safetensors 헤더 77 KB)
   assert.equal(RELEASE_BYTES['gpt-oss-120b'] - (114661785600 * 4.25 / 8 + 2167371072 * 2), 77440);
@@ -100,11 +87,11 @@ test('GB10 one unit: gpt-oss-120b fits at 4-bit and 8-bit (2.21.4 said 8-bit doe
   const m = byName('gpt-oss-120b');
   const q4 = simulate(m, spark, 8192, { weightBpw: tier('Q4_K_M'), kvBits: 16 });
   const q8 = simulate(m, spark, 8192, { weightBpw: tier('Q8_0'), kvBits: 16 });
-  // 가중치 = 단계별 가장 큰 공개 파일(공식 57.95·58.85보다 크다): Q4_K_M 62,841,713,344 B · Q8_0 63,387,347,520 B(= ggml-org MXFP4)
-  assert.equal(+q4.param.toFixed(2), 58.53); // 2.21.4: 66.55
+  // 가중치 = 공식 MXFP4 파일 63,387,346,208 B(59.03 GiB) 전체 — 단계 이름과 무관하게 같은 파일이다
+  assert.equal(+q4.param.toFixed(2), 59.03); // 2.21.4: 66.55
   assert.equal(+q8.param.toFixed(2), 59.03); // 2.21.4: 115.59
   assert.equal(q4.verdict, 'yes');
-  assert.equal(+q4.used.toFixed(2), 72.41); // 2.21.4: 80.43
+  assert.equal(+q4.used.toFixed(2), 72.92); // 2.21.4: 80.43
   assert.equal(q8.verdict, 'yes'); // 2.21.4: no (129.47 of 128)
   assert.equal(+q8.used.toFixed(2), 72.92);
   assert.equal(calcMaxContext(m, spark, { weightBpw: tier('Q8_0'), kvBits: 16 }), m.maxContext); // 128K 전부
@@ -113,50 +100,58 @@ test('GB10 one unit: gpt-oss-120b fits at 4-bit and 8-bit (2.21.4 said 8-bit doe
   assert.ok(structuralAssumptions(m, spark).some((a) => a.id === 'native-fp4-expert-weights'));
 });
 
-test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 is tight; 2.21.4 said tight / no / no', () => {
+test('16 GB GPU: gpt-oss-20b fits at every tier (8K); 2.21.4 said tight / no / no', () => {
   for (const name of ['RTX 4060 Ti 16GB', 'RTX 5060 Ti 16GB']) {
     const d = gpu(name);
     const m = byName('gpt-oss-20b');
     const q4 = simulate(m, d, 8192, { weightBpw: tier('Q4_K_M'), kvBits: 16 });
     const q8 = simulate(m, d, 8192, { weightBpw: tier('Q8_0'), kvBits: 16 });
     const f16 = simulate(m, d, 8192, { weightBpw: tier('FP16'), kvBits: 16 });
-    assert.equal(+q4.param.toFixed(2), 10.87); // 2.21.4: 11.91 — bartowski Q4_K_M 11,673,418,816 B
+    assert.equal(+q4.param.toFixed(2), 10.7); // 2.21.4: 11.91 — ggml-org MXFP4 12,109,566,624 B − 입력 단어표 615,329,280 B
     assert.equal(q4.verdict, 'yes', name); // 2.21.4: tight (15.80 of 16)
-    // 10.87 + KV 0.19 + 배치 칸 640 × 24,576 B = 0.01 + 계산 버퍼 (201,088 + 2,880 × 2) × 2 KiB + 64 MiB = 0.46 + 마스크 0.01 + Windows reserve 2.0 (2.24.0: 14.64)
-    assert.equal(+q4.used.toFixed(2), 13.54);
-    assert.equal(+q8.param.toFixed(2), 11.28); // 2.21.4: 20.68 — unsloth Q8_0 12,109,567,168 B
+    // 10.70 + KV 0.19 + 배치 칸 640 × 24,576 B = 0.01 + 계산 버퍼 (201,088 + 2,880 × 2) × 2 KiB + 64 MiB = 0.46 + 마스크 0.01 + Windows reserve 2.0 (2.24.0: 14.64)
+    assert.equal(+q4.used.toFixed(2), 13.37);
+    assert.equal(+q8.param.toFixed(2), 10.7); // 2.21.4: 20.68 — Q8_0이라 부르는 파일도 같은 MXFP4다
     assert.equal(q8.verdict, 'yes', name); // 2.21.4: no (25.63)
-    assert.equal(+q8.used.toFixed(2), 13.95); // 2.24.0: 15.10
-    assert.equal(+f16.used.toFixed(2), 15.52); // F16 파일 12.85 GiB + 같은 몫 2.67 (2.24.0: 12% 몫 포함 16.85 → no)
-    assert.equal(f16.verdict, 'tight', name);
+    assert.equal(+q8.used.toFixed(2), 13.37); // 2.24.0: 15.10
+    assert.equal(+f16.used.toFixed(2), 14.44); // F16 파일 12.85 − 표 1.08 = 11.77 GiB + 같은 몫 2.67 (2.24.0: 12% 몫 포함 16.85 → no)
+    assert.equal(f16.verdict, 'yes', name);
     assert.ok(calcMaxContext(m, d, { weightBpw: tier('Q4_K_M'), kvBits: 16 }) > 16384);
   }
 });
 
-test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on every device kind and tier, except the published GGUF floor of that exact tier and MLX sizes on graphics cards', () => {
+test('rows without nativeFp4Params: a GGUF tier with a public file counts that file, everything else keeps the 2.21.4 weight formula bit-for-bit (MLX sizes only off graphics cards)', () => {
   const multiplier = { 'Gemma 4 e2b': { 16: 1.0, 8: 1.15, 4: 1.39 }, 'Gemma 4 e4b': { 16: 1.0, 8: 1.11, 4: 1.29 }, 'Gemma 4 31b': { 16: 1.02, 8: 1.1, 4: 1.2 }, 'Gemma 4 26b A4B': { 16: 1.01, 8: 1.1, 4: 1.2 }, 'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 }, 'Gemma-3-1B-it': { 16: 1.0, 8: 1.39, 4: 1.47 },
     'Inkling 2 Mini': { 16: 1.0, 8: 0.69, 4: 1.32 }, 'Qwen3.8-Flash-Next': { 16: 1.0, 8: 1.09, 4: 1.24 }, 'GLM-5.3-Flash': { 4: 1.27 }, 'Hy4.1-flash': { 4: 1.2 } };
   const devices = [gpu('RTX 4090'), gpu('DGX Spark 128GB'), gpu('4× DGX Spark 128GB'), appleDevice(64), undefined];
   const bitsList = [...GPU_QUANTS.map((q) => q.bpw), 4, 8, 16];
-  let checked = 0;
+  const TABLE_BITS = { Q4_K_M: 4.25, Q5_K_M: 4.5, Q6_K: 6.5625, Q8_0: 8.5, FP16: 16 };
+  const near = (a, b, label) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, b), `${label}: ${a} vs ${b}`);
+  let checked = 0, files = 0;
   for (const m of LOCAL_MODELS.filter((x) => !x.nativeFp4Params)) {
     for (const d of devices) {
       for (const bits of bitsList) {
-        // 2.21.4 calcParamMemory 원문 식(PLE 차감 · Engram 하한 · quantAdjust 포함)
-        const ple = d && d.type === 'gpu' && !d.unifiedMemory && m.pleOffloadVerified === true && m.pleParams && m.pleParams < m.totalParams ? m.pleParams : 0;
-        const floor = m.engramParams ? m.engramParams * 1e9 * Math.max(0, 8.25 - bits) / 8 : 0;
-        // 공개 GGUF 하한(gguf-file-floor.test.mjs) — 그 단계 bpw 요청에만. PLE를 host에 두는 경로는 상주 몫(Qwen4만 있음)을 쓴다
+        const single = d && d.type === 'gpu' && !d.unifiedMemory;
         const q = GPU_QUANTS.find((x) => x.bpw === bits);
-        const published = (q && (ple ? m.ggufGpuResidentBytes : m.ggufFileBytes)?.[q.tier]) || 0;
+        const file = q && m.ggufFiles?.[q.tier]?.counted; // [저장소, 파일, 입력 단어표, 층별 표] — 카드 한 장에서는 두 표가 RAM에 남는다
+        if (file) {
+          const [, bytes, input = 0, lookup = 0] = file;
+          near(calcParamMemory(m, bits, d).totalGB, (bytes - (single ? input + (m.pleOffloadVerified ? lookup : 0) : 0)) / GIB, `${m.name} ${bits} ${d?.type}`);
+          files++;
+          continue;
+        }
+        // 2.21.4 calcParamMemory 원문 식(PLE 차감 · Engram 하한 · quantAdjust 포함)
+        const ple = single && m.pleOffloadVerified === true && m.pleParams && m.pleParams < m.totalParams ? m.pleParams : 0;
+        const floor = m.engramParams ? m.engramParams * 1e9 * Math.max(0, 8.25 - bits) / 8 : 0;
+        const table = q && single && m.ggufFileSource?.config.tie_word_embeddings === false ? m.ggufFileSource.config.vocab_size * m.hiddenSize * TABLE_BITS[q.tier] / 8 : 0; // input-table.test.mjs
         const mlx = d?.type === 'gpu' ? 1 : multiplier[m.name]?.[bits] || 1; // MLX 저장소의 실제 크기 — GGUF만 여는 카드에는 곱하지 않는다(2.26.0)
-        const expected = (Math.max((m.totalParams - ple) * 1e9 * (bits / 8) + floor, published) / GIB) * mlx;
-        assert.equal(calcParamMemory(m, bits, d).totalGB, expected, `${m.name} ${bits} ${d?.type}`);
+        near(calcParamMemory(m, bits, d).totalGB, (((m.totalParams - ple) * 1e9 * (bits / 8) + floor - table) / GIB) * mlx, `${m.name} ${bits} ${d?.type}`);
         checked++;
       }
     }
     assert.ok(!structuralAssumptions(m, gpu('RTX 4090')).some((a) => a.id === 'native-fp4-expert-weights'), m.name);
   }
-  assert.ok(checked >= 29 * 5 * 8, `checked ${checked}`);
+  assert.ok(checked >= 45 * 5 * 3 && files >= 40 * 5 * 5, `formula ${checked}, files ${files}`);
   // FP4 행도 Mac 4bit(4 < 4.25)는 종래와 같다
   for (const name of FP4_ROWS) {
     const m = byName(name);
@@ -166,17 +161,17 @@ test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on
   }
 });
 
-test('FP8 releases stay on the tier formula: their published Q8_0 / BF16 GGUFs re-encode FP8 and match it within 0.2%; a release-size cap would understate them', () => {
+test('FP8 releases: their published Q8_0 / BF16 GGUFs re-encode FP8 at the tier average within 0.2%; a release-size cap would understate them', () => {
   const glm = byName('GLM-5.3');
   const nex = byName('Nex-N2.5-Pro');
-  const d = gpu('RTX 4090');
   const files = [
     [glm, 'Q8_0', 801357677216], [glm, 'FP16', 1507988027936], // unsloth/GLM-5.3-GGUF @346b359 (Q8_0 · BF16 폴더 합)
     [nex, 'Q8_0', 421576669344], // bartowski/Nex-N2.5-Pro-GGUF @f7c3c07
   ];
   for (const [m, t, file] of files) {
-    const w = weightBytes(m, tier(t), d);
+    const w = m.totalParams * 1e9 * tier(t) / 8;
     assert.ok(Math.abs(w - file) / file < 0.002, `${m.name} ${t}: ${(w / GIB).toFixed(1)} vs ${(file / GIB).toFixed(1)} GiB`);
+    assert.equal(m.ggufFiles[t].counted[1], file); // 엔진은 그 파일을 그대로 센다
   }
   // FP8 출시본 바이트(GLM-5.3 755,632,050,320 · Nex 407,130,522,144)는 Q8_0 GGUF보다 5.71% · 3.43% 작다 — 상한으로 쓰면 거짓 fits 방향
   assert.equal(+((1 - 755632050320 / 801357677216) * 100).toFixed(2), 5.71);
@@ -214,15 +209,15 @@ const evidence120b = (parameters = { BF16: 2167371072, U8: 114661785600 }) => ({
 test('HF live parse reads the FP4 count only when the shard bytes are explained by it; otherwise no cap (counts everything at the tier, the larger answer)', () => {
   const parsed = parseHfConfig('openai/gpt-oss-120b', gptOss120bConfig, RELEASE_BYTES['gpt-oss-120b'], evidence120b());
   assert.equal(parsed.nativeFp4Params, byName('gpt-oss-120b').nativeFp4Params);
-  // FP4 수·형상이 같으면 GGUF 단계 파일 크기도 같다 — 카탈로그 행의 공개 크기를 하한으로 물려받는다(복사본)
-  assert.deepEqual(parsed.ggufFileBytes, byName('gpt-oss-120b').ggufFileBytes);
-  assert.notEqual(parsed.ggufFileBytes, byName('gpt-oss-120b').ggufFileBytes);
+  // 텐서 목록이 같은 공식 저장소 — 이름으로 물은 것과 같은 파일로 센다(복사본)
+  assert.deepEqual(parsed.ggufFiles, byName('gpt-oss-120b').ggufFiles);
+  assert.notEqual(parsed.ggufFiles, byName('gpt-oss-120b').ggufFiles);
   assert.equal(calcParamMemory(parsed, tier('Q4_K_M')).totalGB, calcParamMemory(byName('gpt-oss-120b'), tier('Q4_K_M')).totalGB);
   assert.ok(structuralAssumptions(parsed, gpu('DGX Spark 128GB')).some((a) => a.id === 'native-fp4-expert-weights'));
   // 바이트가 FP4 4.25 bit로 설명되지 않으면(100 MB 초과 차이) 상한을 두지 않는다
   const off = parseHfConfig('x/gpt-oss-120b', gptOss120bConfig, RELEASE_BYTES['gpt-oss-120b'] + 100_000_000, evidence120b());
   assert.equal(off.nativeFp4Params, undefined);
-  assert.equal(off.ggufFileBytes, undefined);
+  assert.equal(off.ggufFiles, undefined);
   assert.ok(calcParamMemory(off, tier('Q8_0')).totalGB > calcParamMemory(parsed, tier('Q8_0')).totalGB * 1.9);
   // 선언 없는 U8(예: 다른 packed 형식)은 FP4로 읽지 않는다
   const noDecl = { ...gptOss120bConfig, quantization_config: { quant_method: 'bitsandbytes', bits: 4 } };
@@ -269,12 +264,12 @@ test('Codex R1: a verified PLE model never also takes the FP4 discount — no ne
   assert.notEqual(simulate(m, d, 131072, { weightBpw: tier('FP16'), kvBits: 16 }).verdict, 'yes');
 });
 
-test('Codex R1: ten gpt-oss-20b Q6_K instances on one GB10 add up to the public file sizes — no', () => {
+test('Codex R1: ten gpt-oss-20b instances on one GB10 add up to ten times the public file — no', () => {
   const m = byName('gpt-oss-20b');
   const stack = simulateStack(Array.from({ length: 10 }, () => ({ model: m, ctx: 8192, weightBpw: tier('Q6_K'), kvBits: 16 })), gpu('DGX Spark 128GB'));
-  assert.equal(+stack.param.toFixed(2), +((10 * 12041000128) / GIB).toFixed(2));
+  assert.equal(+stack.param.toFixed(2), +((10 * 12109566624) / GIB).toFixed(2));
   assert.equal(stack.verdict, 'no');
-  assert.equal(+stack.used.toFixed(2), 130.1);
+  assert.equal(+stack.used.toFixed(2), 130.74);
 });
 
 // gpt-oss-20b 공식 config(필요한 키) — Codex 2차 검수 재현용
@@ -293,12 +288,12 @@ test('Codex R2: a vocab-extended gpt-oss-20b derivative does not inherit the ori
   });
   assert.equal(m.nativeFp4Params, byName('gpt-oss-20b').nativeFp4Params);
   assert.equal(m.totalParams, 20.9); // 반올림하면 원본과 같다 — 그래서 반올림 값으로는 쌍을 판정하지 않는다
-  assert.equal(m.ggufFileBytes, undefined);
+  assert.equal(m.ggufFiles, undefined);
   assert.equal(m.fp4ReleaseBytes, bytes);
   for (const q of GPU_QUANTS) {
-    const w = weightBytes(m, q.bpw, gpu('RTX 4090'));
+    const w = weightBytes(m, q.bpw, gpu('DGX Spark 128GB'));
     // 원본 공개 파일 + 늘어난 임베딩 바이트(그 단계에서 원소당 많아야 2 B)보다 작게 세지 않는다
-    const lower = byName('gpt-oss-20b').ggufFileBytes[q.tier] + 2 * 5000 * 2880 * 2;
+    const lower = byName('gpt-oss-20b').ggufFiles[q.tier].counted[1] + 2 * 5000 * 2880 * 2;
     assert.ok(w >= lower, `${q.tier} ${w} < ${lower}`);
   }
   // 재현: GB10 한 대에 F16 8개 · 25,459 ctx — 공개 파일 기준으로 안 들어가면 엔진도 안 들어간다고 한다
@@ -314,7 +309,7 @@ test('Codex R2: evidence that a one-byte reading also explains (small U8 share i
   });
   assert.equal(m.nativeFp4Params, undefined);
   assert.equal(m.fp4ReleaseBytes, undefined);
-  assert.ok(weightBytes(m, tier('FP16'), gpu('RTX 5090')) >= bytes);
+  assert.ok(weightBytes(m, tier('FP16'), gpu('DGX Spark 128GB')) >= bytes);
   // 공식 gpt-oss는 1바이트 해석과 53.7 GB 차이라 그대로 인정된다
   assert.equal(parseHfConfig('openai/gpt-oss-20b', gptOss20bConfig, RELEASE_BYTES['gpt-oss-20b'], {
     revision: '6cee5e81ee83917806bbde320786a8fb61efebee', safetensorsParameters: { BF16: 1804459584, U8: 19110297600 }, safetensorsTotal: 20914757184,

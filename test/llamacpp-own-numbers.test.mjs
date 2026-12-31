@@ -19,6 +19,22 @@ const ours = (m, ctx) => {
   return { cache: (s.kv + s.linearState + o.kvOverheadGB) * 1024, buffer: o.activationOverheadGB * 1024 };
 };
 const whole = KEY.rows.filter((r) => r[2] === 0);
+// llama.cpp에 준 바로 그 파일을 센 것 — 이름으로 물으면 다른 배포자의 파일일 수 있다. 층별 크기는 같은 파일의 머리글에서 읽은 것이다
+const HEADERS = JSON.parse(readFileSync(new URL('./fixtures/gguf-expert-layers-2026-12-31.json', import.meta.url), 'utf8')).files;
+const splitOf = (m, f) => {
+  const all = f.layerBytes.flatMap(([bytes, n]) => Array(n).fill(bytes));
+  const layers = all.slice(0, expertLayers(m).layers.length); // 끝에 붙은 초안용(MTP) 층은 켜지 않으면 올라가지 않는다
+  return [f.fileBytes - f.tableBytes - f.tokenEmbeddingBytes - all.reduce((sum, b) => sum + b, 0), f.largestTensor, f.tokenEmbeddingBytes, layers.flatMap((bytes) => [bytes, 1])];
+};
+const sameFile = (name) => {
+  const f = KEY.files[name];
+  const layers = HEADERS.find((h) => h.repo === f.repo && h.fileBytes === f.bytes);
+  return {
+    ...byName(name),
+    ggufFiles: { Q4_K_M: { counted: [f.repo, f.bytes, f.separateOutput ? f.inputTable[0] : 0, f.lookupTableBytes || 0] } },
+    ggufRamSplit: layers && { Q4_K_M: { counted: splitOf(byName(name), layers) } },
+  };
+};
 
 test('정답지는 카탈로그 전체다 — 빠진 것은 이 빌드가 읽지 못하는 DeepSeek-V4.1뿐', () => {
   const missing = LOCAL_MODELS.map((m) => m.name).filter((n) => !KEY.files[n]);
@@ -66,18 +82,20 @@ test('전문가를 모두 RAM에 두면: 카드에 남는 것이 llama.cpp보다
   const rows = KEY.rows.filter((r) => r[2] > 1);
   assert.ok(rows.length >= 16);
   for (const [name, ctx, , weights, cache, buffer, ram] of rows) {
-    const m = byName(name);
+    const m = sameFile(name);
     const n = expertLayers(m).layers.length;
     const s = simulateOffload(m, D, ctx, Q4, { layers: n });
     const got = s.cardUsedGB - D.reserveGB;
     const llama = (weights + cache + buffer) / 1024;
     assert.ok(got >= llama, `${name} ${ctx}: ${got.toFixed(2)} < llama.cpp ${llama.toFixed(2)} GiB`);
-    // 넉넉한 까닭 둘: 복사하는 전문가 텐서가 늘 둘 떠 있다고 본다 · 남는 몫은 이 파일이 아니라 가장 큰 공개 파일의 것이다(GLM-5.3은 배포자에 따라 10–18 GiB)
-    const largest = (m.ggufRamSplit?.Q4_K_M[0] ?? (m.experts.others * 9.5) / 8) / GiB;
-    assert.ok(got <= llama + Math.max(0, largest - weights / 1024) + 2.25, `${name} ${ctx}: ${got.toFixed(2)} vs llama.cpp ${llama.toFixed(2)} GiB`);
-    // RAM = 전문가 + 토큰 임베딩(10 GB 여유 안) + 표(파일에서 읽는 것도 llama.cpp는 이 칸에 적는다)
-    const inRam = s.ramWeightsGB + (s.tableOnDiskGB || 0) + 1.2;
-    assert.ok(inRam >= ram / 1024, `${name}: RAM ${inRam.toFixed(1)} < ${(ram / 1024).toFixed(1)} GiB`);
+    // 넉넉한 까닭: 복사하는 전문가 텐서가 늘 둘 떠 있다고 본다
+    assert.ok(got <= llama + 2.25, `${name} ${ctx}: ${got.toFixed(2)} vs llama.cpp ${llama.toFixed(2)} GiB`);
+    // 초안용(MTP) 층의 작은 텐서와 토크나이저가 든 머리글은 빼지 않아 그만큼 넉넉하다(GLM-5.2 · 5.3: 0.3 GiB)
+    const over = s.cardWeightsGB * 1024 - weights;
+    assert.ok(over >= -1 && over <= 330, `${name}: card weights ${over.toFixed(0)} MiB above llama.cpp's ${weights}`);
+    // RAM = 전문가 + 토큰 임베딩 + 표(파일에서 읽는 것도 llama.cpp는 이 칸에 적는다)
+    const inRam = (s.ramWeightsGB + (s.tableOnDiskGB || 0)) * 1024;
+    assert.ok(Math.abs(inRam - ram) <= 2, `${name}: RAM ${inRam.toFixed(0)} vs ${ram} MiB`);
   }
 });
 
@@ -96,9 +114,10 @@ test('4 GiB가 넘는 입력층 표는 RAM이 아니라 파일에서 읽는다 �
   assert.ok(table > 10);
   assert.equal(s.tableOnDiskGB, table);
   const m = byName('Qwen4-35B-A3B');
-  const n = expertLayers(m).layers.length;
-  const perLayer = (simulate(m, card('RTX 4060'), 8192, Q4).param - m.ggufRamSplit.Q4_K_M[0] / GiB) / n;
-  assert.ok(Math.abs(s.ramWeightsGB - Math.min(n, s.layers + n / 16) * perLayer) < 1e-9, 'RAM = 옮긴 전문가만(앞쪽 층이 큰 파일을 위해 전체의 1/16 더)');
+  const [, , embedding, runs] = m.ggufRamSplit.Q4_K_M.counted;
+  const layers = runs.flatMap((bytes, i) => (i % 2 ? [] : Array(runs[i + 1]).fill(bytes)));
+  const moved = layers.slice(0, s.layers).reduce((sum, bytes) => sum + bytes, embedding);
+  assert.ok(Math.abs(s.ramWeightsGB - moved / GiB) < 1e-9, 'RAM = 옮긴 전문가와 토큰 임베딩만');
   assert.equal(simulateOffload(byName('gpt-oss-120b'), D, 8192, Q4).tableOnDiskGB, undefined);
   // 사용자에게 하는 말도 같다: 파일에서 읽으니 빠른 SSD에 두라
   assert.ok(structuralAssumptions(m, D, 16, Q4.weightBpw, 8192).some((a) => /read from the GGUF file/.test(a.statement)));

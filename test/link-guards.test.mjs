@@ -228,17 +228,18 @@ test('sizes read from the file: the lookup table, and the split between card and
   const facts = async (hf, want) => { const model = await load(id, hf); await fetchFileFacts(model, tier, card('RTX 4060'), { revision, fetchImpl: hf.fetchImpl, ...want }); return model; };
   const model = await facts(fakeHf({ heads }), { split: true });
   assert.equal(model.builds.files[tier].tableBytes, table);
-  const [others, , inRam] = model.builds.files[tier].ramSplit;
-  assert.ok(Math.abs(inRam - experts - 540344320) < 32 * 121 && others >= 540344320 + 40 * 8912896, JSON.stringify(model.builds.files[tier]));
+  const [others, largest, embedding, [layerBytes, n]] = model.builds.files[tier].ramSplit;
+  assert.ok(Math.abs(layerBytes * n - experts) < 32 * 120 && n === 40 && largest >= layer && embedding === 540344320 && others >= 540344320 + 40 * 8912896, JSON.stringify(model.builds.files[tier]));
   const unread = (m, device, weightBpw) => (simulate(m, device, 8192, { weightBpw, kvBits: 16 }).structuralAssumptions || []).some((p) => p.id === 'table-size-unread');
   assert.equal(unread(model, card('RTX 4060'), hfBuildFor(model, tier, card('RTX 4060')).weightBpw), false);
-  // 파일 서버가 막힌 망: 표준 이름의 단계는 목록에 있는 다른 배포자의 표 크기로 답하고 그렇게 적는다
-  const e2b = 'unsloth/gemma-4-E2B-it-GGUF';
+  // 파일 서버가 막힌 망: 우리가 읽어 둔 파일이면 그 표 크기를 쓰고, 아니면 목록에 있는 다른 배포자의 표 크기로 답하고 그렇게 적는다
   const blind = fakeHf();
-  const small = await load(e2b, blind);
-  const { tier: q4, weightBpw } = hfBuildFor(small, null, card('RTX 4090'));
-  await fetchFileFacts(small, q4, card('RTX 4090'), { revision: repos[e2b].sha, fetchImpl: blind.fetchImpl });
-  assert.equal(unread(small, card('RTX 4090'), weightBpw), true);
+  for (const [other, says] of [['lmstudio-community/Qwen4-35B-A3B-GGUF', true], ['ggml-org/Qwen4-35B-A3B-GGUF', false], ['unsloth/gemma-4-E2B-it-GGUF', false]]) {
+    const pasted = await load(other, blind);
+    const { tier: q4, weightBpw } = hfBuildFor(pasted, null, card('RTX 4090'));
+    await fetchFileFacts(pasted, q4, card('RTX 4090'), { revision: repos[other].sha, fetchImpl: blind.fetchImpl });
+    assert.equal(unread(pasted, card('RTX 4090'), weightBpw), says, other);
+  }
 });
 
 test('laptop cards in other languages, unknown words, and names sold with more than one memory size', () => {
@@ -275,10 +276,11 @@ test('CLI: what the reviewers ran', () => {
   const laptop = run('Gemma 4 26b A4B', '--gpu', 'RTX 4090 노트북');
   assert.deepEqual([laptop.status, /RTX 4090 Laptop \(16GB\)/.test(laptop.stdout)], [1, true]);
   assert.equal(run('Llama-3.1-8B-Instruct', '--gpu', 'RX 580').status, 2);
-  const blind = run('unsloth/gemma-4-E2B-it-GGUF', '--gpu', 'RTX 4090');
+  const blind = run('lmstudio-community/Qwen4-35B-A3B-GGUF', '--gpu', 'RTX 5090');
   assert.equal(blind.status, 0, blind.stderr);
   assert.match(blind.stdout, /premise \[table-size-unread\]/);
   assert.match(blind.stdout, /premise \[file-header-unread\]/);
+  assert.match(blind.stdout, /receipt: n\/a — fitllm\.run receipts are for models on our list, not for a pasted repository/);
 });
 
 test("a wrong base_model label is caught even when layers and width happen to match", async () => {

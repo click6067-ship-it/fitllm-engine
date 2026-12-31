@@ -33,7 +33,7 @@ test('without --why preserves the legacy JSON shape exactly', () => {
   const result = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(result), [
     'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB', 'freeGB',
-    'breakdown', 'maxContext', 'maxContextTight', 'engine',
+    'breakdown', 'maxContext', 'maxContextTight', 'engine', 'publicFiles',
   ]);
   assert.equal('basis' in result, false);
 });
@@ -129,7 +129,7 @@ test('default text and JSON expose only active structural assumptions', () => {
   const plain = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(plain), [
     'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB',
-    'freeGB', 'breakdown', 'maxContext', 'maxContextTight', 'engine',
+    'freeGB', 'breakdown', 'maxContext', 'maxContextTight', 'engine', 'publicFiles',
   ]);
   assert.equal('structuralAssumptions' in plain, false);
 });
@@ -137,7 +137,7 @@ test('default text and JSON expose only active structural assumptions', () => {
 test('--top attaches premises to affected rows only', () => {
   const result = JSON.parse(run(['--top', '--gpu', 'RTX 4090', '--json']).out);
   const mla = result.fits.find((row) => row.model === 'GLM-4.7-Flash');
-  const plain = result.fits.find((row) => row.model === 'Llama-3.1-8B-Instruct');
+  const plain = result.fits.find((row) => row.model === 'Llama-3.2-3B-Instruct');
   assert.equal(mla.structuralAssumptions[0].id, 'mla-compressed-latent-cache');
   assert.equal('structuralAssumptions' in plain, false);
 });

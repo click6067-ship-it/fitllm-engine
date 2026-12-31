@@ -31,13 +31,13 @@ test('a file that keeps its other tensors at 16-bit is not offered to a card the
 
 test('the split read from the file header replaces the bound', () => {
   // 3개 텐서 × 48층: 층마다 67,948,314,624 / 48 = 1,415,589,888 B, 한 텐서 471,859,200 B
-  const split = [8755105280, Math.floor((1415589888 + 471863296) / 2), 67948314624 + 675430400];
+  const split = [8755105280, 471863296, 675430400, [1415589888, 48]];
   const model = flashNvfp4({ ramSplit: split });
   const { weightBpw } = hfBuildFor(model, 'NVFP4', card('RTX 3060 12GB'));
   const s = simulateOffload(model, card('RTX 3060 12GB'), 8192, { weightBpw, kvBits: 16 }, { systemRamGB: 96, layers: 48 });
   assert.ok(Math.abs(s.cardWeightsGB * GiB - split[0]) < 1, `${s.cardWeightsGB * GiB}`);
   // 표준 이름의 파일도 같다: 나머지가 상한(9.5비트)보다 작으면 더 작은 카드에 들어간다
-  const files = { Q4_K_M: { bytes: 119599030080, tableBytes: 35200168960, ramSplit: [3510643520, 1363148800, 80888217600] } };
+  const files = { Q4_K_M: { bytes: 119599030080, tableBytes: 35200168960, ramSplit: row('Qwen3.8-Flash-Next').ggufRamSplit.Q4_K_M.counted } };
   const q4 = modelFromHfRepo({ id: 'bartowski/Qwen3.8-Flash-Next-GGUF', builds: { kind: 'gguf', baseId: 'Qwen/Qwen3.8-Flash-Next', files } });
   assert.equal(simulateOffload(q4, card('RTX 4060'), 8192, F16, { systemRamGB: 96, layers: 48 }).cardWeightsGB, simulateOffload(row('Qwen3.8-Flash-Next'), card('RTX 4060'), 8192, F16, { layers: 48 }).cardWeightsGB);
 });
@@ -60,11 +60,11 @@ test('the split of a file: experts and the token embedding in RAM, the rest on t
     ...[1, 2, 3].flatMap((i) => [[`blk.${i}.ffn_up_exps.weight`, [64, 32, 4], 8, 8192], [`blk.${i}.ffn_down_exps.weight`, [32, 64, 4], 8, i === 2 ? 16384 : 8192], [`blk.${i}.ffn_gate_exps.weight`, [64, 32, 4], 8, 8192], [`blk.${i}.attn_q.weight`, [64, 64], 1, 4096]]),
   ]);
   const got = readRamSplit(model, [part(one.head, one.size), part(two.head, two.size)]);
-  // 카드: 0층 4,096 + 출력 12,800 + 1·2층 어텐션 4,096 × 2 · RAM: 전문가 1층 24,576 + 2층 32,768 + 토큰 임베딩 6,400 · 복사 = (32,768 + 16,384) / 2
-  assert.deepEqual(got, { ramSplit: [25088, 24576, 63744], tableBytes: 64000 });
+  // [카드에 남는 나머지: 0층 4,096 + 출력 12,800 + 1·2층 어텐션 4,096 × 2 · 가장 큰 전문가 텐서 · 토큰 임베딩 · 전문가 층 크기(1층 24,576 · 2층 32,768)]
+  assert.deepEqual(got, { ramSplit: [25088, 16384, 6400, [24576, 1, 32768, 1]], tableBytes: 64000 });
   // 출력층이 따로 없으면 토큰 임베딩은 카드에도 올라간다
   const tied = gguf([['token_embd.weight', [64, 100], 8, 6400], ['blk.0.ffn_up.weight', [64, 64], 8, 4096]]);
-  assert.deepEqual(readRamSplit(model, [part(tied.head, tied.size), part(two.head, two.size)]).ramSplit, [18688, 24576, 63744]);
+  assert.deepEqual(readRamSplit(model, [part(tied.head, tied.size), part(two.head, two.size)]).ramSplit, [18688, 16384, 6400, [24576, 1, 32768, 1]]);
   assert.equal(readRamSplit(model, [part(one.head.subarray(0, 100), one.size), part(two.head, two.size)]), null);
   assert.equal(readRamSplit(model, [part(one.head, one.size)]), null); // 전문가 텐서가 없다 — 다른 이름을 쓰는 파일
 });

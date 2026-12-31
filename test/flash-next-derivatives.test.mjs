@@ -19,7 +19,7 @@ const change = (patch) => ({ ...FIX.config, text_config: { ...FIX.config.text_co
 
 test('구조 값이 공식 config와 같은 저장소는 목록의 모델과 같은 답을 받는다', () => {
   const m = parse();
-  for (const k of ['layerCount', 'fullAttnLayers', 'linearAttn', 'kvHeads', 'kvHeadDim', 'attnHeads', 'hiddenSize', 'numExperts', 'expertsPerToken', 'indexerKeyDim', 'recurrentStateBytes', 'pleKind', 'ggufFileBytes', 'ggufGpuResidentBytes', 'mtpLayerCount', 'maxContext']) {
+  for (const k of ['layerCount', 'fullAttnLayers', 'linearAttn', 'kvHeads', 'kvHeadDim', 'attnHeads', 'hiddenSize', 'numExperts', 'expertsPerToken', 'indexerKeyDim', 'recurrentStateBytes', 'pleKind', 'ggufFiles', 'ggufRamSplit', 'mtpLayerCount', 'maxContext']) {
     assert.deepEqual(m[k], ROW[k], k);
   }
   assert.equal(calcKVCache(m, 131072, 16).totalGB, calcKVCache(ROW, 131072, 16).totalGB);

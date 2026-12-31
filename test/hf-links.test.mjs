@@ -118,26 +118,31 @@ test('파일 고르기: UD- 판만 있으면 그것을, 하나뿐이면 그것�
 });
 
 test('GGUF 저장소 모델: 구조는 목록의 원본 모델, 무게는 고른 파일의 크기 그대로다', () => {
-  for (const [id, tier, catalog, bytes] of [
-    ['unsloth/Qwen3.8-27B-GGUF', 'Q4_K_M', 'Qwen 3.8 27B', 16_564_259_744],
-    ['unsloth/Qwen3.8-27B-GGUF', 'UD-Q4_K_XL', 'Qwen 3.8 27B', 17_659_407_264],
-    ['unsloth/gpt-oss-20b-GGUF', 'Q4_K_M', 'gpt-oss-20b', 11_624_759_488],
-    ['bartowski/google_gemma-4-31B-it-GGUF', 'Q4_K_M', 'Gemma 4 31b', 19_598_489_952],
-    ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 'Q4_K_M', 'Llama-3.1-8B-Instruct', 4_920_739_232],
-    ['ggml-org/gpt-oss-120b-GGUF', undefined, 'gpt-oss-120b', 63_387_346_208],
+  // 마지막 칸 = 카드 밖(시스템 메모리)에 남는 입력 단어표. 목록이 머리글을 읽어 둔 파일은 그 값 그대로, 처음 보는 파일은 그 단계의 가장 작은 형식(4.25비트),
+  // 출력층과 묶인 모델(Gemma)은 0이다 — input-table.test.mjs
+  for (const [id, tier, catalog, bytes, table] of [
+    ['unsloth/Qwen3.8-27B-GGUF', 'Q4_K_M', 'Qwen 3.8 27B', 16_564_259_744, 715_161_600],
+    ['unsloth/Qwen3.8-27B-GGUF', 'UD-Q4_K_XL', 'Qwen 3.8 27B', 17_659_407_264, 248_320 * 5120 * 4.25 / 8],
+    ['unsloth/gpt-oss-20b-GGUF', 'Q4_K_M', 'gpt-oss-20b', 11_624_759_488, 201_088 * 2880 * 4.25 / 8],
+    ['bartowski/google_gemma-4-31B-it-GGUF', 'Q4_K_M', 'Gemma 4 31b', 19_598_489_952, 0],
+    ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 'Q4_K_M', 'Llama-3.1-8B-Instruct', 4_920_739_232, 295_501_824],
+    ['ggml-org/gpt-oss-120b-GGUF', undefined, 'gpt-oss-120b', 63_387_346_208, 615_329_280],
   ]) {
     const model = repoModel(id);
     assert.equal(model.name, id.split('/')[1]);
     const { weightBpw } = hfBuildFor(model, tier, card('RTX 4090'));
     const s = simulate(model, card('RTX 4090'), 8192, { weightBpw, kvBits: 16 });
     const ref = simulate(row(catalog), card('RTX 4090'), 8192, { weightBpw: 4.8944, kvBits: 16 });
-    close(s.param, bytes / GIB);
+    close(s.param, (bytes - table) / GIB);
     close(s.kv, ref.kv); // 구조는 그대로
+    // 이름으로 물었을 때 세는 바로 그 파일이면 답도 같다
+    if (row(catalog).ggufFiles.Q4_K_M.counted[1] === bytes) close(s.used, ref.used);
     close(s.rtDyn, ref.rtDyn);
     close(s.linearState, ref.linearState);
   }
-  // 단계 이름만으로 물어도(웹의 단계 선택) 그 저장소의 파일 크기를 쓴다: 16,564,259,744 B = 15.43 GiB
-  assert.equal(calcParamMemory(repoModel('unsloth/Qwen3.8-27B-GGUF'), 4.8944, card('RTX 4090')).totalGB.toFixed(2), '15.43');
+  // 단계 이름만으로 물어도(웹의 단계 선택) 그 저장소의 파일 크기를 쓴다: 맥은 16,564,259,744 B = 15.43 GiB 전체, 카드는 표 0.67을 뺀 14.76
+  assert.equal(calcParamMemory(repoModel('unsloth/Qwen3.8-27B-GGUF'), 4.8944, 64).totalGB.toFixed(2), '15.43');
+  assert.equal(calcParamMemory(repoModel('unsloth/Qwen3.8-27B-GGUF'), 4.8944, card('RTX 4090')).totalGB.toFixed(2), '14.76');
   // 판정과 최대 문맥이 같은 무게를 쓴다
   const model = repoModel('unsloth/Qwen3.8-27B-GGUF');
   const { weightBpw } = hfBuildFor(model, 'UD-Q6_K_XL', card('RTX 4090'));
@@ -204,16 +209,16 @@ test('표를 카드 밖에 두는 모델(Qwen4 · Gemma 4 e2b): 파일에서 표
   assert.equal(hostTableTensor(model, gpu), 'per_layer_token_embd.weight');
   assert.equal(hostTableTensor(model, 64), null); // 통합 메모리에는 '카드 밖'이 없다
   assert.equal(hostTableTensor(repoModel('unsloth/Qwen3.8-27B-GGUF'), gpu), null);
-  // 표의 크기를 읽지 않은 비표준 단계는 고르지 않는다. 표준 단계는 목록 행의 값(여러 배포자 중 가장 큰 상주 몫)으로 답한다
+  // 표의 크기를 읽지 않은 파일은 고르지 않는다. 목록이 머리글을 읽어 둔 파일(이 저장소의 Q4_K_M)은 두 표를 다 안다: 35,184,587,040 − 11,520,258,048 − 349,634,560
   assert.throws(() => hfBuildFor(model, 'UD-Q4_K_XL', gpu), code('table_size_unknown'));
-  close(calcParamMemory(model, 4.8944, gpu).totalGB, 23_227_867_424 / GIB);
-  // 표를 읽으면 파일 − 표: 25,096,552,544 + 11,520,258,240 − 11,520,258,048
+  close(calcParamMemory(model, 4.8944, gpu).totalGB, 23_314_694_432 / GIB);
+  // 표를 읽으면 파일 − 낱말 표: 25,096,552,544 + 11,520,258,240 − 11,520,258,048. 카드 한 장에서는 입력 단어표(248,320 × 2,048 × 4.25비트)도 뺀다
   model.builds.files['UD-Q4_K_XL'].tableBytes = 11_520_258_048;
   const xl = hfBuildFor(model, 'UD-Q4_K_XL', gpu);
   const s = simulate(model, gpu, 8192, { weightBpw: xl.weightBpw, kvBits: 16 });
-  close(s.param, 25_096_552_736 / GIB);
+  close(s.param, (25_096_552_736 - 270_172_160) / GIB);
   close(s.pleOffloadGB, 11_520_258_048 / GIB);
-  // 여러 장이어도 같고, 통합 메모리에서는 파일 전체를 센다
+  // 여러 장이면 입력 단어표까지 세고, 통합 메모리에서는 파일 전체를 센다
   const two = combineGpus([GPUS.find((g) => g.name === 'RTX 4090'), GPUS.find((g) => g.name === 'RTX 4090')]);
   close(simulate(model, two, 8192, { weightBpw: xl.weightBpw, kvBits: 16 }).param, 25_096_552_736 / GIB);
   close(simulate(model, 128, 8192, { weightBpw: hfBuildFor(model, 'UD-Q4_K_XL', 128).weightBpw, kvBits: 16 }).param, (25_096_552_544 + 11_520_258_240) / GIB);
@@ -377,7 +382,7 @@ test('가져오기: 목록에 없는 원본은 그 모델의 config를 같은 �
   });
   const model = modelFromHfRepo(await fetchHfModel('x/Tuned-8B-GGUF', hf));
   assert.deepEqual([model.name, model.layerCount, model.kvHeads, model.builds.baseId], ['Tuned-8B-GGUF', 32, 8, 'someone/Tuned-8B']);
-  close(calcParamMemory(model, 4.8944, card('RTX 4090')).totalGB, 4_920_739_232 / GIB);
+  close(calcParamMemory(model, 4.8944, card('RTX 4090')).totalGB, (4_920_739_232 - 128_256 * 4096 * 4.25 / 8) / GIB); // 공식 config가 출력층을 따로 둔다 → 입력 단어표는 카드 밖
 });
 
 // 3진수처럼 새로 나온 압축 판은 파일 이름에 단계가 없다 — 2026-12-31 인기 목록 상위 두 저장소가 "그 파일은 모델이 아니다"로 거절됐다.
@@ -468,12 +473,15 @@ test('낱말 표를 따로 올린 저장소: 카드에는 첫 조각만 올라�
   const part = (name) => repos[id].siblings.find((s) => s.rfilename === name).size;
   const table = part('ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf'); // 표 두 개 중 작은 쪽 — 이것으로 돌아가면 돌아가는 것이다
   assert.deepEqual(Object.keys(m.builds.files).sort(), ['IQ2_S', 'IQ3_S', 'IQ3_XXS', 'Q2_K_XL', 'Q3_K', 'Q3_K_XL', 'Q3_K_XXS', 'Q4_K_S']);
-  // 저장소 설명서의 "On GPU" 열(GB) + 호스트에 남는 토큰 임베딩 1.02 GB ≤ 우리가 카드에 세는 크기 = 첫 조각 파일. 0.5 GB 안쪽으로 맞는다
+  // 저장소 설명서의 "On GPU" 열(GB) + 호스트에 남는 토큰 임베딩 1.02 GB = 첫 조각 파일(0.5 GB 안쪽). 우리는 표의 크기를 모르므로 4비트 단계만
+  // 가장 작은 형식(4.25비트 0.27 GB)을 빼고, 3비트 이하는 빼지 않는다 — 어느 쪽도 "On GPU"보다 작지 않다
   //   https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (README, 2026-12-31 확인)
   for (const [tier, onGpu] of [['IQ2_S', 11.88], ['Q2_K_XL', 12.96], ['IQ3_XXS', 14.03], ['IQ3_S', 15.11], ['Q3_K_XL', 17.27], ['Q4_K_S', 19.42]]) {
     const first = part(`Qwen4-35B-A3B-GSQ-RCO-${tier}-00001-of-00002.gguf`);
     const build = hfBuildFor(m, tier, card('RTX 5090'));
-    close(simulate(m, card('RTX 5090'), 8192, { weightBpw: build.weightBpw, kvBits: 16 }).param, first / GIB);
+    const param = simulate(m, card('RTX 5090'), 8192, { weightBpw: build.weightBpw, kvBits: 16 }).param;
+    close(param, (first - (tier === 'Q4_K_S' ? 270_172_160 : 0)) / GIB);
+    assert.ok(param * GIB / 1e9 >= onGpu, tier);
     assert.ok(first / 1e9 >= onGpu + 1.02 && first / 1e9 <= onGpu + 1.02 + 0.5, `${tier}: ${first / 1e9}`);
     assert.equal(build.bytes, first + table);
   }
@@ -563,10 +571,10 @@ test('CLI: 복사한 링크 그대로 답하고, 없는 단계는 있는 것을 
   const ok = run('hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M', '--gpu', 'RTX 4090');
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /FITS — Qwen3\.8-27B-GGUF on RTX 4090 \(24GB\) @ UD-Q4_K_M/);
-  assert.match(ok.stdout, /weights 15\.4 /);
+  assert.match(ok.stdout, /weights 14\.8 /); // 15.43 GiB 파일에서 입력 단어표 0.67을 뺀 몫
   assert.match(ok.stdout, /weights are the real size of the UD-Q4_K_M file in unsloth\/Qwen3\.8-27B-GGUF; structure from Qwen\/Qwen3\.8-27B/);
   const xl = JSON.parse(run('unsloth/Qwen3.8-27B-GGUF', '--gpu', 'RTX 4090', '--quant', 'UD-Q4_K_XL', '--json').stdout);
-  assert.deepEqual([xl.quant, xl.breakdown.paramGB, xl.modelSource.file, xl.modelSource.baseModel], ['UD-Q4_K_XL', 16.45, { tier: 'UD-Q4_K_XL', bytes: 17_659_407_264 }, 'Qwen/Qwen3.8-27B']);
+  assert.deepEqual([xl.quant, xl.breakdown.paramGB, xl.modelSource.file, xl.modelSource.baseModel], ['UD-Q4_K_XL', 15.82, { tier: 'UD-Q4_K_XL', bytes: 17_659_407_264 }, 'Qwen/Qwen3.8-27B']);
   const only = run('ggml-org/gpt-oss-120b-GGUF', '--gpu', 'RTX 4090'); // 파일이 하나뿐인 저장소
   assert.equal(only.status, 1, only.stderr);
   assert.match(only.stdout, /WON'T FIT — gpt-oss-120b-GGUF on RTX 4090 \(24GB\) @ MXFP4/);

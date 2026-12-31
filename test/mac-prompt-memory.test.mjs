@@ -132,7 +132,8 @@ test('GGUF on a Mac is llama.cpp: file size, its buffers, no MLX table', () => {
   const m = row('Qwen 3.8 27B');
   const mac = simulate(m, 64, 65536, { weightBpw: Q4, kvBits: 16 });
   const card = simulate(m, gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), 65536, { weightBpw: Q4, kvBits: 16 });
-  assert.ok(Math.abs((mac.used - mac.reserve) - (card.used - card.reserve)) < 1e-9, `${mac.used - mac.reserve} ${card.used - card.reserve}`);
+  // 다른 것은 입력 단어표 하나다: 카드에서는 시스템 메모리에 남고, 맥은 메모리가 하나라 같이 센다(unsloth Q4_K_M의 715,161,600 B)
+  assert.ok(Math.abs((mac.used - mac.reserve) - (card.used - card.reserve) - 715161600 / 1024 ** 3) < 1e-9, `${mac.used - mac.reserve} ${card.used - card.reserve}`);
 });
 
 test('CLI: a GGUF tier on a Mac is answered as that file, not silently as 8-bit', () => {

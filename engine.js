@@ -21,14 +21,13 @@ export const MODELS = [
     // https://huggingface.co/api/models/zai-org/GLM-4.7-Flash/revision/7dd20894a642a0aa287e9827cb1a1f7f91386b67
     // https://huggingface.co/zai-org/GLM-4.7-Flash
     totalParams: 31.2, activeParams: 3, layerCount: 47, kvHeads: 20, kvHeadDim: 256, attnHeads: 20, hiddenSize: 2048, vocabSize: 154880,
-    numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, experts: { count: 64, used: 4, width: 1536, first: 1, others: 1843129984 }, ggufRamSplit: { Q4_K_M: [1364042080, 278396928, 16948297728] }, maxContext: 202752, benchmarks: null,
+    numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, experts: { count: 64, used: 4, width: 1536, first: 1, others: 1843129984 }, maxContext: 202752, benchmarks: null,
+    ggufFileSource: { parameters: { BF16: 31221485568, F32: 3008 }, config: { num_hidden_layers: 47, hidden_size: 2048, intermediate_size: 10240, moe_intermediate_size: 1536, n_routed_experts: 64, num_attention_heads: 20, num_key_value_heads: 20, vocab_size: 154880, tie_word_embeddings: false } }, // zai-org/GLM-4.7-Flash@7dd2089
     desc: 'MoE · MLA · ~31B / ~3B active · 64 experts(top-4) · 압축 KV(576/tok/layer) · 최대 202K' }, // config.json: zai-org/GLM-4.7-Flash
   { name: 'GLM-5.2', aliases: ['zai-org/GLM-5.2'], group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 128, indexerLayers: 21, promptBuffer: { baseMiB: 216, bytesPerCell: 3072 },
-    experts: { count: 256, used: 8, width: 2048, first: 3, others: 18183904512 }, ggufRamSplit: { Q4_K_M: [19807202656, 4454350848, 440179851264] }, maxContext: 1048576, benchmarks: null,
-    // 공개 GGUF 하한(2026-12-31 조회): unsloth/GLM-5.2-GGUF@abc55e72527792c6e77069c99b4cb7de16fa9f23의 UD-Q4_K_M·UD-Q5_K_M·UD-Q6_K(분할 파일 합)
-    ggufFileBytes: { Q4_K_M: 465825525088, Q5_K_M: 560830479904, Q6_K: 625858969376 },
+    experts: { count: 256, used: 8, width: 2048, first: 3, others: 18183904512 }, maxContext: 1048576, benchmarks: null,
     ggufFileSource: { parameters: { BF16: 753329921024, F32: 19456 }, config: { num_hidden_layers: 78, hidden_size: 6144, intermediate_size: 12288, moe_intermediate_size: 2048, n_routed_experts: 256, num_attention_heads: 64, num_key_value_heads: 64, head_dim: 192, vocab_size: 154880, tie_word_embeddings: false } }, // zai-org/GLM-5.2@cf457fa
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit)' }, // config.json+index(1.5TB÷2 bf16): zai-org/GLM-5.2
 
@@ -58,29 +57,29 @@ export const MODELS = [
   //   https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF/revision/15dcfc7e7c608c6161507211ed43c5b590801b4b?blobs=true
   //   https://huggingface.co/api/models/bartowski/openai_gpt-oss-120b-GGUF/revision/8d64014efc314685c68ad448590f905fcb20e534?blobs=true
   //   https://huggingface.co/api/models/bartowski/openai_gpt-oss-20b-GGUF/revision/e39ba3aa000c47c83dacdc9e1ca2c9dd0808c205?blobs=true
-  //  ggufFileBytes = 단계별 공개 GGUF 중 가장 큰 파일(unsloth·bartowski·ggml-org) — 가중치는 이 크기보다 작게 세지 않는다(weightBytes).
-  //  ggufFileSource = 그 파일들이 나온 텐서 목록(HF dtype별 정확한 수 + 텐서 형상을 정하는 config 값). HF 즉석 파싱은 이것이 정확히 같을 때만
+  //  ggufFileSource = 공개 GGUF(PUBLIC_GGUF)가 나온 텐서 목록(HF dtype별 정확한 수 + 텐서 형상을 정하는 config 값). HF 즉석 파싱은 이것이 정확히 같을 때만
   //   크기를 물려받는다 — 반올림한 총 파라미터만 보면 어휘를 늘린 파생 모델이 원본 파일 크기를 받는다(Codex 2차 검수).
   //   hidden 2880이 K-quant 블록 256의 배수가 아니라 llama.cpp가 2880폭 텐서를 Q8_0 등으로 대체해, 비전문가 몫은 단계 평균보다 크다
   //   (bartowski Q4_K_M 120b 62,841,713,344 · 20b 11,673,418,816 · Q5_K_M 20b 11,728,415,296; bf16 120b 65,369,016,768 · 20b 13,792,637,760).
+  //  Q4_K_M ~ Q6_K 단계는 그 이름의 파일이 아니라 출시 형식 그대로의 파일(…-MXFP4.gguf)로 센다(2.26.0): 가장 많이 받는 파일이고(ggml-org 20b 91만 · 120b 97만 회/월,
+  //   LM Studio도 이 파일) 단계 이름이 붙은 파일보다 20b 0.4 · 120b 0.5 GiB 크다 — 2.25.0까지는 그만큼 낮게 답했다(PUBLIC_GGUF).
+  //   https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true · https://huggingface.co/api/models/ggml-org/gpt-oss-120b-GGUF?blobs=true (2026-12-31)
   //   F16 GGUF는 1차원 텐서·바이어스를 F32로 담아 원본 safetensors보다 120 MB(120b)·31 MB(20b) 크다 — 실제로 내려받는 파일이라 그대로 쓴다.
   //  2.21.4까지는 전부 선택 단계 평균 bit로 세서 120b Q8_0이 115.6 GiB(실파일 59.0), Q4_K_M이 66.6 GiB(실파일 58.5)였다.
   //  MXFP4 전문가를 K-quant·Q8_0으로 다시 편 빌드는 기준이 아니다(FP4_STORAGE_BPW 주석, 2026-10-23 조회): mradermacher/gpt-oss-20b-GGUF@07fca4b
   //   Q4_K_M 15,805,136,896 · Q8_0 22,261,912,576 · DevQuasar/openai.gpt-oss-120b-GGUF@05ec54f Q4_K_M 87,850,986,112 · Q8_0 124,301,418,400.
   { name: 'gpt-oss-20b', aliases: ['openai/gpt-oss-20b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 20.9, activeParams: 3.6, layerCount: 24, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
-    numExperts: 32, expertsPerToken: 4, experts: { count: 32, used: 4, width: 2880, others: 1218690624 }, ggufRamSplit: { Q4_K_M: [1047717568, 282562560, 10577041920] }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 12, benchmarks: null,
+    numExperts: 32, expertsPerToken: 4, experts: { count: 32, used: 4, width: 2880, others: 1218690624 }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 12, benchmarks: null,
     nativeFp4Params: 19.1102976, // 19,110,297,600 = 24층 × 32 전문가 × (2880×5760 + 2880×2880)
     fp4ReleaseBytes: 13761316904, // 출시 safetensors 샤드 합(original/ 제외)
-    ggufFileBytes: { Q4_K_M: 11673418816, Q5_K_M: 11728415296, Q6_K: 12041000128, Q8_0: 12109567168, FP16: 13792639168 },
     ggufFileSource: { parameters: { BF16: 1804459584, U8: 19110297600 }, config: { num_hidden_layers: 24, hidden_size: 2880, intermediate_size: 2880, num_local_experts: 32, num_attention_heads: 64, num_key_value_heads: 8, head_dim: 64, vocab_size: 201088, tie_word_embeddings: false } },
     desc: 'MoE · 20.9B / 3.6B active · 32 experts(top-4) · 슬라이딩128(full 12/24) · 최대 128K' }, // config.json: openai/gpt-oss-20b @ 6cee5e8
   { name: 'gpt-oss-120b', aliases: ['openai/gpt-oss-120b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 116.8, activeParams: 5.1, layerCount: 36, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
-    numExperts: 128, expertsPerToken: 4, experts: { count: 128, used: 4, width: 2880, others: 1548424512 }, ggufRamSplit: { Q4_K_M: [1297243232, 1130250240, 61471480320] }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 18, benchmarks: null,
+    numExperts: 128, expertsPerToken: 4, experts: { count: 128, used: 4, width: 2880, others: 1548424512 }, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 18, benchmarks: null,
     nativeFp4Params: 114.6617856, // 114,661,785,600 = 36층 × 128 전문가 × (2880×5760 + 2880×2880)
     fp4ReleaseBytes: 65248893184, // 출시 safetensors 샤드 합(original/ 제외)
-    ggufFileBytes: { Q4_K_M: 62841713344, Q5_K_M: 62889522272, Q6_K: 63284496960, Q8_0: 63387347520, FP16: 65369017728 },
     ggufFileSource: { parameters: { BF16: 2167371072, U8: 114661785600 }, config: { num_hidden_layers: 36, hidden_size: 2880, intermediate_size: 2880, num_local_experts: 128, num_attention_heads: 64, num_key_value_heads: 8, head_dim: 64, vocab_size: 201088, tie_word_embeddings: false } },
     desc: 'MoE · 116.8B / 5.1B active · 128 experts(top-4) · 슬라이딩128(full 18/36) · 최대 128K' }, // config.json: openai/gpt-oss-120b @ b5c939d
 
@@ -102,11 +101,6 @@ export const MODELS = [
     hiddenSize: 5120,
     maxContext: 262144,
     benchmarks: { GPQA: 0.878, 'MMLU-Pro': 0.817, 'SWE-Bench': 0.772 },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M ggml-org/Qwen3.6-27B-GGUF@1132d03976d88e30a09ab0ddbf1531d5e1b46e7c · Q5_K_M bartowski/Qwen_Qwen3.6-27B-GGUF@4612927928b49982f8319dc3e2e6f62b9b73b192
-    //   · Q6_K bartowski/Qwen3.8-27B-GGUF@87410e7b9a5c21e6ca70c0c9cc5237de909fe621 — Qwen 3.8 27B와 텐서 목록(ggufFileSource)이 같아 단계마다 두 행의 큰 쪽을 함께 쓴다
-    //   (이 모델 자체 Q6_K 최대 23,675,466,240 B)
-    ggufFileBytes: { Q4_K_M: 19095766304, Q5_K_M: 20965122560, Q6_K: 23860565728 },
     ggufFileSource: { parameters: { BF16: 27781427952 }, config: { num_hidden_layers: 64, hidden_size: 5120, intermediate_size: 17408, num_attention_heads: 24, num_key_value_heads: 4, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // Qwen/Qwen3.6-27B@6a9e13b
     desc: 'Dense · 64레이어(풀어텐션 16 + linear 48, 1:3) · KV는 16레이어만 · 최대 256K',
   },
@@ -128,11 +122,8 @@ export const MODELS = [
     hiddenSize: 2048,
     numExperts: 256,
     expertsPerToken: 8,
-    experts: { count: 256, used: 8, width: 512, others: 1939796608 }, ggufRamSplit: { Q4_K_M: [2148825216, 537919488, 20169687040] }, maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512, others: 1939796608 }, maxContext: 262144,
     benchmarks: { GPQA: 0.86, 'MMLU-Pro': 0.852, 'SWE-Bench': null },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q6_K·Q8_0·FP16 bartowski/Qwen_Qwen3.6-35B-A3B-GGUF@5c2410d71524f4f72b023ce8daf7a80528226d5f · Q5_K_M unsloth/Qwen3.6-35B-A3B-GGUF@a483e9e6cbd595906af30beda3187c2663a1118c(UD-Q5_K_M)
-    ggufFileBytes: { Q4_K_M: 22285080192, Q5_K_M: 26456194016, Q6_K: 30947309184, Q8_0: 37812647552, FP16: 71065941536 },
     ggufFileSource: { parameters: { BF16: 35951822704 }, config: { num_hidden_layers: 40, hidden_size: 2048, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // Qwen/Qwen3.6-35B-A3B@995ad96
     desc: 'MoE · ~35B total / ~3B active · 256 experts · 풀어텐션 10/40(linear 30) · 최대 256K',
   },
@@ -140,9 +131,7 @@ export const MODELS = [
   { name: 'Qwen-AgentWorld-35B-A3B', aliases: ['Qwen/Qwen-AgentWorld-35B-A3B'], group: 'Qwen3.5', added: '2026-07-09', tags: ['moe'],
     totalParams: 34.7, activeParams: 3.0, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048, vocabSize: 248320,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config.json linear_* 필드
-    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 512, others: 1939796608 }, ggufRamSplit: { Q4_K_M: [2148825216, 537919488, 20169687040] }, maxContext: 262144, benchmarks: null,
-    // 공개 GGUF 하한(2026-12-31 조회): unsloth/Qwen-AgentWorld-35B-A3B-GGUF@3a305abf5cfd119ee999dfe929c433746edd8d63의 UD-Q4_K_M·UD-Q5_K_M·UD-Q6_K
-    ggufFileBytes: { Q4_K_M: 22134529280, Q5_K_M: 26456194304, Q6_K: 29308321024 },
+    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 512, others: 1939796608 }, maxContext: 262144, benchmarks: null,
     ggufFileSource: { parameters: { BF16: 34660610688 }, config: { num_hidden_layers: 40, hidden_size: 2048, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // Qwen/Qwen-AgentWorld-35B-A3B@60d2b04
     desc: 'MoE · ~34.7B / ~3B active · 하이브리드(full 10 + linear 30) · KV는 10레이어만 · 최대 256K' }, // config.json+index: Qwen/Qwen-AgentWorld-35B-A3B
 
@@ -174,9 +163,6 @@ export const MODELS = [
     slidingAttnLayers: 12,
     globalHeadDim: 512,
     benchmarks: { GPQA: 0.3, 'MMLU-Pro': 0.68, 'SWE-Bench': null },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M bartowski/google_gemma-4-E2B-it-GGUF@81012ba3538e061d5ee003f11f25335b17f82e2d · Q6_K unsloth/gemma-4-E2B-it-GGUF@0314792d7f1f7e229411f620751375812bb9faf2
-    ggufFileBytes: { Q4_K_M: 3462680032, Q6_K: 4501721184 },
     ggufFileSource: { parameters: { BF16: 5123178051 }, config: { num_hidden_layers: 35, hidden_size: 1536, intermediate_size: 6144, num_attention_heads: 8, num_key_value_heads: 1, head_dim: 256, vocab_size: 262144, tie_word_embeddings: true } }, // google/gemma-4-E2B-it@3e22461
     desc: 'Dense+PLE · 5.1B raw / 2.3B 유효 · 슬라이딩윈도우 512(4:1) · 최대 128K · 벤치 근사치',
   },
@@ -207,9 +193,6 @@ export const MODELS = [
     slidingAttnLayers: 20,
     globalHeadDim: 512,
     benchmarks: { GPQA: 0.586, 'MMLU-Pro': 0.694, 'SWE-Bench': null },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M bartowski/google_gemma-4-E4B-it-GGUF@029e94146666900b08caf49a3b47b413dfa8ec66 · Q6_K unsloth/gemma-4-E4B-it-GGUF@bfc15c382204943c3a8fff0c750b94ae2364d7a3
-    ggufFileBytes: { Q4_K_M: 5405170144, Q5_K_M: 5820883424, Q6_K: 7074929792 },
     ggufFileSource: { parameters: { BF16: 7996156490 }, config: { num_hidden_layers: 42, hidden_size: 2560, intermediate_size: 10240, num_attention_heads: 8, num_key_value_heads: 2, head_dim: 256, vocab_size: 262144, tie_word_embeddings: true } }, // google/gemma-4-E4B-it@ee0ef60
     desc: 'Dense+PLE · 8B raw / 4.5B 유효 · 슬라이딩윈도우 512(5:1) · 최대 128K',
   },
@@ -232,9 +215,6 @@ export const MODELS = [
     slidingWindow: 1024,
     slidingPattern: '5:1', // layer_types 실측 카운트: sliding_attention 40 : full_attention 8 (full @ 5,11,…,47)
     benchmarks: { GPQA: 0.788, 'MMLU-Pro': 0.772, 'SWE-Bench': null }, // README 공식 벤치표(GPQA Diamond·MMLU Pro)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K bartowski/gemma-4-12B-it-GGUF@2ae7d41be21ca62de00a2d320ee9cec50daa3aa6
-    ggufFileBytes: { Q4_K_M: 7662533088, Q5_K_M: 8774965728, Q6_K: 10239326688 },
     ggufFileSource: { parameters: { BF16: 11959730224 }, config: { num_hidden_layers: 48, hidden_size: 3840, intermediate_size: 15360, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 256, vocab_size: 262144, tie_word_embeddings: true } }, // google/gemma-4-12B-it@707f0a3
     desc: 'Dense · 11.95B · 48레이어 · 슬라이딩윈도우 1024(5:1, 글로벌 8레이어 head_dim 512×1KV) · Unified 멀티모달 · 최대 256K',
   },
@@ -255,13 +235,10 @@ export const MODELS = [
     hiddenSize: 2816,
     numExperts: 128,
     expertsPerToken: 8,
-    experts: { count: 128, used: 8, width: 704, others: 2395152926 }, ggufRamSplit: { Q4_K_M: [2594487008, 420282624, 15735733248] }, maxContext: 262144,
+    experts: { count: 128, used: 8, width: 704, others: 2395152926 }, maxContext: 262144,
     slidingWindow: 1024,
     slidingPattern: '5:1',
     benchmarks: { GPQA: 0.823, 'MMLU-Pro': 0.826, 'SWE-Bench': null },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M bartowski/google_gemma-4-26B-A4B-it-GGUF@10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d · Q5_K_M·Q6_K unsloth/gemma-4-26B-A4B-it-GGUF@c099eb48e663fd284577b04978a94ffccb261841(UD-Q5_K_M·UD-Q6_K)
-    ggufFileBytes: { Q4_K_M: 17035039872, Q5_K_M: 21150365408, Q6_K: 23172478688 },
     ggufFileSource: { parameters: { BF16: 25805936206 }, config: { num_hidden_layers: 30, hidden_size: 2816, intermediate_size: 2112, moe_intermediate_size: 704, num_experts: 128, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 256, vocab_size: 262144, tie_word_embeddings: true } }, // google/gemma-4-26B-A4B-it@4d7ae49
     desc: 'MoE · ~26B total / ~4B active · 128 experts · 슬라이딩윈도우 1024(5:1, 글로벌 head_dim 512) · 최대 256K',
   },
@@ -284,9 +261,6 @@ export const MODELS = [
     slidingWindow: 1024,
     slidingPattern: '5:1',
     benchmarks: { GPQA: 0.843, 'MMLU-Pro': 0.852, 'SWE-Bench': null },
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K bartowski/google_gemma-4-31B-it-GGUF@619aca7589c72be65dd968de8602ad23d68b5c14
-    ggufFileBytes: { Q4_K_M: 19598489952, Q5_K_M: 22608877920, Q6_K: 26726721888 },
     ggufFileSource: { parameters: { BF16: 31273088876 }, config: { num_hidden_layers: 60, hidden_size: 5376, intermediate_size: 21504, num_attention_heads: 32, num_key_value_heads: 16, head_dim: 256, vocab_size: 262144, tie_word_embeddings: true } }, // google/gemma-4-31B-it@842da37
     desc: 'Dense · 30.7B · 60레이어 · 슬라이딩윈도우 1024(5:1, 글로벌 10레이어 head_dim 512) · 최대 256K',
   },
@@ -294,14 +268,12 @@ export const MODELS = [
   { name: 'Llama-3.2-3B-Instruct', aliases: ['meta-llama/Llama-3.2-3B-Instruct', 'meta-llama/Llama-3.2-3B'], group: 'Llama', added: '2026-07-09', tags: ['dense'],
     totalParams: 3.2, activeParams: 3.2, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 3072,
     maxContext: 131072, benchmarks: null,
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M bartowski/Llama-3.2-3B-Instruct-GGUF@5ab33fa94d1d04e903623ae72c95d1696f09f9e8
-    ggufFileBytes: { Q4_K_M: 2019377696, Q5_K_M: 2322154016 },
     ggufFileSource: { parameters: { BF16: 3212749824 }, config: { num_hidden_layers: 28, hidden_size: 3072, intermediate_size: 8192, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 128256, tie_word_embeddings: true } }, // meta-llama/Llama-3.2-3B-Instruct@0cb88a4 수 · config는 gated라 unsloth/Llama-3.2-3B-Instruct@006f5dc 미러(같은 수)
     desc: 'Dense · 3.2B · 28레이어 · GQA(24/8) · 최대 128K' }, // meta-llama/Llama-3.2-3B-Instruct (gated) ↔ unsloth 미러
   { name: 'Llama-3.1-8B-Instruct', aliases: ['meta-llama/Llama-3.1-8B-Instruct', 'meta-llama/Meta-Llama-3.1-8B-Instruct', 'meta-llama/Llama-3.1-8B'], group: 'Llama', added: '2026-07-09', tags: ['dense'],
     totalParams: 8.0, activeParams: 8.0, layerCount: 32, kvHeads: 8, kvHeadDim: 128, attnHeads: 32, hiddenSize: 4096, vocabSize: 128256,
     maxContext: 131072, benchmarks: null,
+    ggufFileSource: { parameters: { BF16: 8030261248 }, config: { num_hidden_layers: 32, hidden_size: 4096, intermediate_size: 14336, num_attention_heads: 32, num_key_value_heads: 8, head_dim: 128, vocab_size: 128256, tie_word_embeddings: false } }, // meta-llama/Llama-3.1-8B-Instruct@0e9e39f — config는 unsloth 미러
     desc: 'Dense · 8.0B · 32레이어 · GQA(32/8) · 최대 128K' }, // meta-llama/Llama-3.1-8B-Instruct (gated) ↔ unsloth/Meta-Llama-3.1-8B-Instruct 미러
 
   // --- MiniCPM (openbmb) — on-device/edge 계열 ---
@@ -309,9 +281,6 @@ export const MODELS = [
     totalParams: 1.081, activeParams: 1.081, layerCount: 24, kvHeads: 2, kvHeadDim: 128, attnHeads: 16, hiddenSize: 1536,
     maxContext: 131072, benchmarks: null,
     // openbmb/MiniCPM5-1B config.json(model_type=llama·tie_word_embeddings=false). 2독립출처 파라미터: safetensors.index total_size 2,161,265,664B ÷ 2(bf16) = 1,080,632,832 == config-dim 손계산(embed 130560×1536 + 미tied lm_head + 24층×(attn 7,077,888 + mlp 21,233,664)) = 1,080,632,832 정확 일치
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M mradermacher/MiniCPM5-1B-i1-GGUF@f46773fa9ecce4c841197d8235812c4b4d7c4f3d
-    ggufFileBytes: { Q4_K_M: 688067840, Q5_K_M: 786863360 },
     ggufFileSource: { parameters: { BF16: 1080632832 }, config: { num_hidden_layers: 24, hidden_size: 1536, intermediate_size: 4608, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 128, vocab_size: 130560, tie_word_embeddings: false } }, // openbmb/MiniCPM5-1B@87179e5
     desc: 'Dense · 1.1B · GQA(16/2) · on-device/edge · 최대 128K' },
 
@@ -319,38 +288,26 @@ export const MODELS = [
   // ⚠️ Qwen3 2종 totalParams = GGUF/디스크 기준(임베딩 1회): safetensors 카운트(751.6M/2031.7M)는 tied lm_head 중복 저장 포함 — 사용 금지.
   //    검증(2026-07-09 verifier): Qwen3-0.6B-Q8_0.gguf 실측 639,446,688B = 596.0M×Q8_0+메타 ✓ / 1.7B GGUF 1,834,426,016B ✓ (2출처+GGUF 실측)
   //    단, 그건 공식 Qwen GGUF·unsloth 빌드다. bartowski·ggml-org·lmstudio·mradermacher GGUF는 lm_head를 output으로 따로 담는다
-  //    (bartowski Q8_0 헤더 실측 751.6M = token_embd 155.6M + output 155.6M + 본체, 2026-10-23) — 그 파일 크기를 하한(ggufFileBytes)으로 둔다.
+  //    (bartowski Q8_0 헤더 실측 751.6M = token_embd 155.6M + output 155.6M + 본체, 2026-10-23) — 같은 이름의 가장 큰 파일(PUBLIC_GGUF의 largest)이 이쪽이다.
   { name: 'Qwen3-0.6B', aliases: ['Qwen/Qwen3-0.6B', 'Qwen/Qwen3-0.6B-Base'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 0.596, activeParams: 0.596, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 16, hiddenSize: 1024,
     maxContext: 40960, benchmarks: null, // config max_position_embeddings 40960 (모델카드 공표 native 32K — config 기준 원칙)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K mradermacher/Qwen3-0.6B-i1-GGUF@9f346773450b3b1799c69b0bc592fef664bc5a08 · Q8_0·FP16 mradermacher/Qwen3-0.6B-GGUF@c78cc72f00bd0d5f2d5d61085874f6c99e683f26
-    ggufFileBytes: { Q4_K_M: 484220672, Q5_K_M: 551378688, Q6_K: 622734080, Q8_0: 804753952, FP16: 1509347872 },
     ggufFileSource: { parameters: { BF16: 751632384 }, config: { num_hidden_layers: 28, hidden_size: 1024, intermediate_size: 3072, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, vocab_size: 151936, tie_word_embeddings: true } }, // Qwen/Qwen3-0.6B@c1899de
     desc: 'Dense · 0.6B · vLLM 표준 draft — Qwen 계열 타깃 페어 (vocab 151936 호환)' }, // Qwen/Qwen3-0.6B config.json + HF API + GGUF 실측
   { name: 'Qwen3-1.7B', aliases: ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-1.7B-Base'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.721, activeParams: 1.721, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 16, hiddenSize: 2048,
     maxContext: 40960, benchmarks: null,
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K mradermacher/Qwen3-1.7B-i1-GGUF@e10adfdeab9376bfc72d0df8a86c98f4a6fa8ab1 · Q8_0·FP16 mradermacher/Qwen3-1.7B-GGUF@ca6ba1095f054bcecb6580972236774694b6cdb6
-    ggufFileBytes: { Q4_K_M: 1282439936, Q5_K_M: 1471806208, Q6_K: 1673007872, Q8_0: 2165039648, FP16: 4069679648 },
     ggufFileSource: { parameters: { BF16: 2031739904 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 6144, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, vocab_size: 151936, tie_word_embeddings: true } }, // Qwen/Qwen3-1.7B@70d244c
     desc: 'Dense · 1.7B · 30B급 타깃엔 0.6B보다 스루풋 우위(vLLM 벤치) — Qwen 계열 draft' }, // Qwen/Qwen3-1.7B config.json + HF API + GGUF 실측
   { name: 'Llama-3.2-1B-Instruct', aliases: ['meta-llama/Llama-3.2-1B-Instruct', 'meta-llama/Llama-3.2-1B'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.236, activeParams: 1.236, layerCount: 16, kvHeads: 8, kvHeadDim: 64, attnHeads: 32, hiddenSize: 2048,
     maxContext: 131072, benchmarks: null, // params 1,235,814,400 = 분석 카운트 바이트단위 일치(tied·lm_head 미저장 — 그대로 디스크 기준)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M bartowski/Llama-3.2-1B-Instruct-GGUF@067b946cf014b7c697f3654f621d577a3e3afd1c
-    ggufFileBytes: { Q4_K_M: 807694464, Q5_K_M: 911503488 },
     ggufFileSource: { parameters: { BF16: 1235814400 }, config: { num_hidden_layers: 16, hidden_size: 2048, intermediate_size: 8192, num_attention_heads: 32, num_key_value_heads: 8, head_dim: 64, vocab_size: 128256, tie_word_embeddings: true } }, // meta-llama/Llama-3.2-1B-Instruct@9213176 수 · config는 gated라 unsloth/Llama-3.2-1B-Instruct@5a8abab 미러(같은 수)
     desc: 'Dense · 1.2B · Llama 3.x 타깃 표준 draft (vocab 128256 호환) · 최대 128K' }, // meta-llama(gated) ↔ unsloth·NousResearch 미러 2종 일치
   { name: 'Gemma-3-1B-it', aliases: ['google/gemma-3-1b-it', 'google/gemma-3-1b-pt'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.0, activeParams: 1.0, layerCount: 26, kvHeads: 1, kvHeadDim: 256, attnHeads: 4, hiddenSize: 1152,
     maxContext: 32768, slidingWindow: 512, globalAttnLayers: 4, // transformers gemma3 + google/gemma_pytorch 2출처: 26층 중 full-attention 4(레이어 6·12·18·24), 나머지 22층 window 512
     benchmarks: null,
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K mradermacher/gemma-3-1b-it-i1-GGUF@6a3a8b02e7dcf533d2d1bb4fb8b73df87c4cb133
-    ggufFileBytes: { Q4_K_M: 806058912, Q5_K_M: 851346336, Q6_K: 1011739296 },
     ggufFileSource: { parameters: { BF16: 999885952 }, config: { num_hidden_layers: 26, hidden_size: 1152, intermediate_size: 6912, num_attention_heads: 4, num_key_value_heads: 1, head_dim: 256, vocab_size: 262144 } }, // google/gemma-3-1b-it@dcc83ea 수 · config는 gated라 unsloth/gemma-3-1b-it@5b11413 미러(같은 수)
     desc: 'Dense · 1.0B · MQA(4/1) · 슬라이딩 512(글로벌 4레이어) — Gemma 계열 draft · 최대 32K' }, // google/gemma-3-1b-it(gated) ↔ unsloth·mlx 미러 + gemma_pytorch
 
@@ -400,11 +357,8 @@ export const MODELS = [
     hiddenSize: 4096,
     numExperts: 192,
     expertsPerToken: 8,
-    experts: { count: 192, used: 8, width: 1536, first: 1, others: 8252201792 }, ggufRamSplit: { Q4_K_M: [6659635104, 1670381568, 173460160512] }, maxContext: 262144, // config max_position_embeddings, rope_type default(스케일링 없음) — 모델카드 "256K"
+    experts: { count: 192, used: 8, width: 1536, first: 1, others: 8252201792, draftOnCard: true }, maxContext: 262144, // config max_position_embeddings, rope_type default(스케일링 없음) — 모델카드 "256K"
     benchmarks: { GPQA: 0.904, 'MMLU-Pro': null, 'SWE-Bench': 0.78 }, // 모델카드 공식: GPQA Diamond 90.4 / SWE-Bench Verified 78 / MMLU-Pro 미공표
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q6_K bartowski/Hy3-GGUF@3ee5a3c4d76226edd9cdaec017969d24b589b64e
-    ggufFileBytes: { Q6_K: 257246623936 },
     ggufFileSource: { parameters: { BF16: 298786140416, F32: 15360 }, config: { num_hidden_layers: 80, hidden_size: 4096, intermediate_size: 13312, moe_intermediate_size: 1536, num_experts: 192, num_attention_heads: 64, num_key_value_heads: 8, head_dim: 128, vocab_size: 120832, tie_word_embeddings: false } }, // tencent/Hy3@a960ebc
     desc: 'MoE · 295B(+3.8B MTP) / 21B active · 표준 GQA(8KV×128) 전층 풀어텐션 · 최대 256K · Apache 2.0',
   },
@@ -433,11 +387,6 @@ export const MODELS = [
     linearAttn: { layers: 48, numKHeads: 16, numVHeads: 48, headKDim: 128, headVDim: 128, convKernel: 4 }, // 모델카드 "48 for V, 16 for QK, Head Dim 128"
     maxContext: 262144, // config max_position_embeddings — 모델카드 "262,144 natively"(1M은 호스티드 확장)
     benchmarks: { GPQA: 0.892, 'MMLU-Pro': null, 'SWE-Bench': null }, // 모델카드 GPQA Diamond 89.2. MMLU-Pro 미공표, SWE는 Pro만 공표(Verified 아님 → 미기입)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M ggml-org/Qwen3.6-27B-GGUF@1132d03976d88e30a09ab0ddbf1531d5e1b46e7c · Q5_K_M bartowski/Qwen_Qwen3.6-27B-GGUF@4612927928b49982f8319dc3e2e6f62b9b73b192
-    //   · Q6_K bartowski/Qwen3.8-27B-GGUF@87410e7b9a5c21e6ca70c0c9cc5237de909fe621 — Qwen 3.6 27B와 텐서 목록(ggufFileSource)이 같아 단계마다 두 행의 큰 쪽을 함께 쓴다
-    //   (이 모델 자체 최대: ggml-org/Qwen3.8-27B-GGUF@a316ea527fde32c12487be7574e2db5ac2ad2a7e Q4_K_M 18,973,870,528 · bartowski Q5_K_M 20,923,877,088 B)
-    ggufFileBytes: { Q4_K_M: 19095766304, Q5_K_M: 20965122560, Q6_K: 23860565728 },
     ggufFileSource: { parameters: { BF16: 27781427952 }, config: { num_hidden_layers: 64, hidden_size: 5120, intermediate_size: 17408, num_attention_heads: 24, num_key_value_heads: 4, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // Qwen/Qwen3.8-27B@1d4bf0f
     desc: 'Dense · 27.8B(비전 인코더 포함) · 64레이어(풀어텐션 16 + DeltaNet 48) · KV는 16레이어만 · 최대 256K',
   },
@@ -459,8 +408,9 @@ export const MODELS = [
     linearAttn: { layers: 69, numKHeads: 16, numVHeads: 128, headKDim: 128, headVDim: 128, convKernel: 4 }, // 모델카드 "128 for V, 16 for QK, Head Dim 128"
     numExperts: 512,
     expertsPerToken: 10, // 모델카드 "10 Routed + 1 Shared"
-    experts: { count: 512, used: 10, width: 2048, others: 46948513152 }, ggufRamSplit: { Q4_K_M: [30350127904, 11878268928, 1434388267008] }, maxContext: 262144,  // 모델카드 "262,144 natively"
+    experts: { count: 512, used: 10, width: 2048, others: 46948513152 }, maxContext: 262144,  // 모델카드 "262,144 natively"
     benchmarks: null,    // 카드의 벤치 열 헤더가 호스티드 변형 "Qwen3.8-Max" — 오픈 체크포인트 귀속 불확실 → 미기입
+    ggufFileSource: { parameters: { BF16: 2446182725504 }, config: { num_hidden_layers: 92, hidden_size: 8192, moe_intermediate_size: 2048, num_experts: 512, num_attention_heads: 64, num_key_value_heads: 4, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // Qwen/Qwen3.8-2.4T-A95B@4f885e5
     desc: 'MoE · 2.4T / 95B active · 512 experts(top-10+shared) · 풀어텐션 23/92(DeltaNet 69) · 최대 256K',
   },
 
@@ -486,11 +436,8 @@ export const MODELS = [
     hiddenSize: 2048,
     numExperts: 256,
     expertsPerToken: 8,
-    experts: { count: 256, used: 8, width: 512, first: 1, others: 1830147840 }, ggufRamSplit: { Q4_K_M: [1781556288, 371195904, 19096928256] }, maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512, first: 1, others: 1830147840 }, maxContext: 262144,
     benchmarks: { GPQA: null, 'MMLU-Pro': null, 'SWE-Bench': 0.709 }, // 모델카드 SWE-bench Verified 70.9%(pass@1 4회 평균). GPQA·MMLU-Pro 미공표
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q6_K bartowski/Laguna-XS-2.1-GGUF@8f7579d6ab7d3122716100116cf1a62f490ab6f3
-    ggufFileBytes: { Q6_K: 29036854144 },
     ggufFileSource: { parameters: { BF16: 33442617088 }, config: { num_hidden_layers: 40, hidden_size: 2048, intermediate_size: 8192, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, vocab_size: 100352, tie_word_embeddings: false } }, // poolside/Laguna-XS-2.1@c5f3626
     desc: 'MoE · 33.4B / 3B active · 256 experts(top-8) · 슬라이딩512(full 10/40) · 최대 256K · OpenMDW-1.1',
   },
@@ -511,11 +458,8 @@ export const MODELS = [
     hiddenSize: 3072,
     numExperts: 256,
     expertsPerToken: 10,
-    experts: { count: 256, used: 10, width: 1024, first: 1, others: 3705498368 }, ggufRamSplit: { Q4_K_M: [3617369696, 1113587712, 68819484672] }, maxContext: 1048576, // config max_position_embeddings
+    experts: { count: 256, used: 10, width: 1024, first: 1, others: 3705498368 }, maxContext: 1048576, // config max_position_embeddings
     benchmarks: null,    // 카드 벤치표에 SWE-bench Verified·GPQA·MMLU-Pro 없음(Multilingual/Pro/Terminal만) → 미기입
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q8_0 poolside/Laguna-S-2.1-GGUF@19036076775e9ba6758595f78af99cb976ef8ff0 · Q6_K bartowski/Laguna-S-2.1-GGUF@66e90acc3ff8d007a084c0360ae6ffcd3ede66e7 · Q5_K_M unsloth/Laguna-S-2.1-GGUF@750f92f90cf54159c4d7a610cb7b3e74498e75c6(UD-Q5_K_M)
-    ggufFileBytes: { Q4_K_M: 96031829760, Q5_K_M: 87859229344, Q6_K: 101678758400, Q8_0: 128750823168 },
     ggufFileSource: { parameters: { BF16: 117561977600 }, config: { num_hidden_layers: 48, hidden_size: 3072, intermediate_size: 12288, moe_intermediate_size: 1024, num_experts: 256, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, vocab_size: 100352, tie_word_embeddings: false } }, // poolside/Laguna-S-2.1@0f57314
     desc: 'MoE · 117.6B / 8B active · 256 experts(top-10) · 슬라이딩512(full 12/48) · 최대 1M · OpenMDW-1.1',
   },
@@ -551,11 +495,6 @@ export const MODELS = [
     hiddenSize: 2560,
     maxContext: 1048576, // config max_position_embeddings — 모델카드 "native context windows of up to 1M tokens"
     benchmarks: null,    // 카드 표의 "GPQA"는 Diamond 명시·체크포인트 귀속이 없고 MMLU-Pro 미공표 → 미기입(엔진 원칙: 공개·검증된 것만)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M mradermacher/Spark-X2.5-4B-i1-GGUF@b4a73b579b524ec744a80ae6eb277d7c40e78ce4 (2,600,224,736 · 2,977,896,416)
-    // 2026-10-27: Spark-X2.6-4B와 텐서 목록(ggufFileSource)이 같아 단계마다 두 행의 큰 쪽을 함께 쓴다(Qwen 3.6/3.8 27B와 같은 규칙) —
-    //   세 단계 모두 X2.6 파일이 크다(출처는 그 행 주석: Q4_K_M 공식 XHToken · Q5_K_M·Q6_K bartowski).
-    ggufFileBytes: { Q4_K_M: 3543441312, Q5_K_M: 3164766848, Q6_K: 3611148928 },
     ggufFileSource: { parameters: { BF16: 4112079360 }, config: { num_hidden_layers: 36, hidden_size: 2560, intermediate_size: 10240, num_attention_heads: 16, num_key_value_heads: 4, head_dim: 256, vocab_size: 131072, tie_word_embeddings: true } }, // XHToken/Spark-X2.5-4B@0bcb356
     desc: 'Dense · 4.1B · 36레이어 · GQA(16/4, head_dim 256) · 슬라이딩512(3:1, full 9/36) · 최대 1M · Apache 2.0',
   },
@@ -593,9 +532,6 @@ export const MODELS = [
     hiddenSize: 4096,
     maxContext: 131072,
     benchmarks: null, // 카드 표의 "GPQA"는 Diamond 명시가 없고 체크포인트(thinking 모드) 귀속이 불명 → 미기입(엔진 원칙: 공개·검증된 것만)
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q6_K bartowski/granite-4.2-30b-GGUF@1847d3b70241af9d656f382a4cf29d5c6573e584
-    ggufFileBytes: { Q6_K: 24508953632 },
     ggufFileSource: { parameters: { BF16: 29276770304 }, config: { num_hidden_layers: 64, hidden_size: 4096, intermediate_size: 32768, num_attention_heads: 32, num_key_value_heads: 8, vocab_size: 100352, tie_word_embeddings: false } }, // ibm-granite/granite-4.2-30b@9e668ce
     desc: 'Dense · 29.3B · 64레이어 · GQA(32/8, head_dim 128) · 최대 128K · Apache 2.0',
   },
@@ -622,9 +558,7 @@ export const MODELS = [
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     officialParams: 744, // HF 카드(@aca966e)엔 미기재 · 공식 GitHub 모델 표 "GLM-5.3 | 744B-A40B" — https://github.com/zai-org/GLM-5/blob/83c03d317378f86f0a012f7c4cd48b6243c7e69b/README.md · AWS Bedrock 모델 카드 "744B total parameters" — https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-3.html (저장 텐서 753B는 MTP 층 포함)
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 128, indexerLayers: 21, promptBuffer: { baseMiB: 216, bytesPerCell: 3072 },
-    experts: { count: 256, used: 8, width: 2048, first: 3, others: 18183904512 }, ggufRamSplit: { Q4_K_M: [19807202656, 4454350848, 440179851264] }, maxContext: 1048576, benchmarks: null,
-    // GLM-5.2와 텐서 목록이 같아(총 753,329,940,480개, FP8로 출시) 단계마다 같은 하한을 쓴다
-    ggufFileBytes: { Q4_K_M: 465825525088, Q5_K_M: 560830479904, Q6_K: 625858969376 },
+    experts: { count: 256, used: 8, width: 2048, first: 3, others: 18183904512 }, maxContext: 1048576, benchmarks: null,
     ggufFileSource: { parameters: { BF16: 2103729152, F8_E4M3: 751226191872, F32: 19456 }, config: { num_hidden_layers: 78, hidden_size: 6144, intermediate_size: 12288, moe_intermediate_size: 2048, n_routed_experts: 256, num_attention_heads: 64, num_key_value_heads: 64, head_dim: 192, vocab_size: 154880, tie_word_embeddings: false } }, // zai-org/GLM-5.3@ba32f8c
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit) · GLM-5.2와 같은 base(post-training만 차이)' },
 
@@ -645,9 +579,6 @@ export const MODELS = [
     totalParams: 2.517, activeParams: 2.517, layerCount: 42, kvHeads: 2, kvHeadDim: 128, attnHeads: 16, hiddenSize: 2048,
     officialParams: 2.517, // 모델카드 "Number of Parameters: 2,516,756,480" — https://huggingface.co/openbmb/MiniCPM5-2B/blob/12a3808a956f869c767195e9266b59c4d21d92e2/README.md (= 위 3중 교차검증 값)
     maxContext: 131072, benchmarks: null,
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K bartowski/MiniCPM5-2B-GGUF@31fee0334c4ed9f1e079afe586ba30cb83e0f883
-    ggufFileBytes: { Q4_K_M: 1615826144, Q5_K_M: 1920175328, Q6_K: 2107305184 },
     ggufFileSource: { parameters: { BF16: 2516756480 }, config: { num_hidden_layers: 42, hidden_size: 2048, intermediate_size: 6144, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 128, vocab_size: 130560, tie_word_embeddings: false } }, // openbmb/MiniCPM5-2B@f974000
     desc: 'Dense · 2.5B · 42레이어 · GQA(16/2) · on-device/edge · 최대 128K · Apache 2.0' },
 
@@ -710,11 +641,8 @@ export const MODELS = [
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config linear_* 필드
     numExperts: 256,
     expertsPerToken: 8,
-    experts: { count: 256, used: 8, width: 512, others: 1939796608 }, ggufRamSplit: { Q4_K_M: [2148825216, 537919488, 20169687040] }, maxContext: 262144,
+    experts: { count: 256, used: 8, width: 512, others: 1939796608 }, maxContext: 262144,
     benchmarks: null, // 카드 벤치표에 GPQA Diamond·MMLU-Pro·SWE-Bench Verified 귀속 표기 없음
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K bartowski/nex-agi_Nex-N2.5-mini-GGUF@0048da1ad2ad33fdcf8b24bc12185cdebfe459d6
-    ggufFileBytes: { Q4_K_M: 22318512256, Q5_K_M: 26984675456, Q6_K: 29373331584 },
     ggufFileSource: { parameters: { BF16: 35107181936 }, config: { num_hidden_layers: 40, hidden_size: 2048, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // nex-agi/Nex-N2.5-mini@8742028
     desc: 'MoE · 35.1B(비전 인코더 포함) · 256 experts(top-8) · 풀어텐션 10/40(DeltaNet 30) · 최대 256K · Apache 2.0',
   },
@@ -740,11 +668,8 @@ export const MODELS = [
     linearAttn: { layers: 45, numKHeads: 16, numVHeads: 64, headKDim: 128, headVDim: 128, convKernel: 4 },
     numExperts: 512,
     expertsPerToken: 10,
-    experts: { count: 512, used: 10, width: 1024, others: 8782174976 }, ggufRamSplit: { Q4_K_M: [9789732832, 4563402752, 241045209088] }, maxContext: 262144,
+    experts: { count: 512, used: 10, width: 1024, others: 8782174976 }, maxContext: 262144,
     benchmarks: null,
-    // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
-    //   Q4_K_M·Q5_K_M·Q6_K bartowski/Nex-N2.5-Pro-GGUF@f7c3c07945cf420f149226c010e10b1343f5d149
-    ggufFileBytes: { Q4_K_M: 250834941920, Q5_K_M: 305612552288, Q6_K: 349803739360 },
     ggufFileSource: { parameters: { BF16: 10255304176, F8_E4M3: 386547056640 }, config: { num_hidden_layers: 60, hidden_size: 4096, moe_intermediate_size: 1024, num_experts: 512, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } }, // nex-agi/Nex-N2.5-Pro@99842a1
     desc: 'MoE · 396.8B(FP8 배포·논리 파라미터) · 512 experts(top-10) · 풀어텐션 15/60(DeltaNet 45) · 최대 256K · Apache 2.0',
   },
@@ -768,7 +693,7 @@ export const MODELS = [
     // 공식 HF ID는 이 고정 리비전 행으로 해석한다(2.21.1) — CLI·REST·MCP·배지가 같은 답을 네트워크 없이 낸다. V4.1-Flash(@314113f)는
     // config.json이 바이트 동일하고 safetensors 논리 수(dtype별)도 같아 메모리 판정이 같다. 파생·미러 레포는 별칭이 아니라 HF 즉석 파싱으로 간다.
     aliases: ['deepseek-ai/DeepSeek-V4.1-Flash-1017', 'deepseek-ai/DeepSeek-V4.1-Flash', 'DeepSeek-V4.1-Flash'],
-    totalParams: 763.2, activeParams: 16, layerCount: 40, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 5120,
+    separateOutput: true, totalParams: 763.2, activeParams: 16, layerCount: 40, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 5120,
     officialParams: 552, // DeepSeek 공식 표기는 백본 552B(Engram 196B 별도 표기, 공식 합계 없음 · 저장 763.2B = 백본+Engram+비전·MTP) — V4.1-Flash 카드 "552B backbone parameters"·표 # Backbone Params 552B — https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/README.md · 1017 카드 = 그 minor update: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/1bae0e1088993b9b82de08f59de5be5a34e42170/README.md
     numExperts: 384, expertsPerToken: 6, mtpLayerCount: 3, maxContext: 1048576, benchmarks: null,
     compressedKv: {
@@ -803,7 +728,7 @@ export const MODELS = [
     //   Q8_0으로 다시 편 빌드라 기준이 아니다(FP4_STORAGE_BPW 주석).
     name: 'DeepSeek-V4-Flash', group: 'DeepSeek', added: '2026-10-18', tags: ['moe'],
     aliases: ['deepseek-ai/DeepSeek-V4-Flash'],
-    totalParams: 290.9, activeParams: 13, layerCount: 43, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 4096,
+    separateOutput: true, totalParams: 290.9, activeParams: 13, layerCount: 43, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 4096,
     officialParams: 284, // 모델카드 "284B parameters (13B activated)" — https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/60d8d70770c6776ff598c94bb586a859a38244f1/README.md · V4.1-Flash 카드 표도 284B
     promptBuffer: { minMiB: 346, baseMiB: 154, bytesPerCell: 1288 }, numExperts: 256, expertsPerToken: 6, mtpLayerCount: 1, experts: { count: 256, used: 6, width: 2048, others: 6779646039 }, maxContext: 1048576, benchmarks: null,
     nativeFp4Params: 283.467841536, // 44층(본체 43 + MTP 1) × 256 × 3 × 4096 × 2048
@@ -828,9 +753,9 @@ export const MODELS = [
     //   teamblobfish/DeepSeek-V4-Pro-GGUF@4c14720 Q8_0 1,671,820,586,208.
     name: 'DeepSeek-V4-Pro', group: 'DeepSeek', added: '2026-10-18', tags: ['moe'],
     aliases: ['deepseek-ai/DeepSeek-V4-Pro'],
-    totalParams: 1598.8, activeParams: 49, layerCount: 61, kvHeads: 1, kvHeadDim: 512, attnHeads: 128, hiddenSize: 7168,
+    separateOutput: true, totalParams: 1598.8, activeParams: 49, layerCount: 61, kvHeads: 1, kvHeadDim: 512, attnHeads: 128, hiddenSize: 7168,
     officialParams: 1600, // 모델카드 "1.6T parameters (49B activated)" — https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/b5968e9190ef611bbf34a7229255be88a0e937c1/README.md · V4.1-Flash 카드 표도 1.6T
-    promptBuffer: { minMiB: 517, baseMiB: 347, bytesPerCell: 1288 }, numExperts: 384, expertsPerToken: 6, mtpLayerCount: 1, experts: { count: 384, used: 6, width: 3072, others: 24676663651 }, ggufRamSplit: { Q4_K_M: [14548282304, 11692670976] }, maxContext: 1048576, benchmarks: null,
+    promptBuffer: { minMiB: 517, baseMiB: 347, bytesPerCell: 1288 }, numExperts: 384, expertsPerToken: 6, mtpLayerCount: 1, experts: { count: 384, used: 6, width: 3072, others: 24676663651 }, maxContext: 1048576, benchmarks: null,
     nativeFp4Params: 1572.763336704,
     fp4ReleaseBytes: 864721029744, // 출시 safetensors 샤드 합
     compressedKv: {
@@ -860,9 +785,10 @@ export const MODELS = [
     aliases: ['Muse-Spark-Open-816B-A42B', 'meta-models/Muse-Spark-Open-816B-A42B'],
     totalParams: 822.0, activeParams: 42, layerCount: 62, kvHeads: 16, kvHeadDim: 64, attnHeads: 128, hiddenSize: 8192, vocabSize: 202048,
     officialParams: 816, // 모델카드 "816B total / 42B active"(원본 gated, 미러 사본) — https://huggingface.co/unsloth/Muse-Spark-Open-816B-A42B/blob/49cade7b0c6ed297f0434229ac67eea5f9ae1220/README.md · 공식 레포 ID …-816B-A42B
-    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 2048, others: 19472481536 }, ggufRamSplit: { Q4_K_M: [16079828832, 5939134464, 483510878208] }, maxContext: 1048576,
+    numExperts: 256, expertsPerToken: 8, experts: { count: 256, used: 8, width: 2048, others: 19472481536 }, maxContext: 1048576,
     slidingWindow: 2048, slidingPattern: '23:8', globalAttnLayers: 16, // layer_types: sliding 46 : full 16
     benchmarks: null,
+    ggufFileSource: { parameters: { BF16: 821906490368, F32: 130039296 }, config: { num_hidden_layers: 62, hidden_size: 8192, intermediate_size: 16384, moe_intermediate_size: 4096, num_local_experts: 256, num_attention_heads: 128, num_key_value_heads: 16, head_dim: 64, vocab_size: 202048, tie_word_embeddings: false } }, // meta-models/Muse-Spark-Open-816B-A42B@a604fa7 — config는 원본과 바이트가 같은 unsloth 미러
     desc: 'MoE · 822B(비전·오디오 포함) / 42B active · 256 experts(top-8) · GQA 128/16 · 슬라이딩 2048(full 16/62) · 최대 1M',
   },
   // ==========================================================================
@@ -896,11 +822,6 @@ export const MODELS = [
     hiddenSize: 2560,
     maxContext: 1048576,
     benchmarks: null,
-    // 공개 GGUF 하한(HF 파일 목록 2026-10-27 조회) — 공식 단계 평균보다 1% 넘게 큰 단계만. X2.5와 텐서 목록은 같지만 배포 파일이 다르다:
-    //   Q4_K_M XHToken/Spark-X2.6-4B-GGUF@83b47fda018fd14f51aa63341f78266f628af5a5 — 헤더 실측 file_type 15(Q4_K_M)인데 token_embd BF16 ·
-    //          output Q8_0 별도 · attn_output Q8_0(공식 X2.5 Q4_K_M 2,600,224,352 B는 표준 레시피). 같은 단계 mradermacher·bartowski는 2.60·2.62 GB.
-    //   Q5_K_M·Q6_K bartowski/Spark-X2.6-4B-GGUF@17682e38297a4510899b12a95ab3d8dcebc674e5
-    ggufFileBytes: { Q4_K_M: 3543441312, Q5_K_M: 3164766848, Q6_K: 3611148928 },
     ggufFileSource: { parameters: { BF16: 4112079360 }, config: { num_hidden_layers: 36, hidden_size: 2560, intermediate_size: 10240, num_attention_heads: 16, num_key_value_heads: 4, head_dim: 256, vocab_size: 131072, tie_word_embeddings: true } }, // XHToken/Spark-X2.6-4B@66e3ae7
     desc: 'Dense · 4.1B · 36레이어 · GQA(16/4, head_dim 256) · 슬라이딩512(3:1, full 9/36) · 최대 1M · Apache 2.0',
   },
@@ -911,7 +832,6 @@ export const MODELS = [
     totalParams: 2.288831488, activeParams: null, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 2048,
     maxContext: 32768, globalAttnLayers: 7, slidingWindow: 2048, slidingPattern: '3:1',
     benchmarks: null, desc: 'Dense · 7 full / 21 sliding (2048) · 32K',
-    ggufFileBytes: { Q4_K_M: 1573133856, Q5_K_M: 1766478080, Q6_K: 2028425472 },
     ggufFileSource: { parameters: { BF16: 2288831488 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 8192, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 200029, tie_word_embeddings: true } },
   },
   // https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/blob/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4/config.json
@@ -919,9 +839,8 @@ export const MODELS = [
   {
     name: 'Mellum2.1-12B-A2.5B-Thinking', group: 'Mellum', added: '2026-11-28', tags: ['moe'], aliases: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking'], officialParams: 12,
     totalParams: 12.149923072, activeParams: 2.5, layerCount: 28, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2304,
-    experts: { count: 64, used: 8, width: 896, others: 825302272 }, ggufRamSplit: { Q4_K_M: [893008608, 264757248, 7926349824] }, maxContext: 131072, numExperts: 64, expertsPerToken: 8, globalAttnLayers: 7, slidingWindow: 1024, slidingPattern: '3:1',
+    experts: { count: 64, used: 8, width: 896, others: 825302272 }, maxContext: 131072, numExperts: 64, expertsPerToken: 8, globalAttnLayers: 7, slidingWindow: 1024, slidingPattern: '3:1',
     benchmarks: null, desc: 'MoE · 64 experts (top-8) · 7 full / 21 sliding (1024) · 128K',
-    ggufFileBytes: { Q4_K_M: 8819358432, Q6_K: 11453512416, Q5_K_M: 9969220320 },
     ggufFileSource: { parameters: { BF16: 12149923072 }, config: { num_hidden_layers: 28, hidden_size: 2304, intermediate_size: 7168, moe_intermediate_size: 896, num_experts: 64, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 98304, tie_word_embeddings: false } },
   },
   // https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/config.json
@@ -929,9 +848,8 @@ export const MODELS = [
   {
     name: 'Flint', group: 'Flint', added: '2026-11-28', tags: ['moe'], aliases: ['RecursiveSI/flint'], officialParams: 39.8,
     totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    experts: { count: 256, used: 6, width: 512, first: 2, others: 1628393248 }, ggufRamSplit: { Q4_K_M: [1808659744, 570425344, 23537991680] }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    experts: { count: 256, used: 6, width: 512, first: 2, others: 1628393248 }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
     benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
-    ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // 같은 텐서 목록인 Flint v1.1의 파일이 64 B 크다 — 함께 큰 쪽을 쓴다
     ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
   },
   // https://huggingface.co/sarvamai/sarvam-105b-1711-bf16/blob/a57c9d7a039433d097809c065ab6e71890950fd5/config.json
@@ -939,13 +857,14 @@ export const MODELS = [
   {
     name: 'Sarvam-105B-1711-BF16', group: 'Sarvam', added: '2026-11-28', tags: ['moe'], aliases: ['sarvamai/sarvam-105b-1711-bf16'], officialParams: 105,
     totalParams: 106.031767424, activeParams: 10.3, layerCount: 32, kvHeads: 64, kvHeadDim: 192, attnHeads: 64, hiddenSize: 4096, vocabSize: 262144,
-    experts: { count: 128, used: 8, width: 2048, first: 1, others: 5100035968 }, ggufRamSplit: { Q4_K_M: [3283999712, 1484783616, 60926459904] }, maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
+    experts: { count: 128, used: 8, width: 2048, first: 1, others: 5100035968 }, maxContext: 163840, numExperts: 128, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64,
+    ggufFileSource: { parameters: { BF16: 106031763456, F32: 3968 }, config: { num_hidden_layers: 32, hidden_size: 4096, intermediate_size: 16384, moe_intermediate_size: 2048, num_experts: 128, num_attention_heads: 64, head_dim: 576, vocab_size: 262144, tie_word_embeddings: false } }, // sarvamai/sarvam-105b-1711-bf16@1ae81d3
     benchmarks: null, desc: 'MoE · BF16 source with compressed MLA (512+64) · excludes optional DSpark draft · 160K',
   },
   // ==========================================================================
   //  2026-12-29 추가 7종 (2.24.0). 배열 끝 append 고정(?m= 링크 보존), 표시 순서는 MODEL_GROUP_ORDER.
   //  totalParams = HF safetensors 헤더의 dtype별 논리 수 합(비전·MTP 포함) · 리비전 고정. 벤치 미기입(엔진 원칙).
-  //  GGUF 기준 파일(레포@리비전·파일·바이트)은 test/fixtures/gguf-file-sizes-2026-10-23.json, config는 test/fixtures/december-2026-model-configs.json.
+  //  공개 GGUF는 PUBLIC_GGUF, config는 test/fixtures/december-2026-model-configs.json.
   // ==========================================================================
   // Qwen4-35B-A3B — Gated DeltaNet 30층 + Qwen Sparse Attention 10층 + 입력층 n-gram 표(PLE).
   // https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/config.json
@@ -960,11 +879,8 @@ export const MODELS = [
     totalParams: 56.823261843, activeParams: 3, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 },
     indexerKeyDim: 256, recurrentStateBytes: 294912, pleParams: 20.480458752, pleKind: 'ngram', pleOffloadVerified: true,
-    promptBuffer: { baseMiB: 55, bytesPerCell: 1954 }, numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1, experts: { count: 256, used: 8, width: 512, others: 2316792960 }, ggufRamSplit: { Q4_K_M: [2717842848, 537919488, 20499070976] }, maxContext: 1048576,
+    promptBuffer: { baseMiB: 55, bytesPerCell: 1954 }, numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1, experts: { count: 256, used: 8, width: 512, others: 2316792960 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · 56.8B(본체 35B + n-gram 표 20.5B·MTP·비전) / 3B active · 풀어텐션 10/40(색인 K 포함) · 최대 1M · Apache 2.0',
-    // bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6 — 파일 전체 / per_layer_token_embd를 뺀 GPU 상주 몫
-    ggufFileBytes: { Q4_K_M: 37308182816, Q5_K_M: 43149517088, Q6_K: 53339214112 },
-    ggufGpuResidentBytes: { Q4_K_M: 23227867424, Q5_K_M: 27789173024, Q6_K: 31578726688 },
     ggufFileSource: { parameters: { BF16: 56823261808, I64: 35 }, config: { num_hidden_layers: 40, hidden_size: 2048, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } },
   },
   // Muse-Glimmer-1.5-30B — 표준 GQA + 슬라이딩 2048(3:1). layer_rope_theta 0 = NoPE(위치 인코딩만), KV 치수 불변.
@@ -975,7 +891,6 @@ export const MODELS = [
     totalParams: 29.776626688, activeParams: null, layerCount: 52, kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 6656,
     maxContext: 1048576, globalAttnLayers: 13, slidingWindow: 2048, slidingPattern: '3:1',
     benchmarks: null, desc: 'Dense · 29.8B(비전 포함) · 13 full / 39 sliding(2048) · KV 헤드 2 · 최대 1M · Apache 2.0',
-    ggufFileBytes: { Q4_K_M: 19246235712 }, // ggml-org/Muse-Glimmer-1.5-30B-GGUF@4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa
     ggufFileSource: { parameters: { BF16: 29776626688 }, config: { num_hidden_layers: 52, hidden_size: 6656, intermediate_size: 19968, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 202048, tie_word_embeddings: false } },
   },
   // DeepSeek-V4.1-Flash-1214 — config.json이 1017 행과 같고 dtype별 논리 수(BF16·F32·F8_E4M3·I8)도 정확히 같다 → 구조 값은 그 행의 손계산 그대로.
@@ -985,7 +900,7 @@ export const MODELS = [
   {
     name: 'DeepSeek-V4.1-Flash-1214', group: 'DeepSeek', added: '2026-12-29', tags: ['moe', 'vlm'], aliases: ['deepseek-ai/DeepSeek-V4.1-Flash-1214'],
     officialParams: 552, // 1017 행과 같은 근거(V4.1-Flash 카드의 백본 552B) — 1214 카드는 수를 다시 적지 않는다
-    totalParams: 763.2, activeParams: 16, layerCount: 40, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 5120,
+    separateOutput: true, totalParams: 763.2, activeParams: 16, layerCount: 40, kvHeads: 1, kvHeadDim: 512, attnHeads: 64, hiddenSize: 5120,
     numExperts: 384, expertsPerToken: 6, mtpLayerCount: 3, maxContext: 1048576, benchmarks: null,
     compressedKv: {
       family: 'deepseek_v41', windowSize: 128, windowLayers: 43, headDim: 512,
@@ -1006,9 +921,8 @@ export const MODELS = [
   {
     name: 'MiniCPM5-15B-A2.5B', group: 'MiniCPM', added: '2026-12-29', tags: ['moe'], aliases: ['openbmb/MiniCPM5-15B-A2.5B'], officialParams: 15,
     totalParams: 15.00255664, activeParams: 2.5, layerCount: 28, kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    experts: { count: 160, used: 16, width: 512, first: 1, others: 1145624800 }, ggufRamSplit: { Q4_K_M: [1248720160, 336199680, 8527216640] }, maxContext: 524288, numExperts: 160, expertsPerToken: 16,
+    experts: { count: 160, used: 16, width: 512, first: 1, others: 1145624800 }, maxContext: 524288, numExperts: 160, expertsPerToken: 16,
     benchmarks: null, desc: 'MoE · 15B / 2.5B active · 160 experts(top-16) · KV 헤드 2 · 최대 512K · Apache 2.0',
-    ggufFileBytes: { Q4_K_M: 9775936800, Q5_K_M: 11634537760, Q6_K: 13330609440 }, // bartowski/MiniCPM5-15B-A2.5B-GGUF@8af4eab0f09d09d81cfcaaa5b6e6b85be3ee128a
     ggufFileSource: { parameters: { BF16: 15002552320, F32: 4320 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 8192, moe_intermediate_size: 512, n_routed_experts: 160, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 130560, tie_word_embeddings: false } },
   },
   // Nanbeige4.3-3B — 가중치 22층을 두 번 돈다(num_loops 2). 두 구현 모두 바퀴마다 자기 KV를 둔다 → layerCount = KV를 갖는 층 22 × 2 = 44.
@@ -1020,18 +934,16 @@ export const MODELS = [
     totalParams: 4.169800704, activeParams: null, layerCount: 44, layerLoops: 2, kvHeads: 8, kvHeadDim: 128, attnHeads: 48, hiddenSize: 3072,
     maxContext: 524288,
     benchmarks: null, desc: 'Dense · 4.2B(임베딩 포함) · 22층 × 2바퀴(KV는 44층분) · 최대 512K · Apache 2.0',
-    ggufFileBytes: { Q4_K_M: 2793675360, Q6_K: 3722832480 }, // Nanbeige/Nanbeige4.3-3B-GGUF@fe50591c889c2beeb957f0bc39a9bec23783846f
     ggufFileSource: { parameters: { BF16: 4169800704 }, config: { num_hidden_layers: 22, hidden_size: 3072, intermediate_size: 10752, num_attention_heads: 48, num_key_value_heads: 8, head_dim: 128, vocab_size: 166144, tie_word_embeddings: false } },
   },
-  // Flint v1.1 — config.json과 텐서 목록이 Flint 행과 같다(새로 학습한 가중치) → 구조 값과 GGUF 하한을 함께 쓴다.
+  // Flint v1.1 — config.json과 텐서 목록이 Flint 행과 같다(새로 학습한 가중치) → 구조 값을 함께 쓴다.
   // https://huggingface.co/RecursiveSI/flint-v1.1/blob/db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469/config.json
   // https://huggingface.co/RecursiveSI/flint-v1.1/blob/db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469/README.md
   {
     name: 'Flint v1.1', group: 'Flint', added: '2026-12-29', tags: ['moe'], aliases: ['RecursiveSI/flint-v1.1'], officialParams: 39.8,
     totalParams: 39.785287456, activeParams: 2.5, layerCount: 49, kvHeads: 4, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2048,
-    experts: { count: 256, used: 6, width: 512, first: 2, others: 1628393248 }, ggufRamSplit: { Q4_K_M: [1808659744, 570425344, 23537991680] }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
+    experts: { count: 256, used: 6, width: 512, first: 2, others: 1628393248 }, maxContext: 262144, numExperts: 256, expertsPerToken: 6, globalAttnLayers: 14, slidingWindow: 513, slidingPattern: '5:2',
     benchmarks: null, desc: 'MoE · 256 routed experts (top-6) + shared expert · 14 full / 35 sliding (513) · 256K',
-    ggufFileBytes: { Q4_K_M: 25346651424, Q5_K_M: 30809732384, Q6_K: 35199071520 }, // bartowski/flint-v1.1-GGUF@9120d6fc4ab03e0e9344a175322ae93f39501a74
     ggufFileSource: { parameters: { BF16: 39785287456 }, config: { num_hidden_layers: 49, hidden_size: 2048, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, vocab_size: 150144, tie_word_embeddings: false } },
   },
   // Nemotron-Cascade-3-30B-A3B — 52블록 = 어텐션 6 + Mamba2 23 + MoE 23(hybrid_override_pattern의 * · M · E).
@@ -1042,9 +954,8 @@ export const MODELS = [
     name: 'Nemotron-Cascade-3-30B-A3B', group: 'Nemotron', added: '2026-12-29', tags: ['moe'],
     aliases: ['nvidia/Nemotron-Labs-Cascade-3-30B-A3B', 'Nemotron-Labs-Cascade-3-30B-A3B'], officialParams: 30,
     totalParams: 31.577940288, activeParams: 3, layerCount: 52, fullAttnLayers: 6, recurrentStateBytes: 49930240,
-    kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2688, experts: { count: 128, used: 6, width: 1856, parts: 2, at: [1, 3, 6, 8, 10, 13, 15, 17, 20, 22, 24, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51], others: 1850810688 }, ggufRamSplit: { Q4_K_M: [1654192384, 1117519872, 23071555584] }, maxContext: 1048576, numExperts: 128, expertsPerToken: 6,
+    kvHeads: 2, kvHeadDim: 128, attnHeads: 32, hiddenSize: 2688, experts: { count: 128, used: 6, width: 1856, parts: 2, at: [1, 3, 6, 8, 10, 13, 15, 17, 20, 22, 24, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51], others: 1850810688 }, maxContext: 1048576, numExperts: 128, expertsPerToken: 6,
     benchmarks: null, desc: 'MoE · 31.6B / 3B active · 어텐션 6 + Mamba2 23 + MoE 23블록 · 최대 1M · OpenMDW 1.1',
-    ggufFileBytes: { Q4_K_M: 24725747968, Q5_K_M: 26212523776, Q6_K: 33553505536 }, // bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5
     ggufFileSource: { parameters: { BF16: 31577937344, F32: 2944 }, config: { num_hidden_layers: 52, hidden_size: 2688, intermediate_size: 1856, moe_intermediate_size: 1856, n_routed_experts: 128, num_attention_heads: 32, num_key_value_heads: 2, head_dim: 128, vocab_size: 131072, tie_word_embeddings: false } },
   },
   // ==========================================================================
@@ -1063,7 +974,8 @@ export const MODELS = [
     totalParams: 753.98586061, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 128, indexerLayers: 21, globalAttnLayers: 78, slidingAttnLayers: 28, slidingWindow: 128,
     promptBuffer: { baseMiB: 266, bytesPerCell: 5248 }, numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1,
-    experts: { count: 256, used: 8, width: 2048, first: 3, others: 17649718274 }, ggufRamSplit: { Q4_K_M: [19124507488, 3623878656, 408466944000] }, maxContext: 1048576,
+    experts: { count: 256, used: 8, width: 2048, first: 3, others: 17649718274 }, maxContext: 1048576,
+    ggufFileSource: { parameters: { BF16: 2759649282, F8_E4M3: 751226191872, F32: 19456 }, config: { num_hidden_layers: 78, hidden_size: 6144, intermediate_size: 12288, moe_intermediate_size: 2048, n_routed_experts: 256, num_attention_heads: 64, num_key_value_heads: 64, vocab_size: 154880, tie_word_embeddings: false } }, // zai-org/GLM-5.4@76230be
     benchmarks: null, desc: 'MoE · MLA · 754B / 40B active · 256 experts(top-8) · 78층 중 28층을 두 번 돈다(두 번째는 창 128) · 최대 1M · GLM-5.4 License',
   },
   // Hy4.1-flash — 압축 어텐션 42층: 희소 12층(문맥 전체 + 색인 K) · 창 512짜리 30층. Engram 표 63.4B는 파일에서 필요한 줄만 읽는다.
@@ -1078,11 +990,8 @@ export const MODELS = [
     totalParams: 220.257630765, activeParams: 12, layerCount: 42, kvHeads: 32, kvHeadDim: 256, attnHeads: 32, hiddenSize: 3072, vocabSize: 120832,
     mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 256, indexerLayers: 12, globalAttnLayers: 12, slidingAttnLayers: 30, slidingWindow: 512,
     promptBuffer: { baseMiB: 145, bytesPerCell: 3384 }, pleParams: 63.360615936, pleKind: 'ngram', pleOffloadVerified: true, numExperts: 512, expertsPerToken: 16,
-    experts: { count: 512, used: 16, width: 768, first: 1, others: 6627517005 }, ggufRamSplit: { Q4_K_M: [7265009184, 1660944384, 85480046592], Q5_K_M: [7265033792, 1981808640, 104146796544], Q6_K: [7265156800, 2566914048, 129881997312] }, maxContext: 1048576,
+    experts: { count: 512, used: 16, width: 768, first: 1, others: 6627517005 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · MLA · 220.3B(본체 155.5B + Engram 표 63.4B·비전·초안) / 12B active · 희소 12층 + 창 512짜리 30층 · 최대 1M · Tencent Hy License',
-    // 파일 전체 = DevQuasar(Q4_K_M) · bartowski@4f4b40828727616c0a47fd9d5ae2ab2e5484c03b(Q5·Q6) / 표를 뺀 카드 몫 = Xylolabs(Q4·Q5) · bartowski(Q6) — 단계마다 가장 큰 공개 파일
-    ggufFileBytes: { Q4_K_M: 137690708800, Q5_K_M: 158932292288, Q6_K: 204467808544 },
-    ggufGpuResidentBytes: { Q4_K_M: 97812946112, Q5_K_M: 113365425344, Q6_K: 137147154112 },
     ggufFileSource: { parameters: { BF16: 220257630765 }, config: { num_hidden_layers: 42, hidden_size: 3072, intermediate_size: 13824, moe_intermediate_size: 1536, n_routed_experts: 512, num_attention_heads: 32, num_key_value_heads: 32, head_dim: 64, vocab_size: 120832, tie_word_embeddings: false } },
   },
   // Inkling 2 Mini — 가중치는 24층, 가운데 12층을 세 번 돈다 → 캐시를 갖는 층은 48(전체 8 · 창 1,024짜리 40).
@@ -1095,9 +1004,8 @@ export const MODELS = [
     totalParams: 26.38864128, activeParams: 3.4, layerCount: 48, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 2304, vocabSize: 201024,
     globalAttnLayers: 8, slidingAttnLayers: 40, slidingWindow: 1024, slidingPattern: '5:1', recurrentStateBytes: 3833856,
     promptBuffer: { minMiB: 792, baseMiB: 157, bytesPerCell: 3072 }, metalBiasTableBytes: 102400, numExperts: 128, expertsPerToken: 8,
-    experts: { count: 128, used: 8, width: 1152, at: Array.from({ length: 24 }, (_, i) => i), others: 1146044928 }, ggufRamSplit: { Q4_K_M: [1343619136, 737869824, 17314477056] }, maxContext: 1048576,
+    experts: { count: 128, used: 8, width: 1152, at: Array.from({ length: 24 }, (_, i) => i), others: 1146044928 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · 26.4B / 3.4B active · 24층을 48층처럼 돈다(캐시 전체 8 + 창 1,024짜리 40) · 최대 1M · Apache 2.0',
-    ggufFileBytes: { Q4_K_M: 18658096192, Q5_K_M: 21216752704, Q6_K: 24699073600 }, // bartowski/Inkling-2-Mini-GGUF@ad66863fd3b7f3236c0b7a0862412c9e00f78a6e
     ggufFileSource: { parameters: { BF16: 26388641280 }, config: { num_hidden_layers: 24, hidden_size: 2304, moe_intermediate_size: 1152, n_routed_experts: 128, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 201024, tie_word_embeddings: false } },
   },
   // NemoChonk Nano 95B — 희소 어텐션 8층(K·V 256 + 색인 K 128) + 선형 어텐션(GDP) 32층. 저장소에 config.json이 없고 params.json만 있다.
@@ -1114,8 +1022,6 @@ export const MODELS = [
     nativeFp4Params: 93.415538688,
     experts: { count: 512, used: 10, width: 1024, parts: 2, at: [3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 30, 32, 33, 34, 36, 37], others: 4192819855 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · 100.2B(본체 95.2B + 초안·비전) / 6.7B active · 어텐션 8 + 선형 32층 · 전문가 MXFP4 · 최대 1M · Mistral 5 Ecosystem License',
-    // 출시된 4비트 전문가를 그대로 둔 공개 파일 가운데 가장 큰 것: magnitudedev MXFP4(나머지 Q8_0) · lmstudio-community BF16(나머지 BF16). Q4_K_M은 AtomicChat이 다시 양자화한 파일.
-    ggufFileBytes: { Q4_K_M: 59052890624, Q5_K_M: 59052890624, Q6_K: 59052890624, Q8_0: 59052890624, FP16: 59897403808 },
     ggufFileSource: { parameters: { BF16: 6746816223, F8_E8M0: 93415538688 }, config: { num_hidden_layers: 40, hidden_size: 3072, moe_intermediate_size: 1024, n_routed_experts: 512, num_attention_heads: 16, num_key_value_heads: 1, head_dim: 256, vocab_size: 262144, tie_word_embeddings: false } },
   },
   // Qwen3.8-Flash-Next — Qwen4-35B-A3B와 같은 llama.cpp 구조(qwen4exp): 선형 36층 + 희소 어텐션 12층 + 입력층 n-gram 표 51.2B.
@@ -1127,11 +1033,8 @@ export const MODELS = [
     totalParams: 179.999981459, activeParams: 6, layerCount: 48, fullAttnLayers: 12, kvHeads: 2, kvHeadDim: 256, attnHeads: 24, hiddenSize: 2560, vocabSize: 248320,
     linearAttn: { layers: 36, numKHeads: 16, numVHeads: 48, headKDim: 128, headVDim: 128, convKernel: 4 },
     indexerKeyDim: 256, recurrentStateBytes: 368640, pleParams: 51.20024576, pleKind: 'ngram', pleOffloadVerified: true, numExperts: 512, expertsPerToken: 10, mtpLayerCount: 1,
-    experts: { count: 512, used: 10, width: 640, others: 4311999360 }, ggufRamSplit: { Q4_K_M: [3510643520, 1363148800, 80888217600], Q5_K_M: [3976153920, 1468006400, 92292300800], Q6_K: [4349883328, 1579417600, 109363660800] }, maxContext: 262144,
+    experts: { count: 512, used: 10, width: 640, others: 4311999360 }, maxContext: 262144,
     benchmarks: null, desc: 'MoE · 180B(본체 125B + n-gram 표 51.2B·MTP·비전) / 6B active · 풀어텐션 12/48(색인 K 포함) · 최대 256K · Qwen Community License',
-    // bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8 — 파일 전체 / 표를 뺀 카드 몫
-    ggufFileBytes: { Q4_K_M: 119599030080, Q5_K_M: 134668639040, Q6_K: 168113805248 },
-    ggufGpuResidentBytes: { Q4_K_M: 84398861120, Q5_K_M: 96268454720, Q6_K: 113713544128 },
     ggufFileSource: { parameters: { BF16: 179999981424, I64: 35 }, config: { num_hidden_layers: 48, hidden_size: 2560, moe_intermediate_size: 640, num_experts: 512, num_attention_heads: 24, num_key_value_heads: 2, head_dim: 256, vocab_size: 248320, tie_word_embeddings: false } },
   },
   // GLM-5.3-Flash — 압축 어텐션 11층(3번째부터 네 층마다) + 선형 어텐션(KDA) 34층.
@@ -1144,13 +1047,556 @@ export const MODELS = [
     name: 'GLM-5.3-Flash', group: 'GLM', added: '2026-12-31', tags: ['moe', 'vlm'], aliases: ['zai-org/GLM-5.3-Flash'], officialParams: 320,
     totalParams: 321.32303139, activeParams: 18, layerCount: 45, fullAttnLayers: 11, kvHeads: 1, kvHeadDim: 256, attnHeads: 64, hiddenSize: 4096, vocabSize: 154880,
     indexerKeyDim: 384, recurrentStateBytes: 152633344, promptBuffer: { baseMiB: 99, bytesPerCell: 2336 }, numExperts: 288, expertsPerToken: 8, mtpLayerCount: 1,
-    experts: { count: 288, used: 8, width: 2048, first: 3, others: 8286616382 }, ggufRamSplit: { Q4_K_M: [9617450464, 3652190208, 187133919232], Q5_K_M: [9617450592, 4680843264, 229997608960], Q6_K: [9617450688, 4841275392, 267349983232] }, maxContext: 1048576,
+    experts: { count: 288, used: 8, width: 2048, first: 3, others: 8286616382 }, maxContext: 1048576,
     benchmarks: null, desc: 'MoE · 321.3B(본체 313.3B + 초안·비전) / 18B active · 압축 어텐션 11 + 선형 34층 · 최대 1M · MIT',
     // bartowski/GLM-5.3-Flash-BF16-GGUF@66e5e9f0e337470e8801b99bae6c45779b042cc2 (초안 블록 4.2 GB가 들어 있다)
-    ggufFileBytes: { Q4_K_M: 200828233184, Q5_K_M: 243691923040, Q6_K: 281044297408 },
     ggufFileSource: { parameters: { BF16: 6926096640, F8_E4M3: 314396639232, F32: 295518 }, config: { num_hidden_layers: 45, hidden_size: 4096, moe_intermediate_size: 2048, n_routed_experts: 288, num_attention_heads: 64, vocab_size: 154880, tie_word_embeddings: false } },
   },
 ];
+
+// ============================================================================
+//  공개 GGUF 파일 — 이름만으로 물었을 때 세는 파일과, 같은 단계 이름의 다른 파일 (2026-12-31 조회)
+//  같은 Q4_K_M이라도 배포자마다 텐서별 형식이 달라 크기가 다르다(Qwen 3.8 27B: 15.4 ~ 18.1 GiB). 2.25.0까지는 가장 큰 파일로 셌다 —
+//  사람들이 받는 파일보다 커서, RTX 4090에서 실제로 도는 문맥을 "안 맞음"이라고 하기도 했다. 2.26.0부터:
+//   counted  30일 동안 가장 많이 받은 파일(가중치를 바꾸지 않았고 공식 llama.cpp가 여는 것). 4비트로 출시된 모델은 출시 형식 그대로의 파일
+//   largest  그보다 3% 넘게 큰 것 가운데 가장 큰 파일 — 이 파일이면 넘칠 때 '넉넉'을 '빠듯'으로 낮춘다(headroomGB)
+//   smallest 카드에서 3% 넘게 덜 차지하는 가장 작은 파일 — 안 맞을 때 먼저 권한다(suggestFixGpu)
+//  값 = [저장소, 파일 바이트(조각이면 합), 입력 단어표, 낱말 표(per_layer_token_embd)] — 뒤의 둘은 카드 밖에 놓이는 몫이고 파일 머리글에서 읽었다.
+//  저장소 리비전 · 내려받은 수 · 고른 방법 · 뺀 파일과 그 까닭 = test/fixtures/gguf-public-files-2026-12-31.json.
+//  손으로 고치지 않는다: 그 파일을 새로 만들고 node scripts/public-gguf.mjs. 여기 없는 모델 · 단계는 단계 평균 비트로 센다(GPU_QUANTS).
+// ============================================================================
+const PUBLIC_GGUF = {
+  'GLM-4.7-Flash': {
+    Q4_K_M: { counted: ['unsloth/GLM-4.7-Flash-GGUF', 18312339808, 178421760], largest: ['ollama.com/library/glm-4.7-flash:latest', 19019269280, 178421760] },
+    Q5_K_M: { counted: ['unsloth/GLM-4.7-Flash-GGUF', 21408850272, 218071040] },
+    Q6_K: { counted: ['unsloth/GLM-4.7-Flash-GGUF', 24693098848, 260198400] },
+    Q8_0: { counted: ['unsloth/GLM-4.7-Flash-GGUF', 31842799968, 337018880] },
+    FP16: { counted: ['unsloth/GLM-4.7-Flash-GGUF', 59908837696, 634388480] },
+  },
+  'GLM-5.2': {
+    Q4_K_M: { counted: ['unsloth/GLM-5.2-GGUF', 465825525088, 1011056640] },
+    Q5_K_M: { counted: ['unsloth/GLM-5.2-GGUF', 560830479904, 1011056640] },
+    Q6_K: { counted: ['unsloth/GLM-5.2-GGUF', 625858969376, 1011056640] },
+    Q8_0: { counted: ['unsloth/GLM-5.2-GGUF', 801357672256, 1011056640] },
+    FP16: { counted: ['unsloth/GLM-5.2-GGUF', 1507988023008, 1903165440] },
+  },
+  'gpt-oss-20b': {
+    Q4_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
+    Q5_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
+    Q6_K: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
+    Q8_0: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
+    FP16: { counted: ['unsloth/gpt-oss-20b-GGUF', 13792639168, 1158266880] },
+  },
+  'gpt-oss-120b': {
+    Q4_K_M: { counted: ['ggml-org/gpt-oss-120b-GGUF', 63387346208, 615329280], largest: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880] },
+    Q5_K_M: { counted: ['ggml-org/gpt-oss-120b-GGUF', 63387346208, 615329280], largest: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880] },
+    Q6_K: { counted: ['ggml-org/gpt-oss-120b-GGUF', 63387346208, 615329280], largest: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880] },
+    Q8_0: { counted: ['ggml-org/gpt-oss-120b-GGUF', 63387346208, 615329280], largest: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880] },
+    FP16: { counted: ['unsloth/gpt-oss-120b-GGUF', 65369017728, 1158266880] },
+  },
+  'Qwen 3.6 27B': {
+    Q4_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 16817244384, 715161600], largest: ['ggml-org/Qwen3.6-27B-GGUF', 19403677888, 715161600] },
+    Q5_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 19509790944, 874086400], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 20965122560, 874086400] },
+    Q6_K: { counted: ['unsloth/Qwen3.6-27B-GGUF', 22523238624, 1042944000], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 23675466240, 1042944000] },
+    Q8_0: { counted: ['unsloth/Qwen3.6-27B-GGUF', 28595763424, 1350860800] },
+    FP16: { counted: ['unsloth/Qwen3.6-27B-GGUF', 53808281760, 2542796800] },
+  },
+  'Qwen 3.6 35B-A3B': {
+    Q4_K_M: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 22663387424, 540344320], smallest: ['ggml-org/Qwen3.6-35B-A3B-GGUF', 20542732576, 286064640] },
+    Q5_K_M: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 27087812896, 540344320], smallest: ['mradermacher/Qwen3.6-35B-A3B-GGUF', 24729131488, 349634560] },
+    Q6_K: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 30011242784, 540344320], largest: ['bartowski/Qwen_Qwen3.6-35B-A3B-GGUF', 30947309184, 417177600], smallest: ['lmstudio-community/Qwen3.6-35B-A3B-GGUF', 28514152288, 417177600] },
+    Q8_0: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 37801097504, 540344320] },
+    FP16: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 71065942560, 1017118720] },
+  },
+  'Qwen-AgentWorld-35B-A3B': {
+    Q4_K_M: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 22134529280, 540344320] },
+    Q5_K_M: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 26456194304, 540344320] },
+    Q6_K: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 29308321024, 540344320] },
+    Q8_0: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 36903140608, 540344320] },
+    FP16: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 69376638464, 1017118720] },
+  },
+  'Gemma 4 e2b': {
+    Q4_K_M: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 3106738272, 0, 1614807040], largest: ['ollama.com/library/gemma4:e2b', 3502493472, 0, 1926758400] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 3356037216, 0, 1614807040], largest: ['bartowski/google_gemma-4-E2B-it-GGUF', 3658384864, 0, 1926758400] },
+    Q6_K: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 4501721184, 0, 2495610880], smallest: ['mradermacher/gemma-4-E2B-it-GGUF', 3845344704, 0, 1926758400] },
+    Q8_0: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 5048352864, 0, 2495610880], smallest: ['ggml-org/gemma-4-E2B-it-GGUF', 4967491520, 0, 2495610880] },
+    FP16: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 9311305568, 0, 4697620480] },
+  },
+  'Gemma 4 e4b': {
+    Q4_K_M: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 4977171584, 0, 1937768448], largest: ['ollama.com/library/gemma4:e4b', 5493439296, 0, 2312110080] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 5481798784, 0, 1937768448], largest: ['bartowski/google_gemma-4-E4B-it-GGUF', 5820883424, 0, 2312110080] },
+    Q6_K: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 7074929792, 0, 2994733056], smallest: ['lmstudio-community/gemma-4-E4B-it-GGUF', 6217260864, 0, 2312110080] },
+    Q8_0: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 8192953472, 0, 2994733056], smallest: ['ggml-org/gemma-4-E4B-it-GGUF', 8031237344, 0, 2994733056] },
+    FP16: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 15053097856, 0, 5637144576] },
+  },
+  'Gemma 4 12b': {
+    Q4_K_M: { counted: ['unsloth/gemma-4-12b-it-GGUF', 7121861440], largest: ['bartowski/gemma-4-12B-it-GGUF', 7662533088] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-12b-it-GGUF', 8413576000], largest: ['bartowski/gemma-4-12B-it-GGUF', 8774965728] },
+    Q6_K: { counted: ['unsloth/gemma-4-12b-it-GGUF', 9786022720], largest: ['bartowski/gemma-4-12B-it-GGUF', 10239326688] },
+    Q8_0: { counted: ['unsloth/gemma-4-12b-it-GGUF', 12669647680] },
+    FP16: { counted: ['unsloth/gemma-4-12b-it-GGUF', 23832066656] },
+  },
+  'Gemma 4 26b A4B': {
+    Q4_K_M: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 16947541728] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 21150365408], smallest: ['mradermacher/gemma-4-26B-A4B-it-GGUF', 19132885824] },
+    Q6_K: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 23172478688] },
+    Q8_0: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 26859861728] },
+    FP16: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 50505137824] },
+  },
+  'Gemma 4 31b': {
+    Q4_K_M: { counted: ['unsloth/gemma-4-31B-it-GGUF', 18323733440], largest: ['bartowski/google_gemma-4-31B-it-GGUF', 19598489952] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-31B-it-GGUF', 21658401728], largest: ['bartowski/google_gemma-4-31B-it-GGUF', 22608877920] },
+    Q6_K: { counted: ['unsloth/gemma-4-31B-it-GGUF', 25201486784], largest: ['bartowski/google_gemma-4-31B-it-GGUF', 26726721888] },
+    Q8_0: { counted: ['unsloth/gemma-4-31B-it-GGUF', 32635677632] },
+    FP16: { counted: ['unsloth/gemma-4-31B-it-GGUF', 61413190528] },
+  },
+  'Llama-3.2-3B-Instruct': {
+    Q4_K_M: { counted: ['bartowski/Llama-3.2-3B-Instruct-GGUF', 2019377696] },
+    Q5_K_M: { counted: ['bartowski/Llama-3.2-3B-Instruct-GGUF', 2322154016] },
+    Q6_K: { counted: ['bartowski/Llama-3.2-3B-Instruct-GGUF', 2643853856] },
+    Q8_0: { counted: ['bartowski/Llama-3.2-3B-Instruct-GGUF', 3421899296] },
+    FP16: { counted: ['bartowski/Llama-3.2-3B-Instruct-GGUF', 6433687840] },
+  },
+  'Llama-3.1-8B-Instruct': {
+    Q4_K_M: { counted: ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 4920739232, 295501824] },
+    Q5_K_M: { counted: ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 5732992416, 361168896] },
+    Q6_K: { counted: ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 6596011424, 430940160] },
+    Q8_0: { counted: ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 8540775840, 558170112] },
+    FP16: { counted: ['unsloth/Llama-3.1-8B-Instruct-GGUF', 16068895872, 1050673152] },
+  },
+  'MiniCPM5-1B': {
+    Q4_K_M: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 688061504, 106536960] },
+    Q5_K_M: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 786813760, 137871360] },
+    Q6_K: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 891833408, 164505600] },
+    Q8_0: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 1153137728, 213073920] },
+    FP16: { counted: ['NANI-Nithin/MiniCPM5-1B-GGUF', 2166553184, 401080320] },
+  },
+  'Qwen3-0.6B': {
+    Q4_K_M: { counted: ['unsloth/Qwen3-0.6B-GGUF', 396705472], largest: ['ollama.com/library/qwen3:0.6b', 522640096, 87515136] },
+    Q5_K_M: { counted: ['unsloth/Qwen3-0.6B-GGUF', 444415680], largest: ['mradermacher/Qwen3-0.6B-i1-GGUF', 551378688, 106962944] },
+    Q6_K: { counted: ['unsloth/Qwen3-0.6B-GGUF', 495107776], largest: ['mradermacher/Qwen3-0.6B-i1-GGUF', 622734080, 127626240] },
+    Q8_0: { counted: ['unsloth/Qwen3-0.6B-GGUF', 639447744], largest: ['mradermacher/Qwen3-0.6B-GGUF', 804753952, 165306368] },
+    FP16: { counted: ['unsloth/Qwen3-0.6B-GGUF', 1198182848], largest: ['mradermacher/Qwen3-0.6B-GGUF', 1509347872, 311164928] },
+  },
+  'Qwen3-1.7B': {
+    Q4_K_M: { counted: ['unsloth/Qwen3-1.7B-GGUF', 1107409472], largest: ['ollama.com/library/qwen3:1.7b', 1359279776, 175030272] },
+    Q5_K_M: { counted: ['unsloth/Qwen3-1.7B-GGUF', 1257880128], largest: ['mradermacher/Qwen3-1.7B-i1-GGUF', 1471806208, 213925888] },
+    Q6_K: { counted: ['unsloth/Qwen3-1.7B-GGUF', 1417755200], largest: ['mradermacher/Qwen3-1.7B-i1-GGUF', 1673007872, 255252480] },
+    Q8_0: { counted: ['unsloth/Qwen3-1.7B-GGUF', 1834426944], largest: ['mradermacher/Qwen3-1.7B-GGUF', 2165039648, 330612736] },
+    FP16: { counted: ['unsloth/Qwen3-1.7B-GGUF', 3447349568], largest: ['mradermacher/Qwen3-1.7B-GGUF', 4069679648, 622329856] },
+  },
+  'Llama-3.2-1B-Instruct': {
+    Q4_K_M: { counted: ['bartowski/Llama-3.2-1B-Instruct-GGUF', 807694464] },
+    Q5_K_M: { counted: ['bartowski/Llama-3.2-1B-Instruct-GGUF', 911503488] },
+    Q6_K: { counted: ['bartowski/Llama-3.2-1B-Instruct-GGUF', 1021800576] },
+    Q8_0: { counted: ['bartowski/Llama-3.2-1B-Instruct-GGUF', 1321083008] },
+    FP16: { counted: ['bartowski/Llama-3.2-1B-Instruct-GGUF', 2479595360] },
+  },
+  'Gemma-3-1B-it': {
+    Q4_K_M: { counted: ['ggml-org/gemma-3-1b-it-GGUF', 806058240] },
+    Q5_K_M: { counted: ['unsloth/gemma-3-1b-it-GGUF', 851345696] },
+    Q6_K: { counted: ['lmstudio-community/gemma-3-1b-it-GGUF', 1011738624] },
+    Q8_0: { counted: ['ggml-org/gemma-3-1b-it-GGUF', 1069306368] },
+    FP16: { counted: ['ggml-org/gemma-3-1b-it-GGUF', 2006573568] },
+  },
+  'Hy3': {
+    Q4_K_M: { counted: ['vultr/Hy3-GGUF', 196340492544, 278396928], smallest: ['bartowski/Hy3-GGUF', 182158227360, 278396928] },
+    Q5_K_M: { counted: ['vultr/Hy3-GGUF', 230253537504, 340262912], smallest: ['bartowski/Hy3-GGUF', 212837857344, 340262912] },
+    Q6_K: { counted: ['bartowski/Hy3-GGUF', 257246623936, 405995520] },
+    Q8_0: { counted: ['bartowski/Hy3-GGUF', 317652367776, 525860864] },
+  },
+  'Qwen 3.8 27B': {
+    Q4_K_M: { counted: ['unsloth/Qwen3.8-27B-GGUF', 16564259744, 715161600], largest: ['ggml-org/Qwen3.8-27B-GGUF', 19403678976, 715161600] },
+    Q5_K_M: { counted: ['unsloth/Qwen3.8-27B-GGUF', 19870878624, 715161600], largest: ['bartowski/Qwen3.8-27B-GGUF', 20923877088, 874086400] },
+    Q6_K: { counted: ['unsloth/Qwen3.8-27B-GGUF', 21980441504, 1042944000], largest: ['bartowski/Qwen3.8-27B-GGUF', 23860565728, 1042944000] },
+    Q8_0: { counted: ['unsloth/Qwen3.8-27B-GGUF', 29047086048, 1350860800] },
+    FP16: { counted: ['unsloth/Qwen3.8-27B-GGUF', 54657735616, 2542796800] },
+  },
+  'Qwen 3.8 2.4T-A95B': {
+    Q4_K_M: { counted: ['DevQuasar/Qwen.Qwen3.8-2.4T-A95B-GGUF', 1481448502048, 1144258560] },
+    Q8_0: { counted: ['unsloth/Qwen3.8-2.4T-A95B-GGUF', 2600249563264, 2161377280] },
+    FP16: { counted: ['unsloth/Qwen3.8-2.4T-A95B-GGUF', 4893172677568, 4068474880] },
+  },
+  'Laguna XS 2.1': {
+    Q4_K_M: { counted: ['poolside/Laguna-XS-2.1-GGUF', 20274300032, 115605504], smallest: ['ggml-org/Laguna-XS-2.1-GGUF', 19563570240, 115605504] },
+    Q5_K_M: { counted: ['bartowski/Laguna-XS-2.1-GGUF', 24005035392, 141295616] },
+    Q6_K: { counted: ['bartowski/Laguna-XS-2.1-GGUF', 29036854144, 168591360], smallest: ['lmstudio-community/Laguna-XS-2.1-GGUF', 27502729760, 168591360] },
+    Q8_0: { counted: ['bartowski/Laguna-XS-2.1-GGUF', 35597116800, 218365952] },
+    FP16: { counted: ['poolside/Laguna-XS-2.1-GGUF', 66930226304, 411041792] },
+  },
+  'Laguna S 2.1': {
+    Q4_K_M: { counted: ['bartowski/Laguna-S-2.1-GGUF', 71759147168, 173408256], largest: ['poolside/Laguna-S-2.1-GGUF', 96031829760, 327548928], smallest: ['ggml-org/Laguna-S-2.1-GGUF', 67661639264, 173408256] },
+    Q5_K_M: { counted: ['bartowski/Laguna-S-2.1-GGUF', 83984761120, 211943424], largest: ['unsloth/Laguna-S-2.1-GGUF', 87859229344, 327548928] },
+    Q6_K: { counted: ['bartowski/Laguna-S-2.1-GGUF', 101678758400, 252887040], smallest: ['lmstudio-community/Laguna-S-2.1-GGUF', 96559847584, 252887040] },
+    Q8_0: { counted: ['bartowski/Laguna-S-2.1-GGUF', 125022859392, 327548928] },
+    FP16: { counted: ['bartowski/Laguna-S-2.1-GGUF', 235202259456, 616562688] },
+  },
+  'Spark-X2.5-4B': {
+    Q4_K_M: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 2600223552] },
+    Q5_K_M: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 2977895232] },
+    Q6_K: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 3379171392] },
+    Q8_0: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 4375020352] },
+    FP16: { counted: ['mradermacher/Spark-X2.5-4B-GGUF', 8229920480] },
+  },
+  'Granite-4.2-30B': {
+    Q4_K_M: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 17721455328, 231211008] },
+    Q5_K_M: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 20775957216, 282591232] },
+    Q6_K: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 24021365472, 337182720] },
+    Q8_0: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 31111705312, 436731904] },
+    FP16: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 58558182336, 822083584] },
+  },
+  'GLM-5.3': {
+    Q4_K_M: { counted: ['DevQuasar/zai-org.GLM-5.3-GGUF', 454552370496, 535265280] },
+    Q5_K_M: { counted: ['DevQuasar/zai-org.GLM-5.3-GGUF', 533973057824, 654213120] },
+    Q6_K: { counted: ['DevQuasar/zai-org.GLM-5.3-GGUF', 618479852832, 780595200] },
+    Q8_0: { counted: ['unsloth/GLM-5.3-GGUF', 801357677216, 1011056640] },
+    FP16: { counted: ['unsloth/GLM-5.3-GGUF', 1507988027936, 1903165440] },
+  },
+  'MiniCPM5-2B': {
+    Q4_K_M: { counted: ['Xylolabs/MiniCPM5-2B-GGUF', 1561284512, 150405120], largest: ['bartowski/MiniCPM5-2B-GGUF', 1615826144, 150405120] },
+    Q5_K_M: { counted: ['Xylolabs/MiniCPM5-2B-GGUF', 1808043936, 183828480], largest: ['bartowski/MiniCPM5-2B-GGUF', 1920175328, 183828480] },
+    Q6_K: { counted: ['Xylolabs/MiniCPM5-2B-GGUF', 2070183840, 219340800] },
+    Q8_0: { counted: ['Xylolabs/MiniCPM5-2B-GGUF', 2679709600, 284098560] },
+    FP16: { counted: ['bartowski/MiniCPM5-2B-GGUF', 5039008704, 534773760] },
+  },
+  'Nex-N2.5-mini': {
+    Q4_K_M: { counted: ['mradermacher/Nex-N2.5-mini-i1-GGUF', 21166758304, 286064640], largest: ['bartowski/nex-agi_Nex-N2.5-mini-GGUF', 22318512256, 540344320] },
+    Q5_K_M: { counted: ['mradermacher/Nex-N2.5-mini-i1-GGUF', 24729131424, 349634560], largest: ['bartowski/nex-agi_Nex-N2.5-mini-GGUF', 26984675456, 540344320] },
+    Q6_K: { counted: ['mradermacher/Nex-N2.5-mini-i1-GGUF', 28514152864, 417177600], largest: ['bartowski/nex-agi_Nex-N2.5-mini-GGUF', 29373331584, 540344320] },
+    Q8_0: { counted: ['bartowski/nex-agi_Nex-N2.5-mini-GGUF', 36914690176, 540344320] },
+    FP16: { counted: ['bartowski/nex-agi_Nex-N2.5-mini-GGUF', 69376636960, 1017118720] },
+  },
+  'Nex-N2.5-Pro': {
+    Q4_K_M: { counted: ['bartowski/Nex-N2.5-Pro-GGUF', 250834941920, 1080688640] },
+    Q5_K_M: { counted: ['bartowski/Nex-N2.5-Pro-GGUF', 305612552288, 1080688640] },
+    Q6_K: { counted: ['bartowski/Nex-N2.5-Pro-GGUF', 349803739360, 1080688640] },
+    Q8_0: { counted: ['bartowski/Nex-N2.5-Pro-GGUF', 421576669344, 1080688640] },
+  },
+  'Muse Spark Open': {
+    Q4_K_M: { counted: ['Interchained/Muse-Spark-Open-816B-A42B-GGUF', 499590707040, 931037184] },
+    Q5_K_M: { counted: ['Interchained/Muse-Spark-Open-816B-A42B-GGUF', 584688219840, 1137934336] },
+    Q6_K: { counted: ['xCloudinfo/Muse-Spark-Open-816B-A42B-xCloud-GGUF', 675104356704, 1357762560] },
+    Q8_0: { counted: ['xCloudinfo/Muse-Spark-Open-816B-A42B-xCloud-GGUF', 871648221920, 1758625792] },
+    FP16: { counted: ['Interchained/Muse-Spark-Open-816B-A42B-GGUF', 1640264558624, 3310354432] },
+  },
+  'Spark-X2.6-4B': {
+    Q4_K_M: { counted: ['XHToken/Spark-X2.6-4B-GGUF', 3543441312, 671088640], smallest: ['mradermacher/Spark-X2.6-4B-GGUF', 2600225568] },
+    Q5_K_M: { counted: ['Xylolabs/Spark-X2.6-4B-GGUF', 2977896960], largest: ['bartowski/Spark-X2.6-4B-GGUF', 3164766848] },
+    Q6_K: { counted: ['Xylolabs/Spark-X2.6-4B-GGUF', 3379173120], largest: ['bartowski/Spark-X2.6-4B-GGUF', 3611148928] },
+    Q8_0: { counted: ['XHToken/Spark-X2.6-4B-GGUF', 4375021824] },
+    FP16: { counted: ['bartowski/Spark-X2.6-4B-GGUF', 8229921120] },
+  },
+  'Aion-1.0-Instruct-2.3B': {
+    Q4_K_M: { counted: ['Xylolabs/Aion-1.0-Instruct-2.3B-GGUF', 1573133888], smallest: ['mradermacher/Aion-1.0-Instruct-2.3B-GGUF', 1469901152] },
+    Q5_K_M: { counted: ['Xylolabs/Aion-1.0-Instruct-2.3B-GGUF', 1766478112], smallest: ['mradermacher/Aion-1.0-Instruct-2.3B-GGUF', 1671752032] },
+    Q6_K: { counted: ['Xylolabs/Aion-1.0-Instruct-2.3B-GGUF', 2028425504], smallest: ['mradermacher/Aion-1.0-Instruct-2.3B-GGUF', 1886218592] },
+    Q8_0: { counted: ['Xylolabs/Aion-1.0-Instruct-2.3B-GGUF', 2440508736] },
+    FP16: { counted: ['AtomicChat/Aion-1.0-Instruct-2.3B-GGUF', 4586171872] },
+  },
+  'Mellum2.1-12B-A2.5B-Thinking': {
+    Q4_K_M: { counted: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF', 8071295264, 127401984], largest: ['bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF', 8819358432, 240648192] },
+    Q5_K_M: { counted: ['bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF', 9969220320, 240648192] },
+    Q6_K: { counted: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF', 10879834400, 185794560], largest: ['bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF', 11453512416, 240648192] },
+    Q8_0: { counted: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF', 12925417760, 240648192] },
+    FP16: { counted: ['JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF', 24311970080, 452984832] },
+  },
+  'Flint': {
+    Q4_K_M: { counted: ['lmstudio-community/flint-GGUF', 24166841184, 172965888], largest: ['bartowski/RecursiveSI_flint-GGUF', 25346651360, 326713344], smallest: ['ggml-org/Flint-GGUF', 23387911136, 326713344] },
+    Q5_K_M: { counted: ['bartowski/RecursiveSI_flint-GGUF', 30809732320, 326713344] },
+    Q6_K: { counted: ['lmstudio-community/flint-GGUF', 32720880480, 252241920], largest: ['bartowski/RecursiveSI_flint-GGUF', 35199071456, 326713344] },
+    Q8_0: { counted: ['unsloth/flint-GGUF', 42301076928, 326713344] },
+    FP16: { counted: ['unsloth/flint-GGUF', 79576479200, 614989824] },
+  },
+  'Sarvam-105B-1711-BF16': {
+    Q4_K_M: { counted: ['Do0rMaMu/sarvam-105b-1711-GGUF', 64210459616, 603979776] },
+    Q5_K_M: { counted: ['Do0rMaMu/sarvam-105b-1711-GGUF', 75282373568, 738197504] },
+    Q6_K: { counted: ['Do0rMaMu/sarvam-105b-1711-GGUF', 87079312096, 880803840] },
+    Q8_0: { counted: ['Do0rMaMu/sarvam-105b-1711-GGUF', 112722369408, 1140850688] },
+  },
+  'Qwen4-35B-A3B': {
+    Q4_K_M: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 35184587040, 349634560, 11520258048], largest: ['bartowski/Qwen4-35B-A3B-GGUF', 37308182816, 540344320, 14080315392], smallest: ['ggml-org/Qwen4-35B-A3B-GGUF', 32897838496, 540344320, 11520258048] },
+    Q5_K_M: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 42378167072, 349634560, 15360344064], smallest: ['mradermacher/Qwen4-35B-A3B-GGUF', 41019016960, 349634560, 15360344064] },
+    Q6_K: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 50947469600, 417177600, 21760487424], largest: ['bartowski/Qwen4-35B-A3B-GGUF', 53339214112, 540344320, 21760487424] },
+    Q8_0: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 59993231392, 540344320, 21760487424] },
+    FP16: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 112810988000, 1017118720, 40960917504] },
+  },
+  'Muse-Glimmer-1.5-30B': {
+    Q4_K_M: { counted: ['AtomicChat/Muse-Glimmer-1.5-30B-GGUF', 16935315776, 756467712], largest: ['ggml-org/Muse-Glimmer-1.5-30B-GGUF', 19246235712, 1428883456] },
+    Q5_K_M: { counted: ['unsloth/Muse-Glimmer-1.5-30B-GGUF', 19194299168, 1103182080], largest: ['bartowski/Muse-Glimmer-1.5-30B-GGUF', 20105595520, 924571648] },
+    Q6_K: { counted: ['AtomicChat/Muse-Glimmer-1.5-30B-GGUF', 22867239488, 1103182080] },
+    Q8_0: { counted: ['unsloth/Muse-Glimmer-1.5-30B-GGUF', 29612982336, 1428883456] },
+    FP16: { counted: ['unsloth/Muse-Glimmer-1.5-30B-GGUF', 55725521120, 2689662976] },
+  },
+  'MiniCPM5-15B-A2.5B': {
+    Q4_K_M: { counted: ['openbmb/MiniCPM5-15B-A2.5B-GGUF', 9115883936, 150405120], largest: ['bartowski/MiniCPM5-15B-A2.5B-GGUF', 9775936800, 284098560] },
+    Q5_K_M: { counted: ['bartowski/MiniCPM5-15B-A2.5B-GGUF', 11634537760, 284098560], smallest: ['mradermacher/MiniCPM5-15B-A2.5B-GGUF', 10679309792, 183828480] },
+    Q6_K: { counted: ['bartowski/MiniCPM5-15B-A2.5B-GGUF', 13330609440, 284098560], smallest: ['mradermacher/MiniCPM5-15B-A2.5B-GGUF', 12340450784, 219340800] },
+    Q8_0: { counted: ['openbmb/MiniCPM5-15B-A2.5B-GGUF', 15971711008, 284098560] },
+    FP16: { counted: ['openbmb/MiniCPM5-15B-A2.5B-GGUF', 30028199968, 534773760] },
+  },
+  'Nanbeige4.3-3B': {
+    Q4_K_M: { counted: ['Nanbeige/Nanbeige4.3-3B-GGUF', 2793675360, 418682880], smallest: ['mradermacher/Nanbeige4.3-3B-GGUF', 2574808512, 287096832] },
+    Q5_K_M: { counted: ['ngquocvinh/Nanbeige4.3-3B-GGUF', 2986996640, 350896128] },
+    Q6_K: { counted: ['Nanbeige/Nanbeige4.3-3B-GGUF', 3722832480, 542294016], smallest: ['mradermacher/Nanbeige4.3-3B-GGUF', 3424947648, 418682880] },
+    Q8_0: { counted: ['Nanbeige/Nanbeige4.3-3B-GGUF', 4434786912, 542294016] },
+    FP16: { counted: ['Nanbeige/Nanbeige4.3-3B-GGUF', 8343845472, 1020788736] },
+  },
+  'Flint v1.1': {
+    Q4_K_M: { counted: ['ggml-org/Flint-v1.1-GGUF', 23387911136, 326713344], largest: ['bartowski/flint-v1.1-GGUF', 25346651424, 326713344] },
+    Q5_K_M: { counted: ['bartowski/flint-v1.1-GGUF', 30809732384, 326713344], smallest: ['mradermacher/flint-v1.1-GGUF', 28314254816, 211402752] },
+    Q6_K: { counted: ['bartowski/flint-v1.1-GGUF', 35199071520, 326713344], smallest: ['lmstudio-community/flint-v1.1-GGUF', 32720880512, 252241920] },
+    Q8_0: { counted: ['ggml-org/Flint-v1.1-GGUF', 42350359520, 326713344] },
+    FP16: { counted: ['ggml-org/Flint-v1.1-GGUF', 79625761760, 614989824] },
+  },
+  'Nemotron-Cascade-3-30B-A3B': {
+    Q4_K_M: { counted: ['bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF', 24725747968, 242221056] },
+    Q5_K_M: { counted: ['bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF', 26212523776, 264241152] },
+    Q6_K: { counted: ['bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF', 33553505536, 374341632] },
+    Q8_0: { counted: ['bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF', 33585503488, 374341632] },
+    FP16: { counted: ['bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF', 63181512416, 704643072] },
+  },
+  'GLM-5.4': {
+    Q4_K_M: { counted: ['Xylolabs/GLM-5.4-GGUF', 427591451488, 780595200] },
+    Q5_K_M: { counted: ['xCloudinfo/GLM-5.4-xCloud-GGUF', 524977304064, 654213120] },
+    Q6_K: { counted: ['DevQuasar/zai-org.GLM-5.4-GGUF', 610308763744, 780595200] },
+    Q8_0: { counted: ['xCloudinfo/GLM-5.4-xCloud-GGUF', 790197674816, 1011056640] },
+  },
+  'Hy4.1-flash': {
+    Q4_K_M: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 133453292576, 394395648, 35640346464], smallest: ['bartowski/Hy4.1-flash-GGUF', 136305479232, 394395648, 43560423456] },
+    Q5_K_M: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 149005771808, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 158932292288, 394395648, 47520461952] },
+    Q6_K: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 165530280992, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 204467808544, 394395648, 67320654432] },
+    Q8_0: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 201514263360, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 232819431584, 394395648, 67320654432] },
+    FP16: { counted: ['Serveurperso/Hy4.1-flash-GGUF', 438772951168, 742391808, 126721231872] },
+  },
+  'Inkling 2 Mini': {
+    Q4_K_M: { counted: ['unsloth/Inkling-2-Mini-GGUF', 16610544608, 492106752], largest: ['bartowski/Inkling-2-Mini-GGUF', 18658096192, 492106752] },
+    Q5_K_M: { counted: ['AtomicChat/Inkling-2-Mini-GGUF', 19813537920, 318422016], largest: ['bartowski/Inkling-2-Mini-GGUF', 21216752704, 492106752] },
+    Q6_K: { counted: ['lmstudio-community/Inkling-2-Mini-GGUF', 23489840992, 379935360], largest: ['bartowski/Inkling-2-Mini-GGUF', 24699073600, 492106752] },
+    Q8_0: { counted: ['ggml-org/Inkling-2-Mini-GGUF', 27820099264, 492106752] },
+    FP16: { counted: ['ggml-org/Inkling-2-Mini-GGUF', 52226509504, 926318592] },
+  },
+  'NemoChonk Nano 95B': {
+    Q4_K_M: { counted: ['ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF', 53382640032, 855638016], largest: ['AtomicChat/NemoChonk-Nano-95B-A7B-GGUF', 59052890624, 452984832] },
+    Q5_K_M: { counted: ['ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF', 53382640032, 855638016] },
+    Q6_K: { counted: ['ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF', 53382640032, 855638016] },
+    Q8_0: { counted: ['ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF', 53382640032, 855638016] },
+    FP16: { counted: ['lmstudio-community/NemoChonk-Nano-95B-A7B-Preview-GGUF', 59897403808, 1610612736] },
+  },
+  'Qwen3.8-Flash-Next': {
+    Q4_K_M: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 119599030080, 357580800, 35200168960] },
+    Q5_K_M: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 134668639040, 437043200, 38400184320] },
+    Q6_K: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 168113805248, 521472000, 54400261120] },
+    Q8_0: { counted: ['unsloth/Qwen3.8-Flash-Next-GGUF', 188225033248, 675430400, 54400261120] },
+    FP16: { counted: ['unsloth/Qwen3.8-Flash-Next-GGUF', 354029930496, 1271398400, 102400491520] },
+  },
+  'GLM-5.3-Flash': {
+    Q4_K_M: { counted: ['bartowski/GLM-5.3-Flash-BF16-GGUF', 200828233184, 674037760] },
+    Q5_K_M: { counted: ['bartowski/GLM-5.3-Flash-BF16-GGUF', 243691923040, 674037760] },
+    Q6_K: { counted: ['bartowski/GLM-5.3-Flash-BF16-GGUF', 281044297408, 674037760] },
+    Q8_0: { counted: ['unsloth/GLM-5.3-Flash-GGUF', 340981966208, 674037760] },
+    FP16: { counted: ['unsloth/GLM-5.3-Flash-GGUF', 641641064288, 1268776960] },
+  },
+};
+// 전문가 층을 RAM에 나눠 둘 때 쓰는 크기(뜻은 아래 simulateOffload 앞의 설명) — 같은 스크립트가 읽어 둔 머리글(test/fixtures/gguf-expert-layers-2026-12-31.json)에서 만든다.
+const PUBLIC_GGUF_RAM_SPLIT = {
+  'GLM-4.7-Flash': {
+    Q4_K_M: { counted: [1364042080, 165150720, 178421760, [391643136, 4, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 7]], largest: [1448117408, 165150720, 178421760, [391643136, 2, 339738624, 1, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 1, 391643136, 26]] },
+    Q5_K_M: { counted: [1501667680, 165150720, 218071040, [441974784, 4, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 1, 415236096, 2, 441974784, 7]] },
+    Q6_K: { counted: [1642101088, 165150720, 260198400, [495452160, 46]] },
+    Q8_0: { counted: [1986269536, 213909504, 337018880, [641728512, 46]] },
+    FP16: { counted: [3708309824, 402653184, 634388480, [1207959552, 46]] },
+  },
+  'GLM-5.2': {
+    Q4_K_M: { counted: [19807202656, 2642411520, 1011056640, [5838471168, 72, 6266290176, 3]] },
+    Q5_K_M: { counted: [20037664288, 3422552064, 1011056640, [7071596544, 72, 7851737088, 3]] },
+    Q6_K: { counted: [20037664544, 3422552064, 1011056640, [7927234560, 72, 8707375104, 3]] },
+    Q8_0: { counted: [20004745024, 3422552064, 1011056640, [10267656192, 75]] },
+    FP16: { counted: [37206042336, 6442450944, 1903165440, [19327352832, 75]] },
+  },
+  'gpt-oss-20b': {
+    Q4_K_M: { counted: [1315349664, 141004800, 615329280, [424120320, 24]], largest: [2456268256, 141004800, 1158266880, [424120320, 24]] },
+    Q5_K_M: { counted: [1315349664, 141004800, 615329280, [424120320, 24]], largest: [2456268256, 141004800, 1158266880, [424120320, 24]] },
+    Q6_K: { counted: [1315349664, 141004800, 615329280, [424120320, 24]], largest: [2456268256, 141004800, 1158266880, [424120320, 24]] },
+    Q8_0: { counted: [1315349664, 141004800, 615329280, [424120320, 24]], largest: [2456268256, 141004800, 1158266880, [424120320, 24]] },
+    FP16: { counted: [2455484608, 141004800, 1158266880, [424120320, 24]] },
+  },
+  'gpt-oss-120b': {
+    Q4_K_M: { counted: [1698690848, 564019200, 615329280, [1696481280, 36]], largest: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
+    Q5_K_M: { counted: [1698690848, 564019200, 615329280, [1696481280, 36]], largest: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
+    Q6_K: { counted: [1698690848, 564019200, 615329280, [1696481280, 36]], largest: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
+    Q8_0: { counted: [1698690848, 564019200, 615329280, [1696481280, 36]], largest: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
+    FP16: { counted: [3137424768, 564019200, 1158266880, [1696481280, 36]] },
+  },
+  'Qwen 3.6 35B-A3B': {
+    Q4_K_M: { counted: [2067978528, 220200960, 540344320, [486539264, 34, 522190848, 1, 486539264, 3, 522190848, 2]] },
+    Q5_K_M: { counted: [2191145248, 285212672, 540344320, [589299712, 34, 654311424, 1, 589299712, 3, 654311424, 2]] },
+    Q6_K: { counted: [2191145248, 285212672, 540344320, [660602880, 34, 725614592, 1, 660602880, 3, 725614592, 2]], largest: [1950144128, 285212672, 417177600, [725614592, 5, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 6]] },
+    Q8_0: { counted: [2179594528, 285212672, 540344320, [855638016, 40]] },
+    FP16: { counted: [4013701664, 536870912, 1017118720, [1610612736, 40]] },
+  },
+  'Qwen-AgentWorld-35B-A3B': {
+    Q4_K_M: { counted: [2025659648, 220200960, 540344320, [486539264, 34, 522190848, 1, 486539264, 3, 522190848, 2]] },
+    Q5_K_M: { counted: [2148826368, 285212672, 540344320, [589299712, 34, 654311424, 1, 589299712, 3, 654311424, 2]] },
+    Q6_K: { counted: [2148826368, 285212672, 540344320, [660602880, 34, 725614592, 1, 660602880, 3, 725614592, 2]] },
+    Q8_0: { counted: [2137275648, 285212672, 540344320, [855638016, 40]] },
+    FP16: { counted: [3935010304, 536870912, 1017118720, [1610612736, 40]] },
+  },
+  'Gemma 4 26b A4B': {
+    Q4_K_M: { counted: [2594487008, 285474816, 784334848, [475791872, 29, 555090432, 1]] },
+    Q5_K_M: { counted: [2594487008, 348913664, 784334848, [618529280, 30]] },
+    Q6_K: { counted: [2594487008, 416317440, 784334848, [685933056, 30]] },
+    Q8_0: { counted: [2594487008, 539230208, 784334848, [808845824, 30]] },
+    FP16: { counted: [4829151904, 1015021568, 1476395008, [1522532864, 30]] },
+  },
+  'Hy3': {
+    Q4_K_M: { counted: [8837802240, 990904320, 278396928, [2349858816, 9, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2349858816, 1, 2038431744, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 1, 2340421632, 2, 2651848704, 2, 2972712960, 8, 2651848704, 1]] },
+    Q5_K_M: { counted: [8837802208, 1283457024, 340262912, [2651848704, 9, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 1, 2651848704, 1, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 1, 2812280832, 2, 2972712960, 2, 3557818368, 8, 2972712960, 1]] },
+    Q6_K: { counted: [10586749120, 1283457024, 405995520, [3265265664, 10, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 1, 2972712960, 2, 3265265664, 10]] },
+    Q8_0: { counted: [12947192224, 1283457024, 525860864, [3850371072, 79]] },
+  },
+  'Qwen 3.8 2.4T-A95B': {
+    Q4_K_M: { counted: [30350127904, 7046430720, 1144258560, [16710107136, 11, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 2, 16710107136, 1, 14495514624, 1, 16710107136, 11]] },
+    Q8_0: { counted: [51709450368, 9126805504, 2161377280, [27380416512, 92]] },
+    FP16: { counted: [95920700352, 17179869184, 4068474880, [51539607552, 92]] },
+  },
+  'Laguna XS 2.1': {
+    Q4_K_M: { counted: [1177371776, 220200960, 115605504, [522190848, 4, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
+    Q5_K_M: { counted: [1594082688, 220200960, 141295616, [589299712, 4, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 6]] },
+    Q6_K: { counted: [1869527936, 285212672, 168591360, [725614592, 4, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 1, 660602880, 2, 725614592, 6]] },
+    Q8_0: { counted: [2008868224, 285212672, 218365952, [855638016, 39]] },
+    FP16: { counted: [3705287808, 536870912, 411041792, [1610612736, 39]] },
+  },
+  'Laguna S 2.1': {
+    Q4_K_M: { counted: [2939662496, 660602880, 173408256, [1566572544, 5, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 1, 1358954496, 2, 1566572544, 7]], largest: [4050349824, 1610612736, 327548928, [1358954496, 39, 4831838208, 8]] },
+    Q5_K_M: { counted: [3248472352, 660602880, 211943424, [1767899136, 5, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 1, 1660944384, 2, 1767899136, 7]], largest: [4050350752, 855638016, 327548928, [1767899136, 45, 1962934272, 2]] },
+    Q6_K: { counted: [3795057152, 855638016, 252887040, [2176843776, 5, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 1, 1981808640, 2, 2176843776, 7]] },
+    Q8_0: { counted: [4050350208, 855638016, 327548928, [2566914048, 47]] },
+    FP16: { counted: [7489300992, 1610612736, 616562688, [4831838208, 47]] },
+  },
+  'GLM-5.3': {
+    Q4_K_M: { counted: [10997939520, 2642411520, 535265280, [6266290176, 6, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 1, 5435817984, 2, 6266290176, 10]] },
+    Q5_K_M: { counted: [12990267680, 2642411520, 654213120, [7071596544, 6, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 10]] },
+    Q6_K: { counted: [15229431072, 2642411520, 780595200, [7927234560, 75]] },
+    Q8_0: { counted: [20004749984, 3422552064, 1011056640, [10267656192, 75]] },
+    FP16: { counted: [37206047264, 6442450944, 1903165440, [19327352832, 75]] },
+  },
+  'Nex-N2.5-mini': {
+    Q4_K_M: { counted: [1377180064, 220200960, 286064640, [522190848, 5, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]], largest: [2148825216, 285212672, 540344320, [591396864, 1, 555745280, 2, 591396864, 1, 555745280, 2, 522190848, 1, 591396864, 1, 522190848, 2, 452984832, 21, 522190848, 1, 452984832, 3, 522190848, 1, 452984832, 3, 790626304, 1]] },
+    Q5_K_M: { counted: [1520540064, 220200960, 349634560, [589299712, 5, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 1, 553648128, 2, 589299712, 6]], largest: [2148825216, 285212672, 540344320, [754974720, 5, 689963008, 1, 654311424, 1, 754974720, 1, 654311424, 2, 553648128, 21, 654311424, 1, 553648128, 3, 654311424, 1, 553648128, 3, 855638016, 1]] },
+    Q6_K: { counted: [1672860064, 220200960, 417177600, [660602880, 40]], largest: [2148825216, 285212672, 540344320, [725614592, 1, 660602880, 38, 855638016, 1]] },
+    Q8_0: { counted: [2148825216, 285212672, 540344320, [855638016, 40]] },
+    FP16: { counted: [3935008800, 536870912, 1017118720, [1610612736, 40]] },
+  },
+  'Nex-N2.5-Pro': {
+    Q4_K_M: { counted: [9789732832, 2281701376, 1080688640, [5251268608, 1, 4731174912, 2, 5251268608, 1, 4731174912, 11, 3623878656, 32, 4177526784, 1, 3623878656, 3, 4177526784, 1, 3623878656, 3, 4177526784, 1, 3623878656, 3, 6845104128, 1]] },
+    Q5_K_M: { counted: [9789732960, 2281701376, 1080688640, [6039797760, 15, 4429185024, 32, 5234491392, 1, 4429185024, 3, 5234491392, 1, 4429185024, 3, 5234491392, 1, 4429185024, 3, 6845104128, 1]] },
+    Q6_K: { counted: [9789733088, 2281701376, 1080688640, [6325010432, 15, 5284823040, 30, 5804916736, 8, 5284823040, 2, 5804916736, 1, 5284823040, 3, 6845104128, 1]] },
+    Q8_0: { counted: [9789733024, 2281701376, 1080688640, [6845104128, 60]] },
+  },
+  'DeepSeek-V4-Pro': {
+    Q4_K_M: { counted: [14548282304, 0, 521256960, []] },
+  },
+  'Muse Spark Open': {
+    Q4_K_M: { counted: [16079828832, 3523215360, 931037184, [8355053568, 7, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 1, 7247757312, 2, 8355053568, 8]] },
+    Q5_K_M: { counted: [17218582208, 3523215360, 1137934336, [9428795392, 7, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 1, 8858370048, 2, 9428795392, 8]] },
+    Q6_K: { counted: [18428537184, 3523215360, 1357762560, [10569646080, 62]] },
+    Q8_0: { counted: [21096684256, 4563402752, 1758625792, [13690208256, 62]] },
+    FP16: { counted: [39226370080, 8589934592, 3310354432, [25769803776, 62]] },
+  },
+  'Mellum2.1-12B-A2.5B-Thinking': {
+    Q4_K_M: { counted: [545141024, 140378112, 127401984, [289013760, 3, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 5]], largest: [893008608, 140378112, 240648192, [289013760, 1, 323076096, 2, 273530880, 2, 323076096, 1, 255983616, 1, 239468544, 1, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 1, 239468544, 2, 289013760, 4, 389136384, 1]] },
+    Q5_K_M: { counted: [893008608, 140378112, 240648192, [322043904, 1, 371589120, 2, 330301440, 2, 371589120, 1, 330301440, 1, 280756224, 1, 322043904, 1, 280756224, 2, 322043904, 1, 280756224, 2, 322043904, 1, 280756224, 2, 322043904, 1, 280756224, 2, 322043904, 1, 280756224, 2, 322043904, 4, 421134336, 1]] },
+    Q6_K: { counted: [694163744, 140378112, 185794560, [357138432, 28]], largest: [893008608, 140378112, 240648192, [389136384, 7, 357138432, 14, 389136384, 1, 357138432, 5, 421134336, 1]] },
+    Q8_0: { counted: [893008160, 140378112, 240648192, [421134336, 28]] },
+    FP16: { counted: [1662728480, 264241152, 452984832, [792723456, 28]] },
+  },
+  'Flint': {
+    Q4_K_M: { counted: [1111849824, 220200960, 172965888, [522190848, 4, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 8]], largest: [1808659680, 285212672, 326713344, [591396864, 10, 452984832, 24, 486539264, 4, 452984832, 8, 855638016, 1]] },
+    Q5_K_M: { counted: [1808659680, 285212672, 326713344, [754974720, 10, 553648128, 24, 654311424, 3, 589299712, 1, 553648128, 8, 855638016, 1]] },
+    Q6_K: { counted: [1420303200, 220200960, 252241920, [660602880, 47]], largest: [1808659680, 285212672, 326713344, [790626304, 10, 660602880, 24, 725614592, 8, 660602880, 4, 855638016, 1]] },
+    Q8_0: { counted: [1759376832, 285212672, 326713344, [855638016, 47]] },
+    FP16: { counted: [3262690784, 536870912, 614989824, [1610612736, 47]] },
+  },
+  'Sarvam-105B-1711-BF16': {
+    Q4_K_M: { counted: [3283999712, 880803840, 603979776, [2088763392, 3, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 1, 1811939328, 2, 2088763392, 5]] },
+    Q5_K_M: { counted: [3752713152, 880803840, 738197504, [2357198848, 3, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 1, 2214592512, 2, 2357198848, 5]] },
+    Q6_K: { counted: [4283751136, 880803840, 880803840, [2642411520, 31]] },
+    Q8_0: { counted: [5482404736, 1140850688, 1140850688, [3422552064, 31]] },
+  },
+  'Qwen4-35B-A3B': {
+    Q4_K_M: { counted: [2611609888, 220200960, 349634560, [469762048, 8, 486539264, 24, 589299712, 8]], largest: [2601001248, 285212672, 540344320, [591396864, 4, 522190848, 3, 591396864, 1, 522190848, 2, 452984832, 21, 522190848, 1, 452984832, 3, 522190848, 1, 452984832, 3, 790626304, 1]] },
+    Q5_K_M: { counted: [2435597088, 220200960, 349634560, [589299712, 40]] },
+    Q6_K: { counted: [2630902048, 285212672, 417177600, [589299712, 16, 660602880, 24]], largest: [2601001248, 285212672, 540344320, [790626304, 9, 725614592, 1, 660602880, 21, 725614592, 1, 660602880, 3, 725614592, 1, 660602880, 3, 855638016, 1]] },
+    Q8_0: { counted: [2611240992, 285212672, 540344320, [855638016, 40]] },
+    FP16: { counted: [4797829600, 536870912, 1017118720, [1610612736, 40]] },
+  },
+  'MiniCPM5-15B-A2.5B': {
+    Q4_K_M: { counted: [759060896, 137625600, 150405120, [326369280, 2, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 1, 283115520, 2, 326369280, 5]], largest: [1248720160, 178257920, 284098560, [369623040, 2, 347340800, 2, 326369280, 2, 283115520, 20, 494141440, 1]] },
+    Q5_K_M: { counted: [1248720160, 178257920, 284098560, [471859200, 2, 431226880, 3, 408944640, 1, 346030080, 20, 534773760, 1]] },
+    Q6_K: { counted: [1248720160, 178257920, 284098560, [494141440, 6, 412876800, 14, 453509120, 1, 412876800, 5, 534773760, 1]] },
+    Q8_0: { counted: [1248720928, 178257920, 284098560, [534773760, 27]] },
+    FP16: { counted: [2314336288, 335544320, 534773760, [1006632960, 27]] },
+  },
+  'Flint v1.1': {
+    Q4_K_M: { counted: [1770910688, 150994944, 326713344, [452984832, 47]], largest: [1808659744, 285212672, 326713344, [591396864, 10, 452984832, 24, 486539264, 4, 452984832, 8, 855638016, 1]] },
+    Q5_K_M: { counted: [1808659744, 285212672, 326713344, [754974720, 10, 553648128, 24, 654311424, 3, 589299712, 1, 553648128, 8, 855638016, 1]] },
+    Q6_K: { counted: [1808659744, 285212672, 326713344, [790626304, 10, 660602880, 24, 725614592, 8, 660602880, 4, 855638016, 1]] },
+    Q8_0: { counted: [1808659424, 285212672, 326713344, [855638016, 47]] },
+    FP16: { counted: [3311973344, 536870912, 614989824, [1610612736, 47]] },
+  },
+  'Nemotron-Cascade-3-30B-A3B': {
+    Q4_K_M: { counted: [1654192384, 678494208, 242221056, [1117519872, 2, 878051328, 2, 1117519872, 1, 878051328, 2, 1117519872, 1, 878051328, 2, 1117519872, 1, 878051328, 2, 1117519872, 1, 878051328, 2, 1117519872, 1, 878051328, 2, 1117519872, 4]] },
+    Q5_K_M: { counted: [1722048256, 678494208, 264241152, [1157431296, 2, 957874176, 2, 1157431296, 1, 957874176, 2, 1157431296, 1, 957874176, 2, 1157431296, 1, 957874176, 2, 1157431296, 1, 957874176, 2, 1157431296, 1, 957874176, 2, 1157431296, 4]] },
+    Q6_K: { counted: [1968430336, 678494208, 374341632, [1356988416, 23]] },
+    Q8_0: { counted: [2000428288, 678494208, 374341632, [1356988416, 23]] },
+    FP16: { counted: [3727253216, 1277165568, 704643072, [2554331136, 23]] },
+  },
+  'GLM-5.4': {
+    Q4_K_M: { counted: [19124507488, 1811939328, 780595200, [5435817984, 75]] },
+    Q5_K_M: { counted: [12777386496, 2642411520, 654213120, [7071596544, 10, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2, 7071596544, 1, 6643777536, 2]] },
+    Q6_K: { counted: [14985576544, 2642411520, 780595200, [7927234560, 75]] },
+    Q8_0: { counted: [19112403776, 3422552064, 1011056640, [10267656192, 75]] },
+  },
+  'Hy4.1-flash': {
+    Q4_K_M: { counted: [7614307520, 830472192, 394395648, [1925185536, 3, 1962934272, 1, 2113929216, 22, 2189426688, 1, 2491416576, 10, 2113929216, 4]] },
+    Q5_K_M: { counted: [7614307520, 990904320, 394395648, [2651848704, 4, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 2, 2651848704, 1, 2491416576, 1, 2651848704, 6]], largest: [7265033792, 990904320, 394395648, [2651848704, 7, 2491416576, 33, 2972712960, 1]] },
+    Q6_K: { counted: [7614307520, 990904320, 394395648, [2972712960, 41]], largest: [7265156800, 1283457024, 394395648, [3557818368, 10, 2972712960, 20, 3265265664, 3, 2972712960, 7, 3850371072, 1]] },
+    Q8_0: { counted: [7614307296, 1283457024, 394395648, [3850371072, 41]], largest: [7239167552, 1283457024, 394395648, [3850371072, 41]] },
+    FP16: { counted: [14151277696, 2415919104, 742391808, [7247757312, 41]] },
+  },
+  'Inkling 2 Mini': {
+    Q4_K_M: { counted: [1339787232, 467140608, 492106752, [573309952, 20, 828112896, 4]], largest: [1343619136, 557383680, 492106752, [918355968, 1, 828112896, 2, 700710912, 2, 743178240, 1, 615776256, 2, 743178240, 1, 615776256, 2, 743178240, 1, 615776256, 2, 743178240, 1, 615776256, 2, 743178240, 1, 615776256, 2, 743178240, 4]] },
+    Q5_K_M: { counted: [894426240, 467140608, 318422016, [828112896, 6, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1]], largest: [1343619136, 721944576, 492106752, [1082916864, 2, 918355968, 1, 812187648, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 1, 721944576, 2, 828112896, 4]] },
+    Q6_K: { counted: [1069362400, 557383680, 379935360, [918355968, 24]], largest: [1343619136, 721944576, 492106752, [1082916864, 5, 918355968, 19]] },
+    Q8_0: { counted: [1337987776, 721944576, 492106752, [1082916864, 24]] },
+    FP16: { counted: [2377829056, 1358954496, 926318592, [2038431744, 24]] },
+  },
+  'NemoChonk Nano 95B': {
+    Q4_K_M: { counted: [4611273120, 855638016, 855638016, [1711276032, 28]], largest: [2882771456, 1321205760, 452984832, [2227175424, 2, 1811939328, 1, 2227175424, 1, 1811939328, 2, 2227175424, 1, 1811939328, 1, 2227175424, 1, 1811939328, 4, 2227175424, 1, 1811939328, 1, 2227175424, 1, 1811939328, 2, 2227175424, 1, 1811939328, 1, 2227175424, 1, 1811939328, 4, 2227175424, 3]] },
+    Q5_K_M: { counted: [4611273120, 855638016, 855638016, [1711276032, 28]] },
+    Q6_K: { counted: [4611273120, 855638016, 855638016, [1711276032, 28]] },
+    Q8_0: { counted: [4611273120, 855638016, 855638016, [1711276032, 28]] },
+    FP16: { counted: [8659786144, 855638016, 1610612736, [1711276032, 28]] },
+  },
+  'Qwen3.8-Flash-Next': {
+    Q4_K_M: { counted: [3510643520, 891289600, 357580800, [1835008000, 6, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 1, 1520435200, 2, 1835008000, 7]] },
+    Q5_K_M: { counted: [3976153920, 891289600, 437043200, [2044723200, 6, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 1, 1782579200, 2, 2044723200, 7]] },
+    Q6_K: { counted: [4349883328, 891289600, 521472000, [2267545600, 48]] },
+    Q8_0: { counted: [4803639328, 891289600, 675430400, [2673868800, 48]] },
+    FP16: { counted: [8766130176, 1677721600, 1271398400, [5033164800, 48]] },
+  },
+  'GLM-5.3-Flash': {
+    Q4_K_M: { counted: [9617450464, 1981808640, 674037760, [5322571776, 8, 4076863488, 22, 4699717632, 5, 4378853376, 1, 4699717632, 1, 4378853376, 2, 4076863488, 1, 4699717632, 1, 4076863488, 1]] },
+    Q5_K_M: { counted: [9617450592, 2566914048, 674037760, [6794772480, 8, 4982833152, 22, 5888802816, 1, 5303697408, 1, 5888802816, 1, 5303697408, 3, 5888802816, 1, 5303697408, 2, 4982833152, 1, 5888802816, 1, 4982833152, 1]] },
+    Q6_K: { counted: [9617450688, 2566914048, 674037760, [7115636736, 8, 5945425920, 22, 6530531328, 2, 7115636736, 1, 6530531328, 9]] },
+    Q8_0: { counted: [9176016256, 2566914048, 674037760, [7700742144, 42]] },
+    FP16: { counted: [17065158496, 4831838208, 1268776960, [14495514624, 42]] },
+  },
+};
+for (const m of MODELS) {
+  if (PUBLIC_GGUF[m.name]) m.ggufFiles = PUBLIC_GGUF[m.name];
+  if (PUBLIC_GGUF_RAM_SPLIT[m.name]) m.ggufRamSplit = PUBLIC_GGUF_RAM_SPLIT[m.name];
+}
 
 // 카탈로그 표시 순서(최신·화제순). MODELS 배열은 ?m= 공유링크 때문에 append-only라
 // 배열 순서 == 표시 순서가 더 이상 성립하지 않는다. 이 목록이 표시 순서의 단일 출처다.
@@ -1945,6 +2391,10 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'ple-llamacpp-non-gpu-residency',
     statement: 'GPU weight memory excludes the verified Gemma 4 PLE tensors only because the pinned llama.cpp/GGUF path assigns the per_layer_token_embd input-layer tensor to CPU/host buffers instead of accelerator memory; that host memory is not budgeted here, and a runtime that loads PLE onto the accelerator invalidates this estimate.',
   }),
+  inputTable: Object.freeze({
+    id: 'llamacpp-input-table-in-ram',
+    statement: 'The token table (the input embedding) is not counted on the card: llama.cpp and the programs built on it (Ollama, LM Studio) keep it in system RAM however many layers you put on the card. A runtime that loads it on the card, such as vLLM or ExLlama, needs that much more.',
+  }),
   pleNgram: Object.freeze({
     id: 'ngram-table-llamacpp-non-gpu-residency',
     statement: 'GPU weight memory excludes the n-gram embedding table only because llama.cpp never puts that tensor (per_layer_token_embd) on a graphics card: a table above 4 GiB is read from the GGUF file while the model runs (--lazy-mode auto), so keep the file on a fast SSD. That storage is not budgeted here, and a runtime that loads the table onto the accelerator invalidates this estimate.',
@@ -1959,7 +2409,7 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   }),
   nativeFp4: Object.freeze({
     id: 'native-fp4-expert-weights',
-    statement: 'This release ships its expert weights in FP4 (4-bit E2M1 values plus one E8M0 scale per 32, 4.25 bits — the MXFP4 layout). At any weight precision above 4.25 bits they are counted at that shipped size, because llama.cpp GGUF builds (native MXFP4 type) and MLX MXFP4 builds keep them as released; only the other weights follow the chosen quantization. The weights are never counted below the largest public GGUF file of the chosen tier where those are known (gpt-oss), and otherwise never below the released checkpoint itself. Builds that re-expand the experts to 8 or 16 bits are larger without adding precision and are not what this counts; below 4.25 bits the experts are counted at the chosen precision.',
+    statement: 'This release ships its expert weights in FP4 (4-bit E2M1 values plus one E8M0 scale per 32, 4.25 bits — the MXFP4 layout). At any weight precision above 4.25 bits they are counted at that shipped size, because llama.cpp GGUF builds (native MXFP4 type) and MLX MXFP4 builds keep them as released; only the other weights follow the chosen quantization. Where public GGUF files that keep them are known (gpt-oss, NemoChonk Nano), the weights are the bytes of such a file, named in the answer; where none is known (the DeepSeek-V4 family), they are never counted below the released checkpoint itself. Builds that re-expand the experts to 8 or 16 bits are larger without adding precision and are not what this counts; below 4.25 bits the experts are counted at the chosen precision.',
   }),
   oneChatSlot: Object.freeze({
     id: 'llamacpp-one-chat-slot',
@@ -2071,6 +2521,7 @@ export function structuralAssumptions(model, device, kvBits, bits, ctx) {
   if (pleDeductionApplies(device) && guardedPleParamsB(model)) {
     result.push(model.pleKind === 'ngram' ? STRUCTURAL_ASSUMPTIONS.pleNgram : STRUCTURAL_ASSUMPTIONS.ple);
   }
+  if (inputTableBytes(model, bits, device) > INPUT_TABLE_PREMISE_MIN_GB * 1024 ** 3) result.push(STRUCTURAL_ASSUMPTIONS.inputTable);
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
   if (model.builds?.kind === 'safetensors') result.push(STRUCTURAL_ASSUMPTIONS.safetensorsBuild);
   if (model.builds?.headUnread) result.push(STRUCTURAL_ASSUMPTIONS.fileHeaderUnread);
@@ -2121,47 +2572,35 @@ function nativeFp4ParamsB(model) {
   const p = model.nativeFp4Params;
   return p > 0 && p < model.totalParams && !guardedPleParamsB(model) ? p : 0;
 }
-// 공개 GGUF 하한(ggufFileBytes) — 단계 평균 bpw 공식은 실제 파일보다 작을 수 있다. 같은 이름 단계라도 텐서마다 형식이 다르고
-// (llama-quantize 기본 규칙 + 배포자 설정), 그 몫이 Llama-3.1-8B(GPU_QUANTS 기준 모델)와 다르기 때문이다. 2026-10-23 전수 조사
-// (카탈로그 34개 × 5단계, HF 파일 목록 + GGUF 헤더)에서 공개 파일이 공식보다 1% 넘게 큰 원인은 네 가지였다:
-//  ① 배포자 설정 — ggml-org는 Qwen3.5/3.6 계열의 어텐션·linear 어텐션 텐서를 Q4_K_M에서도 Q8_0으로 두고, bartowski는 어텐션을
-//     Q6_K·Q8_0으로 올리고 MTP 층을 함께 담는다(Qwen3.6-27B Q4_K_M: lmstudio 15.40 · bartowski 16.74 · ggml-org 17.77 GiB).
+// 이름만으로 답할 때의 파일(행의 ggufFiles ← PUBLIC_GGUF). 단계 평균 bpw 공식은 실제 파일과 ±15%까지 다르다 — 같은 이름 단계라도 텐서마다
+// 형식이 다르고(llama-quantize 기본 규칙 + 배포자 설정), 그 몫이 Llama-3.1-8B(GPU_QUANTS 기준 모델)와 다르기 때문이다. 원인은 네 가지다:
+//  ① 배포자 설정 — ggml-org는 Qwen3.6·3.8의 어텐션 텐서를 Q4_K_M에서도 Q8_0으로 두고, bartowski는 어텐션을 Q6_K·Q8_0으로 올린다.
 //     poolside는 Laguna-S Q4_K_M에서 전문가 8층을 BF16으로 둔다(89.4 GiB, 다른 배포자 Q5_K_M 78.2보다 크다).
 //  ② 행 길이가 K-quant 블록 256의 배수가 아닌 텐서는 더 큰 형식으로 대체된다(Q4_K→Q5_0, Q6_K→Q8_0) — Gemma-4-26B-A4B 전문가
 //     down(704), Gemma-3-1B 전체(1152), gpt-oss(2880).
 //  ③ 묶인(tied) 임베딩은 출력 자리라 Q6_K 이상으로 저장된다 — 어휘가 큰 소형 모델(Gemma 262K, Llama-3.2 128K)은 그 몫이 크다.
-//  ④ 묶인 lm_head를 따로 담은 GGUF — Qwen3-0.6B·1.7B는 공식 GGUF만 임베딩 1회이고 bartowski·ggml-org·lmstudio·mradermacher는
-//     output을 따로 담아 26–33% 크다.
-// ①은 아키텍처 config로 예측할 수 없어(같은 파일도 배포자마다 15% 차이) 공식 대신 실제 파일 크기를 하한으로 쓴다.
-// 기준 파일 = 같은 이름 단계(_L·-XL·MTP 전용 제외, unsloth의 UD-<단계>는 2026-12-31부터 포함 — 전문가 모델은 그 이름으로만 올린다)의 unsloth · bartowski · ggml-org · lmstudio-community · mradermacher ·
-// 모델 공식 조직 파일 중 가장 큰 것. 공식보다 1% 넘게 클 때만 행에 넣는다(허용 오차 1% — 넣지 않은 단계의 기준 파일은 공식의
-// 1.01배 이하다, test/gguf-file-floor.test.mjs). 출처(레포@리비전·파일)는 행 주석에 있다.
-// 키는 GPU_QUANTS 단계 이름이고, 그 단계의 bpw와 정확히 같은 요청에만 쓴다(Mac 4·8·16bit는 MLX라 해당 없음).
-// PLE를 host에 두는 경로(디스크리트 GPU)에서는 파일 크기를 쓰지 않는다 — 파일에는 per_layer_token_embd가 들어 있다. 그 텐서를 뺀
-// 상주 몫은 Gemma 4 e2b·e4b에서는 모든 기준 파일이 공식보다 작아 하한이 없고, Qwen4는 공식보다 4–7% 커서 헤더에서 읽은 상주 몫
-// (ggufGpuResidentBytes = 파일 − per_layer_token_embd)을 하한으로 쓴다. 같은 시험이 둘 다 고정한다.
-function ggufTierBytes(model, bits, field) {
-  const q = GPU_QUANTS.find((x) => x.bpw === bits);
-  const published = q && model[field] ? model[field][q.tier] : 0;
-  return Number.isSafeInteger(published) && published > 0 ? published : 0;
+//  ④ 묶인 lm_head를 따로 담은 GGUF — Qwen3-0.6B·1.7B는 공식·unsloth GGUF만 임베딩 1회이고 나머지는 output을 따로 담아 26–33% 크다.
+// ①은 아키텍처 config로 예측할 수 없다 — 그래서 실제 파일의 바이트를 센다. 단계는 GPU_QUANTS의 bpw와 정확히 같은 요청에서만 안다(Mac 4·8·16bit는 MLX라 해당 없음).
+function publicGgufOf(model, bits) {
+  const tier = GPU_QUANTS.find((q) => q.bpw === bits)?.tier;
+  return (tier && model.ggufFiles?.[tier]) || null;
 }
-function ggufFileFloorBytes(model, bits, device) {
-  const onHost = pleDeductionApplies(device) && guardedPleParamsB(model);
-  return ggufTierBytes(model, bits, onHost ? 'ggufGpuResidentBytes' : 'ggufFileBytes');
-}
-// GPU 밖(호스트 메모리)에 놓이는 PLE 크기 — 두 파일 바이트가 다 있으면 그 차이가 텐서의 실제 크기다. 없으면 단계 평균 bpw 근사.
-function pleHostBytes(model, bits, device) {
-  if (!pleDeductionApplies(device)) return 0;
-  const ple = guardedPleParamsB(model);
-  const build = ple && buildOf(model, bits);
+// 낱말 표(per_layer_token_embd)의 바이트 — 붙여넣은 파일에서 읽은 크기. 못 읽었으면 같은 단계의 공개 파일 가운데 가장 작은 표, 그것도 모르면 0(전부 카드에 올린 것으로 센다).
+function lookupTableBytes(model, bits) {
+  const build = buildOf(model, bits);
   if (build?.tableBytes < build?.bytes) return build.tableBytes;
-  const file = ggufTierBytes(model, bits, 'ggufFileBytes');
-  const resident = ggufTierBytes(model, bits, 'ggufGpuResidentBytes');
-  return ple && file > resident && resident ? file - resident : ple * 1e9 * (bits / 8);
+  const files = publicGgufOf(model, bits);
+  const tables = Object.values((model.builds ? files : files && { counted: files.counted }) || {}).map((f) => f[3]).filter(Boolean);
+  return tables.length ? Math.min(...tables) : 0;
+}
+// GPU 밖(호스트 메모리)에 놓이는 낱말 표의 크기 — 파일을 모르는 단계는 단계 평균 bpw 근사.
+function pleHostBytes(model, bits, device) {
+  const ple = pleDeductionApplies(device) ? guardedPleParamsB(model) : 0;
+  return ple ? lookupTableBytes(model, bits) || ple * 1e9 * (bits / 8) : 0;
 }
 // FP4 할인을 쓰는 단계의 하한 — 위 공식은 비전문가 몫을 단계 평균으로 세서 실제 파일보다 작을 수 있다(gpt-oss 0.1–3.7%:
 // hidden 2880이 K-quant 블록 256으로 나눠지지 않아 llama.cpp가 일부 텐서를 Q8_0으로 둔다). 그래서
-//  ① 그 단계의 공개 GGUF 크기가 알려져 있으면(ggufFileBytes, 위 하한) 그보다 작게 세지 않고,
+//  ① 그 단계의 공개 GGUF 크기가 알려져 있으면(ggufFiles) 그 바이트로 세고,
 //  ② 모르면 출시 체크포인트 크기(fp4ReleaseBytes)보다 작게 세지 않는다 — 공개 파일 없이는 출시본이 확인된 유일한 바이트다.
 //     GGUF F16 단계는 출시본보다 조금 크다: 1차원 텐서·바이어스를 F32로 담는다(gpt-oss F16 GGUF / 출시본 = 1.0018 · 1.0023,
 //     행 주석의 바이트). 그래서 F16 단계의 ②에는 0.25%를 더한다.
@@ -2174,23 +2613,62 @@ function fp4ReleaseFloorBytes(model, bits) {
   const q = GPU_QUANTS.find((x) => x.bpw === bits);
   return q?.tier === 'FP16' ? release * GGUF_F16_SMALL_TENSOR_ALLOWANCE : release;
 }
+// 입력 단어표(token_embd) — llama.cpp는 입력층을 언제나 CPU에 둔다. 카드에 몇 층을 올리든(-ngl) 이 표는 시스템 메모리에 있다.
+//   https://github.com/ggml-org/llama.cpp/blob/8b4b3558f1459c13e4aa38d5c94d306a00dc6acd/src/llama-model.cpp ("there is very little benefit to offloading the input layer")
+// 공개 GGUF 50개에서 llama-fit-params(b13845)가 카드에 잡은 가중치와 1 MiB 안에서 같은 규칙이다(test/input-table.test.mjs). 2.25.0까지는 카드에 있다고 셌다.
+// 출력층이 따로 있는 모델만 뺀다 — 묶인 모델은 같은 표를 출력층으로 카드에 한 번 더 올린다. 행의 separateOutput 또는 공식 config의
+// tie_word_embeddings: false가 근거이고, 모르면 빼지 않는다. vLLM 같은 다른 런타임(safetensors)은 표도 카드에 올린다.
+// 이름만으로 답할 때와 목록에 있는 파일을 붙여넣었을 때는 그 파일의 머리글에서 읽은 크기를 쓴다. 처음 보는 파일과 파일을 모르는 단계는 어휘 × 폭 × 공개 파일이 그 단계에서 쓴 가장 작은 형식
+// (4비트 단계는 IQ4_XS, 5비트 단계는 Q4_K) — 표를 더 크게 둔 파일에서는 덜 뺀 만큼 높게 답한다.
+const INPUT_TABLE_PREMISE_MIN_GB = 0.5; // 이보다 작으면 다른 런타임에서도 판정을 거의 바꾸지 않아 전제로 적지 않는다
+const INPUT_TABLE_BITS = { 4: 4.25, 5: 4.5, 6: 6.5625, 8: 8.5, 16: 16 };
+const hasSeparateOutput = (model) => model.separateOutput ?? model.ggufFileSource?.config?.tie_word_embeddings === false;
+function inputTableBytes(model, bits, device) {
+  if (!isSingleDiscreteCard(device) || (model.builds && model.builds.kind !== 'gguf')) return 0;
+  const counted = model.builds ? null : publicGgufOf(model, bits)?.counted;
+  if (counted) return counted[2] || 0;
+  const build = buildOf(model, bits);
+  if (build?.inputTableBytes >= 0) return build.inputTableBytes;
+  if (!hasSeparateOutput(model)) return 0;
+  const tier = build ? Object.keys(model.builds.files).find((t) => model.builds.files[t] === build) : GPU_QUANTS.find((q) => q.bpw === bits)?.tier;
+  if (!/^(?:UD-)?(?:I?Q\d|B?F16|FP16)/i.test(tier ?? '')) return 0;
+  const source = model.ggufFileSource?.config;
+  const cells = (model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize || 0) * (model.hiddenSize || source?.hidden_size || 0);
+  return (cells * (INPUT_TABLE_BITS[tierBits(tier)] || 0)) / 8;
+}
 // 가중치 바이트의 단일 진실원 — calcParamMemory·calcMaxContext가 같은 식을 쓴다(인라인 중복 금지).
-function weightBytes(model, bits, device) {
+const weightBytes = (model, bits, device) => fileWeightBytes(model, bits, device) - inputTableBytes(model, bits, device);
+function fileWeightBytes(model, bits, device) {
   const build = buildOf(model, bits); // 붙여넣은 저장소의 파일 — 공식 대신 실제 바이트
-  if (build) {
-    if (!hostTableTensor(model, device)) return build.bytes;
-    if (build.tableBytes < build.bytes) return build.bytes - build.tableBytes;
-    // 표의 크기를 모르는 비표준 단계는 전부 카드에 올린 것으로 센다(거짓 "들어간다" 방지). 표준 단계는 아래 목록 행의 값으로 간다.
-    if (!GPU_QUANTS.some((x) => x.bpw === bits)) return build.bytes;
-  }
+  if (build) return build.bytes - (hostTableTensor(model, device) ? lookupTableBytes(model, bits) : 0);
+  const counted = model.builds ? null : publicGgufOf(model, bits)?.counted;
+  if (counted) return counted[1] - (pleDeductionApplies(device) && guardedPleParamsB(model) ? counted[3] || 0 : 0);
   const resident = residentParamsB(model, device);
   const fp4 = bits > FP4_STORAGE_BPW ? Math.min(nativeFp4ParamsB(model), resident) : 0;
   const bytes = fp4
     ? (resident - fp4) * 1e9 * (bits / 8) + fp4 * 1e9 * (FP4_STORAGE_BPW / 8) + precisionFloorBytes(model, bits)
     : resident * 1e9 * (bits / 8) + precisionFloorBytes(model, bits);
-  const published = ggufFileFloorBytes(model, bits, device);
-  return Math.max(bytes, published, fp4 && !published ? fp4ReleaseFloorBytes(model, bits) : 0);
+  return Math.max(bytes, fp4 ? fp4ReleaseFloorBytes(model, bits) : 0);
 }
+// 같은 단계 이름의 다른 공개 파일이면 이 장비에서 얼마나 더 드나. moreGB = 우리가 센 것보다 더 드는 몫(덜 들면 음수). 붙여넣은 저장소는 파일이 정해져 있어 null.
+function publicFilesOf(model, bits, device) {
+  const files = model.builds ? null : publicGgufOf(model, bits);
+  if (!files) return null;
+  const GB = 1024 ** 3;
+  const counted = weightBytes(model, bits, device);
+  const other = ([repo, bytes, inputTable = 0, lookupTable = 0]) => {
+    const onDevice = bytes - (isSingleDiscreteCard(device) ? inputTable : 0) - (pleDeductionApplies(device) && guardedPleParamsB(model) ? lookupTable : 0);
+    return { repo, sizeGB: bytes / GB, moreGB: ((onDevice - counted) / GB) * (1 + weightOverheadRatio(device, model, bits)) };
+  };
+  return {
+    tier: GPU_QUANTS.find((q) => q.bpw === bits).tier,
+    counted: { repo: files.counted[0], sizeGB: files.counted[1] / GB },
+    ...(files.largest ? { largest: other(files.largest) } : {}),
+    ...(files.smallest ? { smallest: other(files.smallest) } : {}),
+  };
+}
+// '넉넉'에 남겨 둘 여유 — 장비의 여유 비율과, 같은 이름의 가장 큰 공개 파일이면 더 드는 몫 가운데 큰 쪽
+const headroomGB = (device, moreGB) => Math.max(device.memoryGB * device.headroomRatio, moreGB || 0);
 
 export function calcParamMemory(model, bits, device) {
   if (!model.totalParams) return { totalGB: 0, activeGB: null };
@@ -2418,7 +2896,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant, { tight = false 
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
   const paramGB = (weightBytes(model, weightBpw, device) * quantAdjustOf(model, weightBpw, device)) / 1024 ** 3; // PLE: GPU면 상주분만 · Engram FP8 하한 · 출시 FP4 상한
   // 문맥과 무관한 몫을 먼저 뺀다: 여유 비율 · 가중치와 그 오버헤드 · 고정 상태 · reserve
-  const room = device.memoryGB * (tight ? 1 : 1 - device.headroomRatio) - paramGB * (1 + weightOverheadRatio(device, model, weightBpw)) - calcLinearState(model).totalGB - device.reserveGB;
+  const room = device.memoryGB - (tight ? 0 : headroomGB(device, publicFilesOf(model, weightBpw, device)?.largest?.moreGB)) - paramGB * (1 + weightOverheadRatio(device, model, weightBpw)) - calcLinearState(model).totalGB - device.reserveGB;
   const promptGB = (ctx) => {
     const counted = countedPromptGB(km, ctx, kvBits, weightBpw, device);
     return counted ? counted.kvGB + counted.bufferGB : calcKVCache(km, ctx, kvBits).totalGB * (1 + KV_OVERHEAD_RATIO) + ctx * ACTIVATION_GB_PER_TOKEN * clusterUnitsOf(device);
@@ -2462,7 +2940,8 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   const linearState = calcLinearState(model).totalGB;     // 하이브리드 선형 어텐션 고정 상태(ctx 무관, 없으면 0)
   const used = param + kv + linearState + rtDyn + reserve;
   const free = device.memoryGB - used;
-  const headroom = device.memoryGB * device.headroomRatio;
+  const files = publicFilesOf(model, weightBpw, device);
+  const headroom = headroomGB(device, files?.largest?.moreGB);
 
   let verdict;
   // 최종 방어선: NaN·Infinity는 `free < 0`도 `free < headroom`도 false라 그대로 'yes'로 떨어진다.
@@ -2476,6 +2955,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   const os = device._os ?? 0; // Apple 표시 호환
   const rt = rtDyn + ov.fixedOverheadGB; // 기존 rt = 동적 + 고정(Apple 2.0 / GPU 0 — calcRuntimeOverhead가 결정)
   const assumptions = structuralAssumptions(model, device, requested.kvBits, weightBpw, ctx);
+  const withFile = ({ repo, sizeGB, moreGB }) => ({ repo, sizeGB, usedGB: used + moreGB, fits: free >= moreGB });
 
   return {
     model,
@@ -2496,6 +2976,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
     promptTableGB: ov.promptTableGB, // rtDyn 가운데 MLX의 점수 표(맥, 긴 프롬프트) — 그 밖은 0
     reserve,
     system: os + rt, // 비전공자용 묶음
+    inputTableGB: inputTableBytes(model, weightBpw, device) / 1024 ** 3, // 시스템 메모리에 있는 입력 단어표 — param에 들어 있지 않다
     pleOffloadGB, // >0이면 pinned llama.cpp/GGUF 입력층 host 배치 경로에서 GPU에 상주하지 않는 PLE 근사분 — UI 각주용(판정 미포함)
     used,
     free,
@@ -2504,6 +2985,8 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
     pct: used / device.memoryGB,
     maxContext: calcMaxContext(model, device, { weightBpw, kvBits }),
     maxContextTight: calcMaxContext(model, device, { weightBpw, kvBits }, { tight: true }),
+    // 이름만으로 답할 때 센 파일(가장 많이 받는 것)과, 크기가 3% 넘게 다른 같은 이름의 파일 { repo, sizeGB, usedGB, fits }
+    ...(files ? { publicFiles: { ...files, ...(files.largest ? { largest: withFile(files.largest) } : {}), ...(files.smallest ? { smallest: withFile(files.smallest) } : {}) } } : {}),
     ...(assumptions.length ? { structuralAssumptions: assumptions } : {}),
   };
 }
@@ -2515,17 +2998,19 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
 //    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/arg.cpp (--n-cpu-moe)
 //    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/fit.cpp (--fit)
 //  속도는 답하지 않는다: 카드에 다 올린 것보다 느리다는 사실만 말한다.
-//  정답지: 공개 GGUF 41개의 층별 실제 크기 · llama.cpp가 계산한 배치 72건 · 실제로 돈 공개 실행 51건(test/system-ram.test.mjs).
+//  정답지: 공개 GGUF 195개의 층별 실제 크기 · llama.cpp가 계산한 배치 72건 · 실제로 돈 공개 실행 51건(test/system-ram.test.mjs).
 // ============================================================================
 // 행의 experts: count 전문가 수 · used 토큰마다 쓰는 수 · width 전문가의 중간 폭 · first 전문가가 처음 나오는 층(기본 0) · at 띄엄띄엄 있을 때의 층 번호
 //   · parts 텐서 수(기본 3 = 게이트·업·다운, Nemotron은 게이트가 없어 2). 값은 공식 config.json이고 공개 GGUF 머리글과 같다.
 //   · others 전문가 층을 모두 RAM에 둘 때 카드에 남는 파라미터 수 = 본체 − 전문가 − 입력층 표 − 토큰 임베딩(출력층이 따로 있으면 RAM에 있다). GGUF 머리글의 텐서 합.
-// ggufRamSplit(선택) = 단계별 [전문가 층을 모두 RAM에 둘 때 카드에 남는 바이트, 프롬프트를 읽을 때 한 번에 카드로 복사해 오는 전문가 바이트, 그때 RAM에 있는 바이트(전문가 + 토큰 임베딩)].
-//   셋째 값은 출시 4비트 전문가를 더 큰 정밀도로 다시 만든 파일만 읽은 행(DeepSeek-V4-Pro)에는 없다 — 그런 파일은 세는 대상이 아니다.
-//   읽은 머리글(test/fixtures/gguf-expert-layers-2026-12-31.json) 가운데 각각 가장 큰 값이고, 모양이 같은 행(GLM-5.2·5.3 등)은 큰 쪽을 함께 쓴다.
-//   없는 단계와 붙여넣은 저장소의 파일은 상한으로 센다: 남는 몫은 NON_EXPERT_BITS, 복사는 한 층 통째.
-//   복사: 전문가 텐서를 하나씩 올려 쓰고 지우지만, 크기가 다른 텐서가 섞인 파일은 앞의 자리를 다시 쓰지 못해 둘까지 함께 떠 있다
-//   → (가장 큰 층 + 가장 큰 텐서) ÷ 2(텐서가 둘뿐이면 한 층). llama.cpp가 계산한 배치 88건이 모두 이 안에 있다.
+//   · draftOnCard 초안용(MTP) 층도 카드에 올라간다(llama.cpp는 다른 모델의 초안용 층을 켜지 않으면 올리지 않는다).
+// ggufRamSplit(선택) = 단계별로 센 파일(counted)과 가장 큰 공개 파일(largest)의 크기 — 공개 파일의 머리글에서 읽은 그대로다:
+//   [전문가 층을 모두 옮겨도 카드에 남는 바이트, 가장 큰 전문가 텐서, 토큰 임베딩(늘 RAM에 있다), [한 층의 전문가 바이트, 이어지는 층 수, …]]
+//   층마다 크기가 다르다: poolside의 Laguna S 2.1은 마지막 8개 층만 16비트라서(4.8 GB, 나머지는 1.4 GB) 평균으로 나누면 카드 몫이 크게 모자란다.
+//   층 목록이 비어 있으면 층은 모두 같은 크기로 본다 — DeepSeek-V4-Pro는 출시 4비트를 더 큰 정밀도로 다시 만든 파일만 있어 전문가는 출시 크기로 센다.
+//   복사: 프롬프트를 읽을 때 RAM의 전문가 텐서를 하나씩 카드로 올려 쓰고 지우지만, 크기가 다른 텐서가 섞인 파일은 앞의 자리를 다시 쓰지 못해 둘까지 함께
+//   떠 있다 → (옮긴 층 가운데 가장 큰 것 + 그 안의 가장 큰 텐서) ÷ 2(텐서가 둘뿐이면 한 층). llama.cpp가 계산한 배치 88건이 모두 이 안에 있다.
+// 없는 단계와 머리글을 읽지 않은 파일은 상한으로 센다: 남는 몫은 NON_EXPERT_BITS, 복사는 한 층 통째, 층은 고르지 않다고 보고 전체의 1/16을 더 얹는다.
 export function expertLayers(model) {
   const x = model.experts;
   if (!x || !(model.hiddenSize > 0)) return null;
@@ -2536,33 +3021,109 @@ export function expertLayers(model) {
 // RAM에 남겨 둘 몫 — 운영체제·다른 프로그램·카드로 보낼 때 쓰는 자리. 공개된 규칙(RAM = 남은 전문가 + 10 GB)을 그대로 쓴다:
 //   https://github.com/Niko1221/Strata/blob/main/terminal/setup.py#L8529-L8548 (2026-12-30)
 export const SYSTEM_RAM_RESERVE_GB = 10;
-// 전문가가 아닌 텐서는 어느 공개 파일에서도 평균 9.5비트를 넘지 않는다(최대 9.39 = ggml-org의 Qwen4-35B-A3B Q8_0, F16 파일은 16) — 나머지가 전문가의 몫이다.
+// 전문가가 아닌 텐서는 어느 공개 파일에서도 평균 9.5비트를 넘지 않는다(최대 9.39 = ggml-org의 Qwen4-35B-A3B Q8_0) — 나머지가 전문가의 몫이다.
 const NON_EXPERT_BITS = 9.5;
+// 16비트 파일은 일부 텐서를 32비트로 두기도 한다(최대 17.08 = Serveurperso의 Hy4.1-flash). NVFP4 · MXFP4 파일과 이름에 단계가 없는 파일도 나머지를 16비트로 두곤 한다.
+const NON_EXPERT_BITS_16 = 17.1;
 // 이보다 큰 입력층 표는 RAM에 올리지 않고 파일에서 필요한 줄만 읽는다(--lazy-mode auto):
 //   https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/src/llama-model-loader.cpp#L1213
 export const LLAMACPP_LAZY_TABLE_GB = 4;
-// 층마다 크기가 조금씩 다르다. 옮긴 k개 층이 평균보다 작은 파일에서는 카드에 더 남고, 앞쪽 층이 큰 파일(앞 1/8에 비트를 더 준다)에서는 RAM이 더 든다.
-// 머리글을 읽은 69개 파일이 모두 이 안에 있다: 카드는 한 층 덜 옮긴 것으로, RAM은 전체의 1/16만큼 더 옮긴 것으로 센다
-// (가장 큰 것: unsloth의 Qwen4 1.36층은 파일이 작아 한 층이면 되고, bartowski의 Nex-N2.5-Pro는 60층에 3.0층).
-const CARD_UNEVEN_LAYERS = 1;
-const RAM_UNEVEN_SHARE = 1 / 16;
+// 층별 크기를 모르는 파일: 카드는 전체의 1/16을 덜 옮긴 것으로, RAM은 1/16을 더 옮긴 것으로 센다. 머리글을 읽은 195개 파일에서 평균보다 가장 많이 어긋난 것이
+// 카드 1.38층/24층(unsloth의 Inkling 2 Mini), RAM 3.44층/60층(bartowski의 Nex-N2.5-Pro)이다. 여기서 벗어나는 하나(poolside의 Laguna S 2.1)는 이름으로 물어도
+// 붙여넣어도 층별 크기를 안다.
+const UNEVEN_SHARE = 1 / 16;
 
+// 같은 이름의 가장 큰 공개 파일로 센 같은 모델
+const withLargestFile = (model, tier) => ({
+  ...model,
+  ggufFiles: { ...model.ggufFiles, [tier]: { counted: model.ggufFiles[tier].largest } },
+  ggufRamSplit: { [tier]: { counted: model.ggufRamSplit?.[tier]?.largest } },
+});
 // 단계는 weightBpw가 정확히 같을 때만 안다. 붙여넣은 저장소의 파일은 다른 파일이라, 머리글을 읽었을 때(files[단계].ramSplit)만 안다.
 function ramSplitOf(model, bpw) {
-  if (model.builds) return buildOf(model, bpw)?.ramSplit || [];
-  const tier = GPU_QUANTS.find((q) => q.bpw === bpw)?.tier;
-  return (tier && model.ggufRamSplit?.[tier]) || [];
+  if (model.builds) return buildOf(model, bpw)?.ramSplit;
+  return model.ggufRamSplit?.[GPU_QUANTS.find((q) => q.bpw === bpw)?.tier]?.counted;
 }
-// 전문가가 아닌 텐서의 상한 — K-quant 이름의 파일은 9.5비트, 그 밖(NVFP4 · MXFP4 · 이름에 단계가 없는 파일)은 나머지를 16비트로 두기도 한다
-// (ggml-org의 Qwen3.8-Flash-Next NVFP4: 16.24비트).
+// 전문가가 아닌 텐서의 상한 — K-quant 이름의 파일은 9.5비트, 그 밖은 17.1비트(ggml-org의 Qwen3.8-Flash-Next NVFP4: 16.24비트).
+// 4비트로 출시된 모델의 파일은 이름이 Q4_K_M이어도 나머지를 16비트로 두곤 한다(Ollama의 gpt-oss).
 function nonExpertBits(model, bpw) {
   const files = model.builds?.files;
   const tier = files && Object.keys(files).find((t) => files[t] === buildOf(model, bpw));
-  const most = tier && !/^(?:UD-)?(?:I?Q|TQ)\d/i.test(tier) ? 16 * GGUF_F16_SMALL_TENSOR_ALLOWANCE + 0.25 : NON_EXPERT_BITS;
-  return bpw > most ? bpw * GGUF_F16_SMALL_TENSOR_ALLOWANCE : most;
+  return bpw > NON_EXPERT_BITS || (tier && (model.nativeFp4Params || !/^(?:UD-)?(?:I?Q|TQ)\d/i.test(tier))) ? NON_EXPERT_BITS_16 : NON_EXPERT_BITS;
+}
+// 전문가 층 k개를 RAM으로 옮겼을 때의 몫(GiB): card 카드에 남는 가중치 · ram RAM에 있는 가중치 · copy 프롬프트를 읽을 때 한 번에 카드로 올라오는 전문가(k ≥ 1)
+function splitSizes(model, x, whole) {
+  const GB = 1024 ** 3;
+  const count = x.layers.length;
+  const split = ramSplitOf(model, whole.weightBpw);
+  if (split) {
+    const [rest, largestTensor, embedding, runs] = split;
+    const layers = runs.length
+      ? runs.flatMap((bytes, i) => (i % 2 ? [] : Array(runs[i + 1]).fill(bytes)))
+      : Array(count).fill(Math.max(0, whole.param * GB - rest) / count);
+    const moved = [0];
+    for (const bytes of layers) moved.push(moved.at(-1) + bytes);
+    const atOnce = model.experts.parts === 2 || !largestTensor ? 1 : (1 + largestTensor / Math.max(...layers)) / 2;
+    return {
+      card: (k) => (k === 0 ? whole.param : (rest + moved[count] - moved[k]) / GB),
+      ram: (k) => (moved[k] + embedding) / GB,
+      copy: (k) => (Math.max(...layers.slice(0, k)) * atOnce) / GB,
+    };
+  }
+  const otherBits = nonExpertBits(model, whole.weightBpw);
+  const otherParams = model.experts.others ?? Math.max(0, residentParamsB(model, whole.device) * 1e9 - count * x.paramsPerLayer);
+  const inRam = (x.paramsPerLayer / (otherParams + count * x.paramsPerLayer)) * whole.param; // 한 층이 RAM에서 차지하는 몫 — 파일 평균으로 센다
+  const rest = Math.min(whole.param, (otherParams * otherBits) / 8 / GB + (model.experts.draftOnCard ? inRam : 0));
+  const average = (whole.param - rest) / count; // 한 층을 옮길 때 카드에서 빠지는 몫
+  const embedding = ((model.vocabSize || model.ggufFileSource?.config?.vocab_size || model.compressedKv?.vocabSize || 262144) * model.hiddenSize * otherBits) / 8 / GB;
+  return {
+    upperBound: true,
+    card: (k) => (k === count ? rest : whole.param - Math.max(0, k - UNEVEN_SHARE * count) * average),
+    ram: (k) => Math.min(count, k + UNEVEN_SHARE * count) * inRam + embedding,
+    copy: () => inRam,
+  };
+}
+// 파일 하나를 카드와 RAM에 나눠 두는 배치 — 카드에 들어가는 가장 작은 층 수. whole = 같은 파일을 카드에 다 올린 답
+function offloadPlan(model, x, whole, { systemRamGB, layers }) {
+  const count = x.layers.length;
+  const { memoryGB } = whole;
+  const sizes = splitSizes(model, x, whole);
+  // 프롬프트를 읽을 때 RAM에 있는 전문가를 카드로 복사해 계산한다(ggml-backend.cpp op offload) — 그 자리를 계산 버퍼와 견줘 큰 쪽
+  const work = (3 * x.used * ubatchOf(whole.ctx) * model.hiddenSize * 4) / 1024 ** 3 + LLAMACPP_COMPUTE_MARGIN_GB;
+  const at = (k) => {
+    const cardWeightsGB = sizes.card(k);
+    const buffer = k === 0 ? 0 : Math.max(0, sizes.copy(k) + work - computeBufferGB(model, whole.ctx));
+    return { layers: k, cardWeightsGB, cardUsedGB: whole.used - whole.param + cardWeightsGB + buffer };
+  };
+  let plan = null;
+  for (let k = layers ?? 1; k <= count && !plan; k++) {
+    const p = at(k);
+    if (layers !== null || p.cardUsedGB <= memoryGB) plan = p;
+  }
+  const fitsCard = plan !== null && plan.cardUsedGB <= memoryGB;
+  plan ??= at(count);
+  const tableOnDiskGB = whole.pleOffloadGB > LLAMACPP_LAZY_TABLE_GB ? whole.pleOffloadGB : 0;
+  const ramWeightsGB = (plan.layers === 0 ? 0 : sizes.ram(plan.layers)) + whole.pleOffloadGB - tableOnDiskGB;
+  const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
+  const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
+  return {
+    ...plan,
+    expertLayers: count,
+    cpuMoe: plan.layers === 0 ? 0 : x.layers[plan.layers - 1] + 1, // --n-cpu-moe는 전문가 층이 아니라 층 번호로 센다
+    memoryGB,
+    ramWeightsGB,
+    ramReserveGB: SYSTEM_RAM_RESERVE_GB,
+    ramNeededGB,
+    ...(tableOnDiskGB ? { tableOnDiskGB } : {}),
+    systemRamGB,
+    ...(sizes.upperBound ? { upperBound: true } : {}), // 이 단계의 층별 크기를 읽은 파일이 없다 — 카드 · RAM 몫이 실제보다 클 수 있다
+    verdict: reason ? 'no' : systemRamGB === null ? null : 'yes',
+    ...(reason ? { reason } : {}),
+  };
 }
 // 반환 null = 이 길로 답하지 않는다(카드만으로 들어감 · 전문가 층을 모름 · 맥 · 여러 장 · 통합 메모리).
 // systemRamGB를 모르면 verdict는 null이고 필요한 RAM(ramNeededGB)만 돌려준다. layers를 주면 그 수만큼 옮긴 배치를 센다.
+// 이름으로 물으면 가장 많이 받는 파일의 배치이고, 같은 이름의 가장 큰 파일이 더 필요하면 그 파일의 배치를 largest로 함께 준다.
 export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRamGB = null, layers = null } = {}) {
   if (systemRamGB !== null && !(Number.isFinite(systemRamGB) && systemRamGB > 0)) throw new Error('system RAM must be a positive number of GB');
   const device = toDevice(deviceOrRam);
@@ -2572,49 +3133,13 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   if (layers !== null && !(Number.isInteger(layers) && layers >= 0 && layers <= count)) throw new Error(`layers must be a whole number from 0 to ${count}`);
   const whole = simulate(model, device, ctx, bitsOrQuant);
   if ((layers === null && whole.verdict !== 'no') || !Number.isFinite(whole.used)) return null;
-  const GB = 1024 ** 3;
-  const otherBits = nonExpertBits(model, whole.weightBpw);
-  const otherParams = model.experts.others ?? Math.max(0, residentParamsB(model, device) * 1e9 - count * x.paramsPerLayer);
-  const [stays, copied, inRam] = ramSplitOf(model, whole.weightBpw); // 공개 파일의 머리글에서 읽은 실제 크기(모르면 상한)
-  // 전문가를 다 옮겼을 때 카드에 남는 몫. 초안용(MTP) 블록이 든 파일에서도 그 블록은 켜지 않으면 올라가지 않는다
-  const others = (stays ?? (otherParams * otherBits) / 8) / GB;
-  const average = Math.max(0, whole.param - others) / count; // 한 층을 옮길 때 카드에서 빠지는 몫 — 0층이면 파일 전체, 마지막 층까지면 others
-  // RAM에서 한 층이 차지하는 몫. 남는 몫이 작은 파일은 전문가가 더 크다 — 카드 쪽의 나머지와 읽은 파일의 실제 크기 가운데 큰 쪽, 모르는 파일은 파일 평균
-  const most = stays ? Math.max(average, (inRam || 0) / GB / count) : (x.paramsPerLayer / (otherParams + count * x.paramsPerLayer)) * whole.param;
-  // 토큰 임베딩은 늘 RAM에 있다. 읽은 파일의 inRam에는 들어 있고, 모르는 파일에는 나머지 텐서와 같은 상한 비트로 따로 얹는다
-  const embedding = inRam ? 0 : ((model.vocabSize || model.ggufFileSource?.config?.vocab_size || model.compressedKv?.vocabSize || 262144) * model.hiddenSize * otherBits) / 8 / GB;
-  // 프롬프트를 읽을 때 RAM에 있는 전문가를 카드로 복사해 계산한다(ggml-backend.cpp op offload) — 그 자리를 계산 버퍼와 견줘 큰 쪽
-  const copy = (copied ? copied / GB : most) + (3 * x.used * ubatchOf(whole.ctx) * model.hiddenSize * 4) / GB + LLAMACPP_COMPUTE_MARGIN_GB;
-  const buffer = Math.max(0, copy - computeBufferGB(model, whole.ctx));
-  const at = (k) => {
-    const cardWeightsGB = k === 0 ? whole.param : Math.max(0, whole.param - (k === count ? count : k - CARD_UNEVEN_LAYERS) * average);
-    return { layers: k, cardWeightsGB, cardUsedGB: whole.used - whole.param + cardWeightsGB + (k === 0 ? 0 : buffer) };
-  };
-  let plan = null;
-  for (let k = layers ?? 1; k <= count && !plan; k++) {
-    const p = at(k);
-    if (layers !== null || p.cardUsedGB <= device.memoryGB) plan = p;
-  }
-  const fitsCard = plan !== null && plan.cardUsedGB <= device.memoryGB;
-  plan ??= at(count);
-  const tableOnDiskGB = whole.pleOffloadGB > LLAMACPP_LAZY_TABLE_GB ? whole.pleOffloadGB : 0;
-  const ramWeightsGB = (plan.layers === 0 ? 0 : Math.min(count, plan.layers + RAM_UNEVEN_SHARE * count) * most + embedding) + whole.pleOffloadGB - tableOnDiskGB;
-  const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
-  const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
-  return {
-    ...plan,
-    expertLayers: count,
-    cpuMoe: plan.layers === 0 ? 0 : x.layers[plan.layers - 1] + 1, // --n-cpu-moe는 전문가 층이 아니라 층 번호로 센다
-    memoryGB: device.memoryGB,
-    ramWeightsGB,
-    ramReserveGB: SYSTEM_RAM_RESERVE_GB,
-    ramNeededGB,
-    ...(tableOnDiskGB ? { tableOnDiskGB } : {}),
-    systemRamGB,
-    ...(stays === undefined ? { upperBound: true } : {}), // 이 단계의 층별 크기를 읽은 파일이 없다 — 카드 · RAM 몫이 실제보다 클 수 있다
-    verdict: reason ? 'no' : systemRamGB === null ? null : 'yes',
-    ...(reason ? { reason } : {}),
-  };
+  const plan = offloadPlan(model, x, whole, { systemRamGB, layers });
+  const { tier, largest } = whole.publicFiles || {};
+  if (!largest) return plan;
+  const bigger = withLargestFile(model, tier);
+  const { layers: moved, cpuMoe, cardUsedGB, ramNeededGB, verdict, reason } = offloadPlan(bigger, x, simulate(bigger, device, ctx, bitsOrQuant), { systemRamGB, layers });
+  if (ramNeededGB <= plan.ramNeededGB && reason !== 'card') return plan;
+  return { ...plan, largest: { repo: largest.repo, sizeGB: largest.sizeGB, layers: moved, cpuMoe, cardUsedGB, ramNeededGB, verdict, ...(reason ? { reason } : {}) } };
 }
 
 // 멀티모델 스택 fit — 여러 모델이 같은 디바이스에 "동시 상주"할 때 (speculative decoding draft+target,
@@ -2637,13 +3162,14 @@ export function simulateStack(entries, deviceOrRam) {
     return {
       model, ctx: c, weightBpw, kvBits: kb, param, kv, linearState, rtDyn,
       subtotal: param + kv + linearState + rtDyn,
+      largestFileMoreGB: Math.max(0, publicFilesOf(model, weightBpw, device)?.largest?.moreGB ?? 0), // 같은 이름의 가장 큰 공개 파일이면 더 드는 몫
       ...(assumptions.length ? { structuralAssumptions: assumptions } : {}),
     };
   });
   const reserve = device.reserveGB;
   const used = parts.reduce((s, p) => s + p.subtotal, 0) + reserve;
   const free = device.memoryGB - used;
-  const headroom = device.memoryGB * device.headroomRatio;
+  const headroom = headroomGB(device, parts.reduce((s, p) => s + p.largestFileMoreGB, 0));
   const tpOk = parts.every((p) => clusterTensorParallelOk(p.model, device));
   const verdict = !Number.isFinite(used) || !Number.isFinite(free) || !tpOk || free < 0 ? 'no' : free < headroom ? 'tight' : 'yes';
   // 중복 제거한 뒤 다시 복제한다 — Map은 part가 들고 있는 *바로 그* 객체를 담으므로,
@@ -2712,10 +3238,17 @@ function smallerBuildThatFits(model, device, ctx, quant, t) {
 }
 
 // GPU 탭용 suggestFix — Apple과 대칭인 "계산된" 제안 (하드코딩 문구 대체).
-// 우선순위: 낮은 GGUF 티어(최소 변화부터) → KV 캐시 양자화 → 컨텍스트 축소 → 더 큰 VRAM 단일 카드.
+// 우선순위: 같은 단계의 더 작은 공개 파일 → 낮은 GGUF 티어(최소 변화부터) → KV 캐시 양자화 → 컨텍스트 축소 → 더 큰 VRAM 단일 카드.
 export function suggestFixGpu(model, device, ctx, quant, L) {
   const t = L || ((ko) => ko);
   const kvBits = quant.kvBits ?? 16;
+  // 0) 같은 단계의 더 작은 공개 파일 — 이름만으로 답할 때는 가장 많이 받는 파일로 센다
+  const now = simulate(model, device, ctx, { ...quant, kvBits });
+  if (now.verdict === 'no' && now.publicFiles?.smallest?.fits) {
+    const { tier, smallest: { repo, usedGB } } = now.publicFiles;
+    const need = `${usedGB.toFixed(1)} GB`;
+    return { kind: 'file', repo, tier, text: t(`${repo}의 ${tier} 파일이면 들어가요 (필요 ${need}).`, `The ${tier} file from ${repo} takes less memory and fits (${need} needed).`) };
+  }
   // 1) 더 낮은 GGUF weight 티어 — bpw 내림차순(품질 손실 최소인 것부터). 저장소 링크면 그 저장소에 있는 더 작은 파일
   const smaller = model.builds && smallerBuildThatFits(model, device, ctx, { ...quant, kvBits }, t);
   if (smaller) return smaller;
@@ -3403,7 +3936,7 @@ export function expertsFromConfig(c) {
   if (!at.length) return undefined;
   const first = at[0];
   const run = at.length === total - first;
-  return { count, used, width, ...(run ? (first ? { first } : {}) : { at }) };
+  return { count, used, width, ...(run ? (first ? { first } : {}) : { at }), ...(type === 'hy_v3' ? { draftOnCard: true } : {}) };
 }
 
 // 이름만 보고 같은 구조라 하지 않는다: 앞 출시본(sameStructure)도 층·캐시를 정하는 값이 그 행과 같아야 한다
@@ -3849,34 +4382,37 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     })
     : undefined;
   // GGUF 단계 파일 크기는 텐서 형상·형식에만 달려 있다 — 텐서 목록이 카탈로그 행의 ggufFileSource와 정확히 같은 체크포인트(공식 레포·
-  // 미러·같은 형상의 파인튜닝)는 그 행의 공개 단계 크기(ggufFileBytes)를 물려받는다: dtype별 수가 반올림 없이 같고, 형상을 정하는
+  // 미러·같은 형상의 파인튜닝)는 그 행의 공개 파일(ggufFiles)을 물려받는다: dtype별 수가 반올림 없이 같고, 형상을 정하는
   // config 값이 모두 같고, 출시 FP4 수도 같아야 한다(둘 다 없거나 같은 값). 하나라도 다르면 물려받지 않는다(그때는 공식만 — FP4면
   // 출시본 하한까지, 공개 파일이 없는 체크포인트와 같다). 같은 텐서 목록인 행이 여럿이면(Qwen3.6-27B · Qwen3.8-27B) 단계마다 큰 쪽을 쓴다.
   const evidenceParams = parameterEvidence?.safetensorsParameters;
   const sameCounts = (want) => evidenceParams && Object.keys(evidenceParams).length === Object.keys(want).length &&
     Object.entries(want).every(([dtype, n]) => evidenceParams[dtype] === n);
   // 형상 키는 파서가 계산에 쓰는 정규화 값으로 비교한다 — config가 head_dim·num_key_value_heads를 생략해도 계산 값이 같으면 같은 목록이다
-  // (Codex R2: head_dim만 지운 Llama-3.2-1B 미러가 하한을 잃었다). FP4가 아닌 행은 하한을 더할 뿐이라 놓치는 쪽이 위험하다 — 그래서
+  // (Codex R2: head_dim만 지운 Llama-3.2-1B 미러가 파일 크기를 잃었다). FP4가 아닌 행은 놓치는 쪽이 위험하다 — 그래서
   // tie_word_embeddings가 없으면 비교하지 않는다(기본값이 계열마다 다르고, 묶임 여부는 이미 dtype별 정확한 수가 가른다).
   const normalizedShape = { num_hidden_layers: layerCount, num_attention_heads: attnHeads, num_key_value_heads: kvHeads, head_dim: headDim };
   const sameShape = (want) => Object.entries(want).every(([k, v]) => {
     const got = k in normalizedShape ? normalizedShape[k] : (c[k] ?? raw[k]);
     return got === v || (k === 'tie_word_embeddings' && got === undefined && !nativeFp4Params);
   });
-  const ggufTwins = MODELS.filter((m) => m.ggufFileBytes && m.ggufFileSource &&
+  const ggufTwins = MODELS.filter((m) => m.ggufFiles && m.ggufFileSource &&
     (m.nativeFp4Params || undefined) === (nativeFp4Params || undefined) &&
     sameCounts(m.ggufFileSource.parameters) && sameShape(m.ggufFileSource.config));
-  const largestTierBytes = (field) => {
-    const rows = ggufTwins.filter((m) => m[field]);
-    return rows.length
-      ? rows.reduce((acc, m) => {
-        for (const [tier, bytes] of Object.entries(m[field])) acc[tier] = Math.max(acc[tier] || 0, bytes);
-        return acc;
-      }, {})
-      : undefined;
-  };
-  const ggufFileBytes = largestTierBytes('ggufFileBytes');
-  const ggufGpuResidentBytes = largestTierBytes('ggufGpuResidentBytes');
+  // 카탈로그에 있는 공식 저장소면 그 행의 파일 그대로. 다른 체크포인트는 크기만 물려받는다 — 자기 파일이 아니라서 저장소 이름은 싣지 않는다
+  const official = ggufTwins.find((m) => m.aliases?.some((a) => a.toLowerCase() === id.toLowerCase()));
+  const ggufFiles = {};
+  for (const m of official ? [official] : ggufTwins) {
+    for (const [tier, files] of Object.entries(m.ggufFiles)) {
+      const into = (ggufFiles[tier] ??= {});
+      for (const key of official ? ['counted', 'largest', 'smallest'] : ['counted', 'largest']) {
+        if (files[key] && files[key][1] > (into[key]?.[1] ?? 0)) into[key] = [official ? files[key][0] : null, ...files[key].slice(1)];
+      }
+    }
+  }
+  // 출력층이 따로 있다고 분명히 적혀 있을 때만(기본값이 계열마다 다르다). 바깥과 text_config의 말이 다르면 묶인 것으로 본다
+  const ties = [c.tie_word_embeddings, raw.tie_word_embeddings].filter((v) => v !== undefined);
+  const separateOutput = ties.length > 0 && ties.every((v) => v === false);
   const quantAdjustRow = ggufTwins.find((m) => quantAdjust[m.name])?.name; // Mac(MLX) 크기 보정도 같은 텐서 목록이면 같다
   // 프롬프트를 읽을 때의 버퍼(promptBuffer)는 가중치가 아니라 구조의 성질이다 — 층·폭·헤드·색인 키가 같은 행(파인튜닝·미러)의 실측 직선을 쓴다
   const promptBuffer = MODELS.find((m) => m.promptBuffer && m.layerCount === layerCount && m.hiddenSize === c.hidden_size && m.attnHeads === attnHeads &&
@@ -3889,11 +4425,9 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     sourceId: id,
     parameterSource,
     tags: isMoe ? ['moe'] : ['dense'],
-    // 0.1B 반올림은 카탈로그 행과 판정을 맞추려는 것이다(gpt-oss). 하한을 물려받은 FP4 아닌 체크포인트는 하한이 없는 단계에서도
-    // 공개 파일과 1% 안이어야 해서 내림으로 반올림하지 않는다 — 0.1B와 0.001B 반올림 중 큰 쪽(Codex R2: Llama-3.2-1B 1.2358 → 1.2면
-    // Q6_K가 파일보다 3.8% 작다 → 1.236). 올림이던 행(Gemma 4 e4b 7.996 → 8.0)은 종래 값 그대로다.
+    // 텐서 목록이 카탈로그 행과 정확히 같으면 그 행의 수를 쓴다 — 이름으로 물을 때와 링크로 물을 때 답이 같다. 그 밖은 0.1B로 반올림
     totalParams: totalParams
-      ? (ggufTwins.length && !nativeFp4Params ? Math.max(+totalParams.toFixed(1), +totalParams.toFixed(3)) : +totalParams.toFixed(1))
+      ? (ggufTwins.length ? Math.max(...ggufTwins.map((m) => m.totalParams)) : +totalParams.toFixed(1))
       : null,
     activeParams: null, // MoE 활성 파라미터는 config로 정확 산출 어려움 → 속도만 근사
     layerCount: layerCount * (profile?.fields.layerLoops || 1), // 반복 레이어: 바퀴마다 자기 KV — KV를 갖는 층 수
@@ -3908,6 +4442,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     attnHeads,
     hiddenSize: c.hidden_size,
     ...(Number.isSafeInteger(c.vocab_size) && c.vocab_size > 0 ? { vocabSize: c.vocab_size } : {}), // 계산 버퍼(computeBufferGB)
+    ...(separateOutput ? { separateOutput } : {}),
     numExperts,
     expertsPerToken,
     experts: expertsFromConfig(c),
@@ -3917,8 +4452,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     engramParams: ds?.engramParams,
     nativeFp4Params,
     fp4ReleaseBytes: nativeFp4Params ? totalSize : undefined, // nativeFp4FromEvidence가 이 바이트로 등식을 확인했다
-    ggufFileBytes,
-    ...(ggufGpuResidentBytes ? { ggufGpuResidentBytes } : {}),
+    ...(ggufTwins.length ? { ggufFiles } : {}),
     ...(quantAdjustRow ? { quantAdjustRow } : {}),
     ...(profile?.fields.indexerKeyDim ? { indexerKeyDim: profile.fields.indexerKeyDim } : {}),
     ...(promptBuffer ? { promptBuffer } : {}),
@@ -4254,7 +4788,12 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   if (all.some(([, f]) => f.anyBits) && !sameCount) throw mismatch('its file name does not say how it is compressed, and its parameter count is not known to be the same');
   const fits = ([tier, f]) => (f.anyBits ? f.bytes * 8 >= params * 0.75 && f.bytes * 8 <= most * 17 // 1비트 ~ 16비트
     : plausibleFile(tier, f.bytes, params, (origin.pleParams || 0) * 1e9, fp4));
-  const files = Object.fromEntries(all.filter(fits).map(([tier, f]) => [tier, { ...f }]));
+  // 목록이 머리글까지 읽어 둔 바로 그 파일이면 두 표의 크기를 안다 — 이름으로 물은 답과 같아진다
+  const listed = Object.values(origin.ggufFiles || {}).flatMap((t) => [t.counted, t.largest, t.smallest]).filter((x) => x?.[0] === id);
+  const files = Object.fromEntries(all.filter(fits).map(([tier, f]) => {
+    const known = listed.find((x) => x[1] === f.bytes);
+    return [tier, { ...f, ...(known && { inputTableBytes: known[2] || 0 }), ...(known?.[3] && { tableBytes: known[3] }) }];
+  }));
   if (Object.keys(files).length * 2 < all.length) throw mismatch('its file sizes differ'); // 섞여 든 파일 한둘은 빼고 답하지만, 절반이 안 맞으면 다른 모델이다
   return {
     ...rowAs(origin, id),
@@ -4371,8 +4910,9 @@ export function ggufStructure(head) {
     lacks: ['block_count', 'embedding_length', ...(GGUF_REQUIRED[arch] || [])].filter((key) => own(key) === undefined).map((key) => `${arch}.${key}`), complete,
   };
 }
-// 파일(조각이면 전부)의 머리글 → { ramSplit: [카드에 남는 몫, 한 번에 카드로 복사하는 전문가, RAM에 있는 몫], tableBytes }. 뜻은 행의 ggufRamSplit과 같다.
+// 파일(조각이면 전부)의 머리글 → { ramSplit: [카드에 남는 몫, 가장 큰 전문가 텐서, 토큰 임베딩, [층 크기, 이어지는 층 수, …]], tableBytes }. 뜻은 행의 ggufRamSplit과 같다.
 // 끊긴 머리글이 있거나 아는 이름의 전문가 텐서가 층마다 있지 않으면 null — 상한으로 센다.
+const runsOf = (sizes) => sizes.reduce((runs, bytes) => { if (runs.at(-2) === bytes) runs[runs.length - 1] += 1; else runs.push(bytes, 1); return runs; }, []);
 export function readRamSplit(model, parts) {
   const x = expertLayers(model);
   const lists = parts.map(({ head, size }) => ggufTensorSizes(head, size));
@@ -4383,7 +4923,7 @@ export function readRamSplit(model, parts) {
   const tensors = lists.flat();
   for (const { name, bytes } of tensors) {
     const block = Number(/^blk\.(\d+)\./.exec(name)?.[1] ?? -1);
-    if (block >= blocks) continue;
+    if (block >= blocks) { if (model.experts.draftOnCard) others += bytes; continue; }
     if (/^blk\.\d+\.ffn_\w*exps\b/.test(name)) {
       if (!layers.has(block)) return null;
       layers.set(block, layers.get(block) + bytes);
@@ -4395,9 +4935,8 @@ export function readRamSplit(model, parts) {
   const sizes = [...layers.values()];
   if (sizes.includes(0)) return null;
   const tied = !tensors.some((t) => t.name === 'output.weight'); // 출력층이 토큰 임베딩과 같은 텐서면 카드에도 있어야 한다
-  const most = Math.max(...sizes);
   return {
-    ramSplit: [others + (tied ? embedding : 0), model.experts.parts === 2 ? most : Math.floor((most + largest) / 2), sizes.reduce((sum, bytes) => sum + bytes, embedding)],
+    ramSplit: [others + (tied ? embedding : 0), largest, embedding, runsOf(sizes)],
     ...(table ? { tableBytes: table } : {}),
   };
 }
@@ -4419,10 +4958,10 @@ export function ggufTensorBytes(bytes, name) {
 }
 
 // ============================================================================
-//  "흔한 단순 계산기"의 KV 추정 — 정확도 비교용
-//  거의 모든 기초 계산기/튜토리얼이 쓰는 식: 2 × 전체레이어 × KV헤드 × head_dim
-//  × 전체컨텍스트 × 바이트. 슬라이딩 윈도우·하이브리드 linear·글로벌 head_dim을
-//  무시하므로 최신 모델에서 KV를 크게 부풀린다.
+//  교과서 식의 KV 추정 — 비교용
+//  2 × 전체레이어 × KV헤드 × head_dim × 전체컨텍스트 × 바이트. 모든 층이 문맥 전체를
+//  같은 모양으로 담는다고 본다: Llama 1·2에는 맞고, 슬라이딩 윈도우·하이브리드 linear·
+//  글로벌 head_dim이 있는 최신 모델에서는 KV를 크게 부풀린다.
 // ============================================================================
 export function naiveKVCache(model, ctx, bits) {
   if (!model.kvHeads || !model.kvHeadDim || !model.layerCount) return 0;
