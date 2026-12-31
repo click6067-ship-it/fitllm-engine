@@ -4061,7 +4061,7 @@ export function safetensorsBytes(siblings) {
 }
 
 // 본체가 아닌 파일의 이름 낱말(이미지 인코더·초안 모델·LoRA·보정 행렬) — 저장소 이름에도 있으면 그 저장소에서는 본체다.
-const HELPER_WORD = /^(?:mmproj|mtp|nextn|dflash\d*|dfly|dspark\d*|eagle\d*|medusa|draft|drafter|imatrix|ngram|engram|lora|adapter|projector|vocoder)$/;
+const HELPER_WORD = /^(?:mmproj|mtp|nextn|dflash\d*|dfly|dspark\d*|eagle\d*|medusa|draft|drafter|imatrix|ngram|engram|ple|lora|adapter|projector|vocoder)$/;
 const wordsOf = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const lettersOf = (text) => wordsOf(text).join('');
 

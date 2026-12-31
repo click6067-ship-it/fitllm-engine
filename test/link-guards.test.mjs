@@ -329,3 +329,18 @@ test('a pasted command keeps its context length, and vLLM means the weights as r
   assert.deepEqual(read('https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/model-00001-of-00018.safetensors'), ['Qwen/Qwen3.8-27B', 'as released', null]); // 원본 가중치 파일을 연 링크
   assert.deepEqual(read('https://huggingface.co/Qwen/Qwen3.8-27B/tree/main'), ['Qwen/Qwen3.8-27B', null, null]);
 });
+
+test('a repository without a config.json says what it holds instead of calling itself gated', async () => {
+  // https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata (2026-12-31, 3.1M downloads): 가중치는 .strata, GGUF는 낱말 표뿐이다
+  const strata = { id: 'strata-engine/Qwen4-35B-A3B-Strata', sha: 'c'.repeat(40), tags: ['gguf', 'strata', 'base_model:quantized:Qwen/Qwen4-35B-A3B'], siblings: [
+    ['Qwen4-35B-A3B-Ultra.strata', 28078309376], ['Qwen4-35B-A3B-Balanced.strata', 22636199936], ['Qwen4-35B-A3B-PLE-Q8_0.gguf', 21760423792], ['Qwen4-35B-A3B-PLE-Q4.gguf', 11520226288],
+    ['Qwen4-35B-A3B-Vision.strata', 893190144], ['README.md', 9000]].map(([rfilename, size]) => ({ rfilename, size })) };
+  await assert.rejects(fetchHfModel(strata.id, fakeHf({ extra: { [strata.id]: strata } })), (e) => e.code === 'other_runtime'
+    && e.message === 'strata-engine/Qwen4-35B-A3B-Strata holds .strata files, made for another program, so their memory is not calculated here — ask for the original model Qwen/Qwen4-35B-A3B');
+  // 그림·소리 모델과 어댑터처럼 safetensors는 있는데 config.json이 없는 저장소
+  const adapter = { id: 'x/lora', sha: 'c'.repeat(40), tags: [], siblings: [{ rfilename: 'adapter_model.safetensors', size: 3e8 }, { rfilename: 'adapter_config.json', size: 900 }] };
+  await assert.rejects(fetchHfModel(adapter.id, fakeHf({ extra: { [adapter.id]: adapter } })), (e) => e.code === 'no_config' && /x\/lora has no config\.json/.test(e.message));
+  // 저장소 자체를 읽지 못한 것은 종전처럼 — 부르는 쪽이 이유를 가를 수 있게 상태 코드를 싣는다
+  await assert.rejects(fetchHfModel('x/private', { fetchImpl: async () => new Response('', { status: 401 }) }), (e) => !e.code && e.status === 401 && /model metadata is gated, private, or not found/.test(e.message));
+  await assert.rejects(fetchHfModel('x/busy', { fetchImpl: async () => new Response('', { status: 429 }) }), (e) => e.status === 429 && /limiting requests/.test(e.message));
+});

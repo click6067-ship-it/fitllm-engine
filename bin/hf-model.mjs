@@ -73,10 +73,13 @@ async function readJsonLimited(response, label, maxBytes = MAX_JSON_BYTES) {
   }
 }
 
+// 오류에 상태 코드를 싣는다 — 부르는 쪽(사이트의 /api/hf-config)이 '잠겼거나 없다'와 '잠시 막혔다'를 가른다
 function checkedResponse(response, label) {
-  if ([401, 403, 404].includes(response.status)) throw new Error(`${label} is gated, private, or not found`);
-  if (!response.ok) throw new Error(`${label} request failed with HTTP ${response.status}`);
-  return response;
+  if (response.ok) return response;
+  const why = [401, 403, 404].includes(response.status) ? 'is gated, private, or not found'
+    : response.status === 429 ? 'could not be read: Hugging Face is limiting requests from this address, try again in a few minutes'
+      : `request failed with HTTP ${response.status}`;
+  throw Object.assign(new Error(`${label} ${why}`), { status: response.status });
 }
 
 const urlPath = (value) => value.split('/').map(encodeURIComponent).join('/');
@@ -122,6 +125,17 @@ async function readRange({ bounded, get }, url, from, length) {
   }
 }
 
+// 저장소는 열리는데 모델 파일이나 config.json이 없다 — '잠겼다'고 하지 않고 무엇이 들어 있는지 말한다. 해당이 없으면 null
+function unreadableFiles({ id, siblings, tags }) {
+  const files = (siblings || []).filter((f) => f.size > 0).sort((a, b) => b.size - a.size);
+  if (!files.length) return null;
+  const [, format] = /(\.[a-z][a-z0-9_]*)$/i.exec(files[0].rfilename) || [];
+  if (format && !/^\.(?:safetensors|gguf|bin|pth?|ckpt|json|md|txt)$/i.test(format)) {
+    const origins = [...new Set((tags || []).map((t) => /^base_model:[a-z]+:(.+)$/.exec(t)?.[1]).filter(Boolean))];
+    return coded('other_runtime', `${id} holds ${format} files, made for another program, so their memory is not calculated here${origins.length === 1 ? ` — ask for the original model ${origins[0]}` : ''}`);
+  }
+  return files.some((f) => f.rfilename === 'config.json') ? null : coded('no_config', `${id} has no config.json, so its layer structure is unknown`);
+}
 async function readConfig({ bounded, get }, root) {
   const response = checkedResponse(await get(`${root}/config.json`), 'config.json');
   return bounded(() => readJsonLimited(response, 'config.json'));
@@ -255,7 +269,7 @@ async function structureBehind(hf, repo, config, builds, seen) {
   } catch (error) {
     if (own) return { baseId: id, base: own };
     if (!builds.baseId || error.code) throw error.code ? error : noOrigin(id);
-    throw coded('base_model_unread', `the original model ${next} could not be read (${error.message})`);
+    throw Object.assign(coded('base_model_unread', `the original model ${next} could not be read (${error.message})`), { status: error.status });
   }
 }
 
@@ -275,9 +289,16 @@ export async function fetchHfModel(input, { fetchImpl = globalThis.fetch, timeou
   const hf = session(fetchImpl, timeoutMs);
   const repo = await readMetadata(hf, id, ref.revision);
   let builds = hfBuilds(repo.metadata, null, { gguf: Boolean(tier || file), file });
-  const config = builds ? null : await readConfig(hf, repo.root);
+  if (builds && !file && !Object.keys(builds.files).length) { // GGUF가 보조 파일뿐인 저장소
+    const why = unreadableFiles(repo.metadata);
+    if (why?.code === 'other_runtime') throw why;
+  }
+  const config = builds ? null : await readConfig(hf, repo.root).catch((error) => { throw ([401, 403, 404].includes(error.status) && unreadableFiles(repo.metadata)) || error; });
   builds ||= hfBuilds(repo.metadata, config);
-  if (!builds) return { id, tier, revision: repo.revision, config, ...await readCheckpoint(hf, repo) };
+  if (!builds) {
+    const checkpoint = await readCheckpoint(hf, repo).catch((error) => { throw (error.noSize && unreadableFiles(repo.metadata)) || error; });
+    return { id, tier, revision: repo.revision, config, ...checkpoint };
+  }
   if (file) {
     tier = Object.keys(builds.files).find((t) => builds.files[t].names.includes(file));
     if (!tier) throw notMain();
