@@ -560,7 +560,7 @@ if (has('--json')) {
   const chipMatters = s.device.chip && s.used !== simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used;
   const noReceipt = runsWithRam ? 'receipts answer for the card alone, which this model does not fit'
     : !receiptCatalogModel ? 'receipts are for models on our list, not for a pasted repository'
-    : loadsReleased && isGpu ? 'receipts count GGUF files, not the released weights'
+    : released || (loadsReleased && isGpu) ? `receipts count ${isGpu ? 'GGUF files' : 'Macs at 4, 8 or 16 bits'}, not the released weights`
     : macGguf ? 'receipts count Macs with MLX builds, not GGUF files'
     : ollama ? "receipts count the file people download most, not Ollama's"
     : slotsGB > 0 ? 'receipts count one chat slot'

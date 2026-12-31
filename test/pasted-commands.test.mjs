@@ -88,6 +88,7 @@ test('no receipt link when the page behind it would count something else', () =>
   assert.equal(link('llama-server -m Llama-3.1-8B-Instruct-Q4_K_M.gguf', '--gpu', 'RTX 4090'), true); // 슬롯이 늘어도 같은 크기다
   assert.equal(link('mlx_lm.generate --model Qwen/Qwen3.8-27B --prefill-step-size 512', '--mac', '128', '--ctx', '65536'), false);
   assert.equal(link('mlx_lm.generate --model Qwen/Qwen3.8-27B', '--mac', '128', '--ctx', '65536'), true);
+  assert.equal(link('mlx_lm.generate --model openai/gpt-oss-20b', '--mac', '32'), false); // 4비트 출시본 — 영수증은 4·8·16비트만 안다
 });
 
 test('a command that asks for the whole context of the model is counted at that length', () => {

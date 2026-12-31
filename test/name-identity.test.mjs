@@ -131,3 +131,10 @@ test('모델: Ollama 이름과 공식 이름의 꾸밈말(-it, -instruct)이 같
   // 다른 크기·버전은 그대로 모른다고 한다
   for (const q of ['llama3.1:70b', 'gemma3:27b', 'qwen3:32b', 'qwen3.6:latest', 'llama3.1']) assert.notEqual(model(q).status, 'resolved', q);
 });
+
+test('the name of a listed repository without its owner is the same model: downloaded files are called that way', () => {
+  for (const m of LOCAL_MODELS) {
+    for (const id of (m.aliases || []).filter((a) => a.includes('/'))) assert.equal(resolveLocalModel(id.split('/').pop()).match?.name, m.name, id);
+  }
+  assert.equal(resolveLocalModel('NemoChonk-Nano-95B').match?.name, 'NemoChonk Nano 95B');
+});

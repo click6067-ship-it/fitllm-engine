@@ -5340,8 +5340,8 @@ function resolveModel(list, query, { limit = 5 } = {}) {
   const isRepo = String(query).includes('/');
   const tokens = modelNameTokens(query);
   if (tokens && !isRepo) {
-    // 붙여 쓴 이름('Qwen3.8-27B')은 전체가 같을 때 정확 일치다
-    const glued = list.filter((item) => namesOf(item).some((n) => !isRepoId(n) && modelNameTokens(n)?.join(' ') === tokens.join(' ')));
+    // 붙여 쓴 이름('Qwen3.8-27B')은 전체가 같을 때 정확 일치다. 저장소의 이름 부분('Meta-Llama-3.1-8B-Instruct')도 그렇다 — 내려받은 파일이 그 이름을 쓴다
+    const glued = list.filter((item) => namesOf(item).some((n) => modelNameTokens(n.split('/').pop())?.join(' ') === tokens.join(' ')));
     if (glued.length === 1) return resolved(glued[0], 'exact');
   }
   const contains = (own, wanted) => wanted.length > 0 && wanted.every((t) => own.includes(t));
