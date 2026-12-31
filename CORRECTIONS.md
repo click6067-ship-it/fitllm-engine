@@ -28,6 +28,32 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 `--mac 36 --quant Q4_K_M` ignored the file type and answered for 8-bit without a word, and so did a pasted file name or Ollama tag. GGUF files on a Mac are now counted at their own size with llama.cpp's buffers, and an unknown precision ends with exit 2.
 
+### GLM-5.2 and GLM-5.3 need more memory at a long context than we said
+
+**What was wrong.** 21 of their 78 layers choose what to look at, and llama.cpp keeps an extra key per token for that. We did not count it, so the KV cache was 5.6% too small. For these models, Qwen4-35B-A3B and the two small Gemma 4 models, llama.cpp also needs a larger compute buffer at a long context than the formula of 2.25.0 gives.
+
+**What it did.** At 1M tokens GLM-5.2 and GLM-5.3 were 7.1 GiB too low (0.7 GiB at 128K), Qwen4-35B-A3B 0.4 GiB, and Gemma 4 e2b and e4b 0.1 GiB at 128K. Six answers change among 152,750 combinations of card, model, file type, cache type and context, all of them for the two small Gemma 4 models: from "tight" to "won't fit".
+
+**How it was checked.** For 50 of the 52 catalog models we had the official llama.cpp build b13845 calculate the memory for a public GGUF file at contexts up to 1M tokens. Of the 173 comparisons for models that 2.25.0 already had, 18 were above its figure and none is above the new one. The numbers are [stored here](test/fixtures/llamacpp-memory-2026-12-31.json).
+
+### Unsloth's `UD-Q4_K_M` files were left out of "the largest public file"
+
+**What was wrong.** For each file type we count the largest public file. We skipped files whose name starts with `UD-`. For many mixture-of-experts models Unsloth publishes its Q4_K_M, Q5_K_M and Q6_K files only under such names.
+
+**What it did.** Ten sizes of five models were 1.1 to 9.5% too low: Gemma 4 26B A4B Q5_K_M (18.0 GiB, the file is 19.7) and Q6_K, all three of Qwen-AgentWorld-35B-A3B and GLM-5.2, Laguna S 2.1 Q5_K_M and Qwen 3.6 35B-A3B Q5_K_M. With the real sizes 100 of the same 152,750 answers become stricter. Gemma 4 26B A4B Q5_K_M with a 16K context on an RTX 4090 goes from "fits" to "tight".
+
+### A name was answered with a different product
+
+`RTX 4070 SUPER` was answered as the RTX 4070 Ti SUPER (16 GB instead of 12), `RTX 2080` as the RTX 2080 Ti, `GLM-4.7` as GLM-4.7-Flash, and `Gemma 3` as its 1B model. The search took the only entry that contained the words. A name now resolves only when no word that tells products apart (Ti, SUPER, Laptop, Flash, a size) is missing from it. Otherwise the tool lists what you may have meant and ends with exit 2. We also added 99 graphics cards, laptops included.
+
+### Pasted Hugging Face links did not use the files behind them
+
+An MLX repository was counted from its parameter count (12.8 GiB for one that is 14.95 GiB), an FP8 repository was answered at Q4_K_M size, and GGUF repositories were refused. The real bytes of the chosen file are used now, and a repository that does not match its original model is refused.
+
+### A crash looked like "won't fit"
+
+If the command-line tool crashed, it ended with exit code 1, which means "won't fit". It now ends with 2, "no answer".
+
 ### `fitllm scan` and `measure --from-ollama` did not look at what is installed
 
 `fitllm scan` never recognised the hardware of a real machine: it listed the models and gave no verdict. Its tests passed the hardware in directly, so they did not notice. It also treated every model as Q4_K_M, whatever was installed. `measure --from-ollama` wrote Q4_K_M and an 8K context into its report for every model. Both now use what the runtime reports, and the report skips a precision we have no size for. No published measurement came from this command.

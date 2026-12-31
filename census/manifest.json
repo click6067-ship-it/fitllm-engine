@@ -5,7 +5,7 @@
  "generated": "2026-12-31",
  "license": "CC0-1.0",
  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
- "rows": 19366,
+ "rows": 21892,
  "devices": 107,
  "devices_covered": 203,
  "measured_rows": 25,
@@ -16,8 +16,8 @@
   "source": "https://github.com/click6067-ship-it/fitllm-engine/tree/master/census"
  },
  "sha256": {
-  "census-v1.json": "2bb3e2d6fb5a516e5380946c0dbe879a95f68e0c9155f826210f485e8b9026cf",
-  "census-v1.csv": "773dfa3c9c46b18ce6378037030cfc4d6762d12ee3e6b2ad3d37a5b1351630ee",
+  "census-v1.json": "1d5c92b6966700d647fb3b01357b43afe81b307b9a93a7f3fc5f65e17912c4e6",
+  "census-v1.csv": "5e0e67516d9bcb0ae30de0ecdd5f77cee2c28f92a3ffb0bcb2809be55400197c",
   "devices.csv": "a9cb0baaf254a2a2a1e773a73b9a921155233d01f2790c481b8c1becce5db912"
  },
  "engine": {

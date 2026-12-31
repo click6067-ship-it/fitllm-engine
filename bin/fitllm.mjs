@@ -390,6 +390,7 @@ if (has('--json')) {
     ...(offload ? { offload: {
       verdict: offload.verdict, ...(offload.reason ? { reason: offload.reason } : {}), cpuMoe: offload.cpuMoe, layersInRam: offload.layers, expertLayers: offload.expertLayers,
       cardUsedGB: +offload.cardUsedGB.toFixed(2), ramWeightsGB: +offload.ramWeightsGB.toFixed(2), ramReserveGB: offload.ramReserveGB, ramNeededGB: +offload.ramNeededGB.toFixed(2), systemRamGB,
+      ...(offload.tableOnDiskGB ? { tableOnDiskGB: +offload.tableOnDiskGB.toFixed(2) } : {}), // llama.cpp가 파일에서 바로 읽는 표 — RAM에 넣지 않은 몫
     } } : {}),
     ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
     ...(basis ? { basis } : {}),
@@ -402,6 +403,7 @@ if (has('--json')) {
     console.log(`✓ RUNS WITH SYSTEM RAM — ${model.name} on ${hwLabel} + ${systemRamGB} GB of RAM @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
     console.log(`  card ${fmtGB(offload.cardUsedGB)} / ${s.memoryGB} GB · RAM ${fmtGB(offload.ramWeightsGB)} of weights + ${offload.ramReserveGB} for the system and other programs = ${fmtGB(offload.ramNeededGB)} / ${systemRamGB} GB`);
     console.log(`  ${split} stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe ${offload.cpuMoe}). Slower than a model that fits on the card.`);
+    if (offload.tableOnDiskGB) console.log(`  ${fmtGB(offload.tableOnDiskGB)} GB of the file (a lookup table) is read from disk while it runs, so keep it on a fast SSD.`);
     console.log('  on the card alone:');
   }
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
@@ -425,7 +427,7 @@ if (has('--json')) {
       const here = detection ? totalmem() / 1024 ** 3 : null;
       if (offload.reason === 'card') console.log(`  → system RAM does not help: with every expert layer in RAM the card still needs ${fmtGB(offload.cardUsedGB)} GB`);
       else if (offload.reason === 'ram') console.log(`  → with ${systemRamGB} GB of system RAM it does not run either: ${split} would have to stay there, which needs ${fmtGB(offload.ramNeededGB)} GB`);
-      else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
+      else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM${offload.tableOnDiskGB ? ' and a fast SSD' : ''}: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
     }
     console.log(`  → ${fix.text}`);
     if (s.promptTableGB > 0 && !s.device.chip) {

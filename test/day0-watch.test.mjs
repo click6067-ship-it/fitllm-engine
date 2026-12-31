@@ -929,6 +929,8 @@ test('namespaceAllowlistCoversCatalogVendors: 카탈로그에 행이 있는 벤�
     Llama: 'meta-llama',
     MiniCPM: 'openbmb',
     Draft: 'Qwen',
+    Inkling: 'thinkingmachines',
+    NemoChonk: 'mistralai',
   };
   const groups = [...new Set(LOCAL_MODELS.map((m) => m.group))];
   for (const group of groups) {

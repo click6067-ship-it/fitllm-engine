@@ -66,23 +66,51 @@ test('구조: 처음 보는 계열이나 뜻을 모르는 배치는 읽지 않�
   }
 });
 
-test('카드 쪽: 어떤 공개 파일에서 몇 층을 옮겨도, 카드에 남는 가중치를 실제보다 작게 세지 않는다', () => {
+test('붙여넣은 파일: 어떤 공개 파일에서 몇 층을 옮겨도, 카드에 남는 가중치와 RAM으로 간 전문가를 실제보다 작게 세지 않는다', () => {
   for (const f of headers) {
     const tier = f.tier === 'F16' ? 'FP16' : 'Q4_K_M'; // 이름이 아니라 크기로 센다 — F16 파일만 나머지 텐서가 16비트다
     const model = withFile(f.model, f.fileBytes, f.tableBytes, tier);
-    const real = spread(f.layerBytes);
     const n = expertLayers(model).layers.length;
+    const real = spread(f.layerBytes);
+    // 파일 끝에 초안용(MTP) 층이 붙어 있어도 켜지 않으면 카드에 올라가지 않는다(llamacpp-own-numbers.test.mjs의 GLM-5.2·GLM-5.3-Flash).
+    // 그 층의 전문가는 여기서 빼고, 카드에 올라가지 않는 나머지(그 층의 작은 텐서, 토크나이저가 든 머리글)는 64 MiB까지 봐준다
+    const draft = real.splice(n).reduce((sum, b) => sum + b, 0);
+    // 토큰 임베딩은 늘 RAM에 있다(출력층이 같은 텐서를 쓰는 Gemma만 카드에도 올린다)
+    const file = f.fileBytes - f.tableBytes - draft - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
     let moved = 0;
     for (let k = 1; k <= n; k++) {
       moved += real[k - 1];
-      const stays = f.fileBytes - f.tableBytes - moved;
+      const stays = file - moved;
       const s = simulateOffload(model, card('RTX 4090'), 8192, { weightBpw: bpwOf(tier), kvBits: 16 }, { layers: k });
-      assert.ok(s.cardWeightsGB * GiB >= stays, `${f.repo} ${f.tier}, ${k}/${n}: ${(s.cardWeightsGB).toFixed(2)} < real ${(stays / GiB).toFixed(2)} GiB`);
+      assert.ok(s.cardWeightsGB * GiB + 64 * MiB >= stays, `${f.repo} ${f.tier}, ${k}/${n}: ${(s.cardWeightsGB).toFixed(2)} < real ${(stays / GiB).toFixed(2)} GiB`);
+      assert.ok(s.ramWeightsGB * GiB >= moved, `${f.repo} ${f.tier}, ${k}/${n}: RAM ${s.ramWeightsGB.toFixed(2)} < real ${(moved / GiB).toFixed(2)} GiB`);
       // 넉넉해도 한 층 + 전문가가 아닌 몫의 정밀도 차이까지다
-      const slack = Math.max(...real) + 0.75 * (moved / k) + (f.elements - expertLayers(model).paramsPerLayer * n) * (9 / 8);
+      const slack = draft + f.tokenEmbeddingBytes + Math.max(...real) + moved / k + (f.elements - expertLayers(model).paramsPerLayer * n) * (9.5 / 8);
       assert.ok(s.cardWeightsGB * GiB <= stays + slack, `${f.repo} ${f.tier}, ${k}/${n}: too cautious by ${((s.cardWeightsGB * GiB - stays) / GiB).toFixed(2)} GiB`);
     }
   }
+});
+
+test('목록 모델: 권하는 배치(--n-cpu-moe)가 읽어 본 공개 파일 전부에서 카드에 들어가고, RAM도 옮긴 전문가보다 작게 세지 않는다', () => {
+  // 층마다 크기가 다르다: bartowski의 Nex-N2.5-Pro는 앞쪽 층이 커서 앞 15층이 평균 18층만큼이고, unsloth의 Qwen4는 앞 32층이 평균 30.6층만큼이다
+  let checked = 0;
+  for (const f of headers) {
+    const row = byId(f.model);
+    if (!row.ggufRamSplit?.[f.tier] || row.nativeFp4Params) continue; // 출시 4비트를 더 큰 정밀도로 다시 만든 파일(DeepSeek-V4-Pro)은 세는 대상이 아니다
+    const n = expertLayers(row).layers.length;
+    const real = spread(f.layerBytes);
+    const draft = real.splice(n).reduce((sum, b) => sum + b, 0);
+    const file = f.fileBytes - f.tableBytes - draft - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
+    for (let k = 1, moved = 0; k <= n; k++) {
+      moved += real[k - 1];
+      const s = simulateOffload(row, card('RTX 4090'), 8192, { weightBpw: bpwOf(f.tier), kvBits: 16 }, { layers: k });
+      assert.ok(s.cardWeightsGB * GiB + 64 * MiB >= file - moved, `${f.repo} ${f.tier}, ${k}/${n}: card ${s.cardWeightsGB.toFixed(2)} < real ${((file - moved) / GiB).toFixed(2)} GiB`);
+      assert.ok(s.ramWeightsGB * GiB + 64 * MiB >= moved, `${f.repo} ${f.tier}, ${k}/${n}: RAM ${s.ramWeightsGB.toFixed(2)} < real ${(moved / GiB).toFixed(2)} GiB`);
+      if (k === n) assert.ok(s.ramWeightsGB * GiB >= moved + f.tokenEmbeddingBytes, `${f.repo} ${f.tier}: RAM ${s.ramWeightsGB.toFixed(2)} < experts + embedding`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 1500, String(checked));
 });
 
 test('카드 전체: llama.cpp가 스스로 계산한 72개 배치보다 작게 답하지 않는다', () => {
@@ -101,8 +129,9 @@ test('카드 전체: llama.cpp가 스스로 계산한 72개 배치보다 작게 
     const label = `${id} at ${ctx}, --n-cpu-moe ${cpuMoe}: ${ours.toFixed(2)} vs llama.cpp ${llama.toFixed(2)} GiB`;
     assert.ok(ours >= llama, label);
     assert.ok(ours <= llama * 1.03 + 4, label); // 넉넉해도 여기까지
-    // RAM: 옮긴 전문가 + 낱말 표. 토큰 임베딩(1.2 GiB까지)은 10 GB 여유 안에 있다
-    if (k) assert.ok(s.ramWeightsGB + 1.2 >= inRam[0] / 1024, `${label} · RAM ${s.ramWeightsGB.toFixed(2)} vs ${(inRam[0] / 1024).toFixed(2)}`);
+    // RAM: 옮긴 전문가 + 낱말 표(4 GiB가 넘으면 파일에서 읽지만 llama.cpp는 이 칸에 적는다). 토큰 임베딩(1.2 GiB까지)은 10 GB 여유 안에 있다
+    const ram = k && s.ramWeightsGB + (s.tableOnDiskGB || 0);
+    if (k) assert.ok(ram + 1.2 >= inRam[0] / 1024, `${label} · RAM ${ram.toFixed(2)} vs ${(inRam[0] / 1024).toFixed(2)}`);
   }
 });
 
@@ -136,13 +165,15 @@ test('손계산: RTX 4090 한 장과 gpt-oss-120b, 문맥 8K', () => {
   // 전문가 한 층 = 128 × 3 × 2880 × 2880 = 3,185,049,600개. 전문가가 아닌 몫 = 체크포인트 116,829,156,672개 − 36층
   const layer = 3185049600;
   assert.equal(expertLayers(byName('gpt-oss-120b')).paramsPerLayer, layer);
-  const others = 116829156672 - 36 * layer;
-  const average = (whole.param * GiB - others * 9 / 8) / 36; // 전문가가 아닌 몫을 9비트로 다 빼고 남은 것을 36층에 나눈 값
+  // 카드에 남는 몫 = unsloth Q4_K_M 62,768,723,552 B − 토큰 임베딩 398,154,240 B − 전문가 1,696,481,280 × 36층
+  const others = 62768723552 - 398154240 - 1696481280 * 36;
+  assert.equal(others, 1297243232);
+  const average = (whole.param * GiB - others) / 36;
   const k = s.layers;
-  assert.ok(Math.abs(s.cardWeightsGB - (whole.param - (k - 0.75) * average / GiB)) < 1e-9);
-  // 카드에는 옮긴 층의 전문가 한 층이 잠깐 올라온다: 층 하나 + 전문가 4개 × 텐서 3개 × 배치 512 × 폭 2880 × 4바이트 + 여유 64 MiB.
+  assert.ok(Math.abs(s.cardWeightsGB - (whole.param - (k - 1) * average / GiB)) < 1e-9);
+  // 카드에는 옮긴 층의 전문가 텐서가 둘까지(한 층의 2/3) 잠깐 올라온다: 텐서 둘 + 전문가 4개 × 텐서 3개 × 배치 512 × 폭 2880 × 4바이트 + 여유 64 MiB.
   // 마스크 8 MiB(8192 × 512 × 2), 캐시 315 MiB(llama.cpp가 이 문맥에서 잡는 값), 카드 예약 0.6 GiB
-  const copy = layer * (whole.param * GiB) / 116829156672 + 4 * 3 * 512 * 2880 * 4 + 64 * MiB;
+  const copy = (1696481280 + 564019200) / 2 + 4 * 3 * 512 * 2880 * 4 + 64 * MiB; // 가장 큰 층과 가장 큰 텐서의 평균 = 텐서 둘
   const expected = s.cardWeightsGB + (copy + 8 * MiB + 315 * MiB) / GiB + 0.6;
   assert.ok(Math.abs(s.cardUsedGB - expected) < 0.002, `${s.cardUsedGB} vs ${expected}`);
   assert.ok(s.cardUsedGB <= 24 && s.cardUsedGB > 24 - 1.6, '한 층만 덜 옮겨도 넘치는 가장 작은 수');
@@ -186,11 +217,37 @@ test('계산하지 않는 경우: 카드만으로 들어감 · 전문가 없는 
   assert.equal(simulateOffload(byName('Qwen 3.8 2.4T-A95B'), gpuDevice(spark), 8192, q), null);
 });
 
-test('낱말 표도 RAM에 든다 — Qwen4는 표 11.5 GB를 함께 센다', () => {
-  const s = simulateOffload(byName('Qwen4-35B-A3B'), card('RTX 4060'), 8192, { weightBpw: Q4, kvBits: 16 });
-  const whole = simulate(byName('Qwen4-35B-A3B'), card('RTX 4060'), 8192, { weightBpw: Q4, kvBits: 16 });
-  assert.ok(whole.pleOffloadGB > 10);
-  assert.ok(s.ramWeightsGB > whole.pleOffloadGB);
+test('카드에 남는 몫과 한 번에 복사하는 몫은 읽은 공개 파일 가운데 가장 큰 값이다 — 모양이 같은 행은 함께 쓴다', () => {
+  const shape = (m) => JSON.stringify([m.hiddenSize, m.experts.count, m.experts.width, m.experts.others]);
+  const largest = {};
+  for (const f of headers) {
+    const row = byId(f.model);
+    const tied = f.model.startsWith('google/gemma'); // 출력층이 토큰 임베딩과 같은 텐서라 카드에 있어야 한다
+    const rest = f.fileBytes - f.tableBytes - spread(f.layerBytes).reduce((sum, b) => sum + b, 0) - (tied ? 0 : f.tokenEmbeddingBytes);
+    const main = spread(f.layerBytes).slice(0, expertLayers(row).layers.length);
+    const pair = row.experts.parts === 2 ? Math.max(...main) : Math.floor((Math.max(...main) + f.largestTensor) / 2);
+    const inRam = main.reduce((sum, b) => sum + b, 0) + f.tokenEmbeddingBytes;
+    const key = `${shape(row)} ${f.tier}`;
+    largest[key] = [rest, pair, inRam].map((bytes, i) => Math.max(largest[key]?.[i] || 0, bytes));
+  }
+  let stored = 0;
+  for (const m of LOCAL_MODELS.filter((x) => x.ggufRamSplit)) {
+    for (const [tier, stored3] of Object.entries(m.ggufRamSplit)) {
+      const [bytes] = stored3;
+      // DeepSeek-V4-Pro는 출시 4비트를 더 큰 정밀도로 다시 만든 파일만 읽었다 — RAM 몫은 출시 크기로 센다
+      assert.deepEqual(stored3, largest[`${shape(m)} ${tier}`].slice(0, m.name === 'DeepSeek-V4-Pro' ? 2 : 3), `${m.name} ${tier}`);
+      assert.ok(bytes * 8 <= m.experts.others * 9.5, `${m.name} ${tier}: ${((bytes * 8) / m.experts.others).toFixed(2)} bits`); // 모르는 단계에 쓰는 상한이 이것보다 작지 않다
+      stored++;
+    }
+  }
+  assert.ok(stored >= 30, String(stored));
+  // 상한 9.5비트는 읽은 모든 파일에서 성립한다(F16 파일만 16비트)
+  for (const f of headers.filter((h) => h.tier !== 'F16')) {
+    const m = byId(f.model);
+    const draft = spread(f.layerBytes).slice(expertLayers(m).layers.length);
+    const rest = f.fileBytes - f.tableBytes - spread(f.layerBytes).reduce((sum, b) => sum + b, 0) - (f.model.startsWith('google/gemma') ? 0 : f.tokenEmbeddingBytes);
+    if (!draft.length) assert.ok(rest * 8 <= m.experts.others * 9.5, `${f.repo} ${f.tier}: ${((rest * 8) / m.experts.others).toFixed(2)} bits`);
+  }
 });
 
 const BIN = new URL('../bin/fitllm.mjs', import.meta.url).pathname;
@@ -230,4 +287,17 @@ test('붙여넣은 링크도 같은 길로 간다 — 구조는 원본, 크기�
   assert.deepEqual(expertLayers(model), expertLayers(byName('Qwen 3.6 35B-A3B')));
   const s = simulateOffload(model, card('RTX 4060', 'windows-display'), 32768, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 }, { systemRamGB: 32 });
   assert.equal(s?.verdict ?? 'card alone', 'yes');
+});
+
+test('명령: 파일에서 바로 읽는 표가 있으면 크기와 빠른 SSD를 함께 말한다 — RAM으로 세지 않은 몫을 숨기지 않는다', () => {
+  // Qwen3.8-Flash-Next Q4_K_M: per_layer_token_embd 35,200,168,960 B = 32.8 GiB. llama.cpp는 4 GiB가 넘는 표를 파일에서 읽는다(--lazy-mode auto)
+  const ok = cli('Qwen3.8-Flash-Next', '--gpu', 'RTX 4060', '--system-ram', '96');
+  assert.equal(ok.code, 0, ok.out);
+  assert.match(ok.out, /32\.8 GB of the file \(a lookup table\) is read from disk while it runs, so keep it on a fast SSD/);
+  const alone = cli('Qwen3.8-Flash-Next', '--gpu', 'RTX 4060');
+  assert.equal(alone.code, 1);
+  assert.match(alone.out, /it runs in a PC with 96 GB of system RAM and a fast SSD/);
+  assert.equal(JSON.parse(cli('Qwen3.8-Flash-Next', '--gpu', 'RTX 4060', '--system-ram', '96', '--json').out).offload.tableOnDiskGB, 32.78);
+  // 표가 없는 모델과 4 GiB보다 작은 표는 그런 말을 하지 않는다
+  for (const name of ['gpt-oss-120b', 'GLM-4.7-Flash']) assert.doesNotMatch(cli(name, '--gpu', 'RTX 4060', '--system-ram', '96').out, /SSD, |fast SSD/, name);
 });

@@ -113,7 +113,8 @@ test('계산 버퍼: 카탈로그 모델은 전부 어휘·폭을 알고, 모르
   const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
   for (const m of LOCAL_MODELS) {
     const base = calcRuntimeOverhead(m, 512, q, card('RTX 4090')).activationOverheadGB - 512 * 1024 / GiB; // 마스크를 뺀 계산 버퍼
-    assert.ok(base > 0.2 && base < 0.65, `${m.name}: ${base}`); // 0.8이면 어휘나 폭을 못 찾은 것이다
+    const measured = ((m.promptBuffer?.minMiB || 0) + 64) / 1024; // 실측 바닥이 있는 행(Inkling 792 MiB)은 그 값까지
+    assert.ok(base > 0.2 && base <= Math.max(0.65, measured), `${m.name}: ${base}`); // 0.8이면 어휘나 폭을 못 찾은 것이다
   }
   const unknown = { name: 'unknown', totalParams: 8, layerCount: 32, kvHeads: 8, kvHeadDim: 128, maxContext: 131072 };
   near(calcRuntimeOverhead(unknown, 512, q, card('RTX 4090')).activationOverheadGB, 0.8 + 512 * 1024 / GiB, 1e-9, 'unknown shape');

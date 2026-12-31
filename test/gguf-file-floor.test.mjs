@@ -22,8 +22,9 @@ const TOLERANCE = 1.01;
 test('fixture covers every catalog row with public GGUFs except the shipped-FP4 rows', () => {
   const names = Object.keys(FIX.largestReferenceFile).sort();
   assert.deepEqual(names, LOCAL_MODELS.filter((m) => !m.nativeFp4Params).map((m) => m.name).sort());
-  // 기준 배포자에 그 단계 파일이 없으면 칸이 없다(Qwen-AgentWorld Q4_K_M·Q5_K_M은 vultr 파일뿐 — 문서의 '그 밖의 업로더' 표)
-  assert.equal(FIX.largestReferenceFile['Qwen-AgentWorld-35B-A3B'].Q4_K_M, undefined);
+  // unsloth의 UD-<단계>도 그 단계의 파일이다(2026-12-31). 그 저장소에는 다른 Q4_K_M이 없고, `…:Q4_K_M`으로 받으면 이 파일이 온다
+  // — 2.25.0까지는 빼고 세어, 5개 모델의 10개 단계에서 실제 파일보다 1.1–9.5% 작게 답했다
+  assert.match(FIX.largestReferenceFile['Qwen-AgentWorld-35B-A3B'].Q4_K_M.file, /UD-Q4_K_M/);
 });
 
 test('every reference GGUF is at most 1% above the engine weights of its tier (GB10 and discrete GPU paths)', () => {
@@ -39,7 +40,7 @@ test('every reference GGUF is at most 1% above the engine weights of its tier (G
       if (m.added <= '2026-10-27') historicalChecks++;
     }
   }
-  assert.equal(historicalChecks, 133); // 2026-10-27 Spark-X2.6-4B 5단계
+  assert.equal(historicalChecks, 139); // 2026-10-27 Spark-X2.6-4B 5단계 · 2026-12-31 UD-<단계>만 있던 GLM-5.2 3 + AgentWorld 3
 });
 
 test('a floor is stored only where the tier average is more than 1% short, and then the weights equal it exactly', () => {
@@ -50,12 +51,13 @@ test('a floor is stored only where the tier average is more than 1% short, and t
       assert.ok(bytes > formulaBytes(m, tier(t)) * TOLERANCE, `${m.name} ${t}: floor not needed`);
       assert.equal(weightBytes(m, tier(t), SPARK), bytes, `${m.name} ${t}`);
       // 픽스처의 그 모델 최대 파일 이상이다(같은 텐서 목록인 행끼리는 큰 쪽을 함께 쓴다)
-      const own = FIX.largestReferenceFile[m.name]?.[t]?.bytes;
+      const twin = LOCAL_MODELS.find((x) => x !== m && JSON.stringify(x.ggufFileSource?.config) === JSON.stringify(m.ggufFileSource.config)); // GLM-5.3은 GLM-5.2의 파일을 쓴다
+      const own = (FIX.largestReferenceFile[m.name]?.[t] || FIX.largestReferenceFile[twin?.name]?.[t])?.bytes;
       assert.ok(own && bytes >= own, `${m.name} ${t}: floor below its own largest file`);
       if (m.added <= '2026-10-27') historicalFloors++;
     }
   }
-  assert.equal(historicalFloors, 65); // 2026-10-27: Spark-X2.6-4B 3단계 + 같은 텐서 목록인 Spark-X2.5-4B Q6_K
+  assert.equal(historicalFloors, 75); // 2026-10-27: Spark-X2.6-4B 3단계 + 같은 텐서 목록인 Spark-X2.5-4B Q6_K · 2026-12-31: GLM-5.2·5.3 6 + AgentWorld 3 + Laguna S 1
 });
 
 test('rows that share a tensor list share the same floors (Qwen 3.6 27B · Qwen 3.8 27B)', () => {

@@ -80,6 +80,10 @@
     {
       "namespace": "Nanbeige",
       "identityEvidenceUrl": "https://huggingface.co/Nanbeige"
+    },
+    {
+      "namespace": "thinkingmachines",
+      "identityEvidenceUrl": "https://huggingface.co/thinkingmachines"
     }
   ],
   "pipelineTags": [

@@ -1,6 +1,6 @@
 {
  "date": "2026-10-23",
- "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs. 2026-11-28 additions use the same tier matching, with explicitly pinned model-specific community sources where no reference publisher has a standard tier (Xylolabs/AtomicChat for Aion, Do0rMaMu for Sarvam; no AD/DSpark/modified variants). 2026-12-29 additions: six rows, same publishers and exclusions; Qwen4 per_layer_token_embd bytes read from the headers of all 16 reference files.",
+ "method": "Largest same-name tier file (split parts summed; UD-/_L/-XL/MTP-only/mmproj excluded) among unsloth, bartowski, ggml-org, lmstudio-community, mradermacher and the model's official org, from https://huggingface.co/api/models/<repo>/revision/<sha>?blobs=true. Rows with shipped FP4 experts are covered by native-fp4.test.mjs. 2026-11-28 additions use the same tier matching, with explicitly pinned model-specific community sources where no reference publisher has a standard tier (Xylolabs/AtomicChat for Aion, Do0rMaMu for Sarvam; no AD/DSpark/modified variants). 2026-12-29 additions: six rows, same publishers and exclusions; Qwen4 per_layer_token_embd bytes read from the headers of all 16 reference files. 2026-12-31 additions: GLM-5.4 has no file from these publishers, so the largest of Xylolabs, DevQuasar and xCloudinfo; Hy4.1-flash also counts Xylolabs (the most downloaded) and DevQuasar next to bartowski, and leaves out AngelSlim's Q4_K_M, which stock llama.cpp cannot load (ggml-org/llama.cpp issue 35059); n-gram table bytes read from the file headers. NemoChonk ships 4-bit experts and is covered by native-fp4.test.mjs. UD-<tier> files of unsloth (Q4_K_M, Q5_K_M, Q6_K) count since 2026-12-31: for many mixture models they are the only file of that tier in the most downloaded repository.",
  "largestReferenceFile": {
   "GLM-4.7-Flash": {
    "Q4_K_M": {
@@ -30,6 +30,21 @@
    }
   },
   "GLM-5.2": {
+   "Q4_K_M": {
+    "bytes": 465825525088,
+    "source": "unsloth/GLM-5.2-GGUF@abc55e72527792c6e77069c99b4cb7de16fa9f23",
+    "file": "UD-Q4_K_M/GLM-5.2-UD-Q4_K_M-00001-of-00011.gguf (+10)"
+   },
+   "Q5_K_M": {
+    "bytes": 560830479904,
+    "source": "unsloth/GLM-5.2-GGUF@abc55e72527792c6e77069c99b4cb7de16fa9f23",
+    "file": "UD-Q5_K_M/GLM-5.2-UD-Q5_K_M-00001-of-00013.gguf (+12)"
+   },
+   "Q6_K": {
+    "bytes": 625858969376,
+    "source": "unsloth/GLM-5.2-GGUF@abc55e72527792c6e77069c99b4cb7de16fa9f23",
+    "file": "UD-Q6_K/GLM-5.2-UD-Q6_K-00001-of-00014.gguf (+13)"
+   },
    "Q8_0": {
     "bytes": 801357672256,
     "source": "unsloth/GLM-5.2-GGUF@abc55e72527792c6e77069c99b4cb7de16fa9f23",
@@ -75,9 +90,9 @@
     "file": "Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf"
    },
    "Q5_K_M": {
-    "bytes": 25913185920,
-    "source": "bartowski/Qwen_Qwen3.6-35B-A3B-GGUF@5c2410d71524f4f72b023ce8daf7a80528226d5f",
-    "file": "Qwen_Qwen3.6-35B-A3B-Q5_K_M.gguf"
+    "bytes": 26456194016,
+    "source": "unsloth/Qwen3.6-35B-A3B-GGUF@a483e9e6cbd595906af30beda3187c2663a1118c",
+    "file": "Qwen3.6-35B-A3B-UD-Q5_K_M.gguf"
    },
    "Q6_K": {
     "bytes": 30947309184,
@@ -96,6 +111,21 @@
    }
   },
   "Qwen-AgentWorld-35B-A3B": {
+   "Q4_K_M": {
+    "bytes": 22134529280,
+    "source": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF@3a305abf5cfd119ee999dfe929c433746edd8d63",
+    "file": "Qwen-AgentWorld-35B-A3B-UD-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 26456194304,
+    "source": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF@3a305abf5cfd119ee999dfe929c433746edd8d63",
+    "file": "Qwen-AgentWorld-35B-A3B-UD-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 29308321024,
+    "source": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF@3a305abf5cfd119ee999dfe929c433746edd8d63",
+    "file": "Qwen-AgentWorld-35B-A3B-UD-Q6_K.gguf"
+   },
    "Q8_0": {
     "bytes": 36903140608,
     "source": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF@3a305abf5cfd119ee999dfe929c433746edd8d63",
@@ -195,14 +225,14 @@
     "file": "google_gemma-4-26B-A4B-it-Q4_K_M.gguf"
    },
    "Q5_K_M": {
-    "bytes": 19319198848,
-    "source": "bartowski/google_gemma-4-26B-A4B-it-GGUF@10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d",
-    "file": "google_gemma-4-26B-A4B-it-Q5_K_M.gguf"
+    "bytes": 21150365408,
+    "source": "unsloth/gemma-4-26B-A4B-it-GGUF@c099eb48e663fd284577b04978a94ffccb261841",
+    "file": "gemma-4-26B-A4B-it-UD-Q5_K_M.gguf"
    },
    "Q6_K": {
-    "bytes": 22862577280,
-    "source": "bartowski/google_gemma-4-26B-A4B-it-GGUF@10f3b41bcf8d3047f4e136e7197ffc2dd1654c9d",
-    "file": "google_gemma-4-26B-A4B-it-Q6_K.gguf"
+    "bytes": 23172478688,
+    "source": "unsloth/gemma-4-26B-A4B-it-GGUF@c099eb48e663fd284577b04978a94ffccb261841",
+    "file": "gemma-4-26B-A4B-it-UD-Q6_K.gguf"
    },
    "Q8_0": {
     "bytes": 26859861728,
@@ -526,9 +556,9 @@
     "file": "laguna-s-2.1-Q4_K_M.gguf"
    },
    "Q5_K_M": {
-    "bytes": 83984761120,
-    "source": "bartowski/Laguna-S-2.1-GGUF@66e90acc3ff8d007a084c0360ae6ffcd3ede66e7",
-    "file": "Laguna-S-2.1-Q5_K_M/Laguna-S-2.1-Q5_K_M.gguf"
+    "bytes": 87859229344,
+    "source": "unsloth/Laguna-S-2.1-GGUF@750f92f90cf54159c4d7a610cb7b3e74498e75c6",
+    "file": "UD-Q5_K_M/Laguna-S-2.1-UD-Q5_K_M-00001-of-00003.gguf (+2)"
    },
    "Q6_K": {
     "bytes": 101678758400,
@@ -728,11 +758,6 @@
    }
   },
   "Aion-1.0-Instruct-2.3B": {
-   "FP16": {
-    "bytes": 4586171872,
-    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
-    "file": "Aion-1.0-Instruct-2.3B-F16.gguf"
-   },
    "Q4_K_M": {
     "bytes": 1573133856,
     "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
@@ -752,18 +777,23 @@
     "bytes": 2440508704,
     "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
     "file": "Aion-1.0-Instruct-2.3B-Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 4586171872,
+    "source": "Xylolabs/Aion-1.0-Instruct-2.3B-GGUF@f353a6d7fd10f849f84baa12f8257941f000210e",
+    "file": "Aion-1.0-Instruct-2.3B-F16.gguf"
    }
   },
   "Mellum2.1-12B-A2.5B-Thinking": {
-   "FP16": {
-    "bytes": 24311970176,
-    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
-    "file": "Mellum2.1-12B-A2.5B-Thinking-bf16.gguf"
-   },
    "Q4_K_M": {
     "bytes": 8819358432,
     "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
     "file": "Mellum2.1-12B-A2.5B-Thinking-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 9969220320,
+    "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
+    "file": "Mellum2.1-12B-A2.5B-Thinking-Q5_K_M.gguf"
    },
    "Q6_K": {
     "bytes": 11453512416,
@@ -775,10 +805,10 @@
     "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
     "file": "Mellum2.1-12B-A2.5B-Thinking-Q8_0.gguf"
    },
-   "Q5_K_M": {
-    "bytes": 9969220320,
+   "FP16": {
+    "bytes": 24311970176,
     "source": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF@355e97042763a75b33efc51efd731ce0149413d4",
-    "file": "Mellum2.1-12B-A2.5B-Thinking-Q5_K_M.gguf"
+    "file": "Mellum2.1-12B-A2.5B-Thinking-bf16.gguf"
    }
   },
   "Flint": {
@@ -786,6 +816,11 @@
     "bytes": 25346651360,
     "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
     "file": "RecursiveSI_flint-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 30809732320,
+    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
+    "file": "RecursiveSI_flint-Q5_K_M.gguf"
    },
    "Q6_K": {
     "bytes": 35199071456,
@@ -801,11 +836,6 @@
     "bytes": 79625761920,
     "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
     "file": "RecursiveSI_flint-bf16/RecursiveSI_flint-bf16-00001-of-00002.gguf + RecursiveSI_flint-bf16/RecursiveSI_flint-bf16-00002-of-00002.gguf"
-   },
-   "Q5_K_M": {
-    "bytes": 30809732320,
-    "source": "bartowski/RecursiveSI_flint-GGUF@a04b26fbb0f68a0ab21ff6dc062f9119700267c7",
-    "file": "RecursiveSI_flint-Q5_K_M.gguf"
    }
   },
   "Sarvam-105B-1711-BF16": {
@@ -991,6 +1021,131 @@
     "source": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF@c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
     "file": "Nemotron-Labs-Cascade-3-30B-A3B-bf16/Nemotron-Labs-Cascade-3-30B-A3B-bf16-00001-of-00002.gguf"
    }
+  },
+  "GLM-5.4": {
+   "Q4_K_M": {
+    "bytes": 444779010688,
+    "source": "DevQuasar/zai-org.GLM-5.4-GGUF@55f63a242587a6ec2f961456557cafdd8559e52e",
+    "file": "Q4_K_M/zai-org.GLM-5.4-BF16.f16.gguf.Q4_K_M.gguf-00001-of-00033.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 524977304064,
+    "source": "xCloudinfo/GLM-5.4-xCloud-GGUF@7e52e31380520f1596cc9c7600fa8788277019e9",
+    "file": "model-Q5_K_M-00001-of-00012.gguf"
+   },
+   "Q6_K": {
+    "bytes": 610308763744,
+    "source": "DevQuasar/zai-org.GLM-5.4-GGUF@55f63a242587a6ec2f961456557cafdd8559e52e",
+    "file": "Q6_K/zai-org.GLM-5.4-BF16.f16.gguf.Q6_K.gguf-00001-of-00046.gguf"
+   }
+  },
+  "Hy4.1-flash": {
+   "Q4_K_M": {
+    "bytes": 137690708800,
+    "source": "DevQuasar/tencent.Hy4.1-flash-GGUF@92f771fcd6f1b627ad51fc4ba1ba7074f427bb27",
+    "file": "Q4_K_M/tencent.Hy4.1-flash.f16.gguf.Q4_K_M.gguf-00001-of-00009.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 158932292288,
+    "source": "bartowski/Hy4.1-flash-GGUF@4f4b40828727616c0a47fd9d5ae2ab2e5484c03b",
+    "file": "Hy4.1-flash-Q5_K_M/Hy4.1-flash-Q5_K_M-00001-of-00005.gguf"
+   },
+   "Q6_K": {
+    "bytes": 204467808544,
+    "source": "bartowski/Hy4.1-flash-GGUF@4f4b40828727616c0a47fd9d5ae2ab2e5484c03b",
+    "file": "Hy4.1-flash-Q6_K/Hy4.1-flash-Q6_K-00001-of-00006.gguf"
+   },
+   "Q8_0": {
+    "bytes": 232819431584,
+    "source": "bartowski/Hy4.1-flash-GGUF@4f4b40828727616c0a47fd9d5ae2ab2e5484c03b",
+    "file": "Hy4.1-flash-Q8_0/Hy4.1-flash-Q8_0-00001-of-00007.gguf"
+   },
+   "FP16": {
+    "bytes": 438772951168,
+    "source": "Serveurperso/Hy4.1-flash-GGUF@f5e9853bb5456fef209ac82121a1ef308385d9d8",
+    "file": "BF16/Hy4.1-flash-220B-A12B-v1.0-BF16-00001-of-00004.gguf"
+   }
+  },
+  "Inkling 2 Mini": {
+   "Q4_K_M": {
+    "bytes": 18658096192,
+    "source": "bartowski/Inkling-2-Mini-GGUF@ad66863fd3b7f3236c0b7a0862412c9e00f78a6e",
+    "file": "Inkling-2-Mini-Q4_K_M.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 21216752704,
+    "source": "bartowski/Inkling-2-Mini-GGUF@ad66863fd3b7f3236c0b7a0862412c9e00f78a6e",
+    "file": "Inkling-2-Mini-Q5_K_M.gguf"
+   },
+   "Q6_K": {
+    "bytes": 24699073600,
+    "source": "bartowski/Inkling-2-Mini-GGUF@ad66863fd3b7f3236c0b7a0862412c9e00f78a6e",
+    "file": "Inkling-2-Mini-Q6_K.gguf"
+   },
+   "Q8_0": {
+    "bytes": 27820099840,
+    "source": "mradermacher/Inkling-2-Mini-GGUF@19808a44226a37ce5f90c5e332c0808cfcd78010",
+    "file": "Inkling-2-Mini.Q8_0.gguf"
+   },
+   "FP16": {
+    "bytes": 52226509632,
+    "source": "bartowski/Inkling-2-Mini-GGUF@ad66863fd3b7f3236c0b7a0862412c9e00f78a6e",
+    "file": "Inkling-2-Mini-bf16.gguf"
+   }
+  },
+  "Qwen3.8-Flash-Next": {
+   "Q4_K_M": {
+    "bytes": 119599030080,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q4_K_M/Qwen3.8-Flash-Next-Q4_K_M-00001-of-00004.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 134668639040,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q5_K_M/Qwen3.8-Flash-Next-Q5_K_M-00001-of-00004.gguf"
+   },
+   "Q6_K": {
+    "bytes": 168113805248,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q6_K/Qwen3.8-Flash-Next-Q6_K-00001-of-00005.gguf"
+   },
+   "Q8_0": {
+    "bytes": 188260769536,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q8_0/Qwen3.8-Flash-Next-Q8_0-00001-of-00006.gguf"
+   },
+   "FP16": {
+    "bytes": 354029930496,
+    "source": "unsloth/Qwen3.8-Flash-Next-GGUF@f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "file": "BF16/Qwen3.8-Flash-Next-BF16-00001-of-00008.gguf"
+   }
+  },
+  "GLM-5.3-Flash": {
+   "Q4_K_M": {
+    "bytes": 200828233184,
+    "source": "bartowski/GLM-5.3-Flash-BF16-GGUF@66e5e9f0e337470e8801b99bae6c45779b042cc2",
+    "file": "GLM-5.3-Flash-BF16-Q4_K_M/GLM-5.3-Flash-BF16-Q4_K_M-00001-of-00006.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 243691923040,
+    "source": "bartowski/GLM-5.3-Flash-BF16-GGUF@66e5e9f0e337470e8801b99bae6c45779b042cc2",
+    "file": "GLM-5.3-Flash-BF16-Q5_K_M/GLM-5.3-Flash-BF16-Q5_K_M-00001-of-00007.gguf"
+   },
+   "Q6_K": {
+    "bytes": 281044297408,
+    "source": "bartowski/GLM-5.3-Flash-BF16-GGUF@66e5e9f0e337470e8801b99bae6c45779b042cc2",
+    "file": "GLM-5.3-Flash-BF16-Q6_K/GLM-5.3-Flash-BF16-Q6_K-00001-of-00008.gguf"
+   },
+   "Q8_0": {
+    "bytes": 341502043648,
+    "source": "bartowski/GLM-5.3-Flash-BF16-GGUF@66e5e9f0e337470e8801b99bae6c45779b042cc2",
+    "file": "GLM-5.3-Flash-BF16-Q8_0/GLM-5.3-Flash-BF16-Q8_0-00001-of-00009.gguf"
+   },
+   "FP16": {
+    "bytes": 641641064288,
+    "source": "unsloth/GLM-5.3-Flash-GGUF@a38483c8cd5df544f53d70fb281afe97369d5ab6",
+    "file": "BF16/GLM-5.3-Flash-BF16-00001-of-00014.gguf"
+   }
   }
  },
  "pleResidentMax": {
@@ -1103,6 +1258,80 @@
     "perLayerTokenEmbdBytes": 40960917504,
     "source": "bartowski/Qwen4-35B-A3B-GGUF@beca70cfdea28322e3ed11e224848936fb0ccfc6",
     "file": "Qwen4-35B-A3B-bf16/Qwen4-35B-A3B-bf16-00001-of-00004.gguf"
+   }
+  },
+  "Hy4.1-flash": {
+   "Q4_K_M": {
+    "bytes": 97812946112,
+    "fileBytes": 133453292576,
+    "perLayerTokenEmbdBytes": 35640346464,
+    "source": "Xylolabs/Hy4.1-flash-GGUF@62f72c050a85c4cd9dd9973756fe94ae702bb51f",
+    "file": "Hy4.1-flash-Q4_K_M-00001-of-00002.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 113365425344,
+    "fileBytes": 149005771808,
+    "perLayerTokenEmbdBytes": 35640346464,
+    "source": "Xylolabs/Hy4.1-flash-GGUF@62f72c050a85c4cd9dd9973756fe94ae702bb51f",
+    "file": "Hy4.1-flash-Q5_K_M-00001-of-00002.gguf"
+   },
+   "Q6_K": {
+    "bytes": 137147154112,
+    "fileBytes": 204467808544,
+    "perLayerTokenEmbdBytes": 67320654432,
+    "source": "bartowski/Hy4.1-flash-GGUF@4f4b40828727616c0a47fd9d5ae2ab2e5484c03b",
+    "file": "Hy4.1-flash-Q6_K/Hy4.1-flash-Q6_K-00001-of-00006.gguf"
+   },
+   "Q8_0": {
+    "bytes": 165873916896,
+    "fileBytes": 201514263360,
+    "perLayerTokenEmbdBytes": 35640346464,
+    "source": "Xylolabs/Hy4.1-flash-GGUF@62f72c050a85c4cd9dd9973756fe94ae702bb51f",
+    "file": "Hy4.1-flash-Q8_0-00001-of-00002.gguf"
+   },
+   "FP16": {
+    "bytes": 312051719296,
+    "fileBytes": 438772951168,
+    "perLayerTokenEmbdBytes": 126721231872,
+    "source": "Serveurperso/Hy4.1-flash-GGUF@f5e9853bb5456fef209ac82121a1ef308385d9d8",
+    "file": "BF16/Hy4.1-flash-220B-A12B-v1.0-BF16-00001-of-00004.gguf"
+   }
+  },
+  "Qwen3.8-Flash-Next": {
+   "Q4_K_M": {
+    "bytes": 84398861120,
+    "fileBytes": 119599030080,
+    "perLayerTokenEmbdBytes": 35200168960,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q4_K_M/Qwen3.8-Flash-Next-Q4_K_M-00001-of-00004.gguf"
+   },
+   "Q5_K_M": {
+    "bytes": 96268454720,
+    "fileBytes": 134668639040,
+    "perLayerTokenEmbdBytes": 38400184320,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q5_K_M/Qwen3.8-Flash-Next-Q5_K_M-00001-of-00004.gguf"
+   },
+   "Q6_K": {
+    "bytes": 113713544128,
+    "fileBytes": 168113805248,
+    "perLayerTokenEmbdBytes": 54400261120,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q6_K/Qwen3.8-Flash-Next-Q6_K-00001-of-00005.gguf"
+   },
+   "Q8_0": {
+    "bytes": 133860508416,
+    "fileBytes": 188260769536,
+    "perLayerTokenEmbdBytes": 54400261120,
+    "source": "bartowski/Qwen3.8-Flash-Next-GGUF@db3a185731e162be9ffa4d52d20d7509939e60e8",
+    "file": "Qwen3.8-Flash-Next-Q8_0/Qwen3.8-Flash-Next-Q8_0-00001-of-00006.gguf"
+   },
+   "FP16": {
+    "bytes": 251629438976,
+    "fileBytes": 354029930496,
+    "perLayerTokenEmbdBytes": 102400491520,
+    "source": "unsloth/Qwen3.8-Flash-Next-GGUF@f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "file": "BF16/Qwen3.8-Flash-Next-BF16-00001-of-00008.gguf"
    }
   }
  },
