@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
@@ -196,4 +197,31 @@ test('test_master_history_and_release_authority: release SHA and authority are b
   assert.match(verify, /approved master history/)
   assert.match(workflow, /readiness[\s\S]{0,300}(?:tag ruleset|protected release authority)[\s\S]{0,100}required human reviewer/i)
   assert.match(workflow, /^    environment: npm-publish$/m)
+})
+
+// 2.26.0(2026-12-31): 게시는 끝났는데 npm이 증명서를 몇 초 늦게 내줘 이 단계가 404로 실패했다. 실제 스크립트를 꺼내 가짜 npm으로 돌린다.
+test('test_provenance_wait: the last check waits until npm serves the provenance statement, and still fails without one', () => {
+  const postcondition = job('postcondition')
+  const body = postcondition.match(/<<'NODE'\n([\s\S]*?)\n {10}NODE\n/)
+  assert.ok(body, 'the provenance script')
+  const script = body[1].replace(/^ {10}/gm, '')
+  const run = (missing, sha = 'a'.repeat(40)) => {
+    const npm = `
+      const seen = {}
+      globalThis.setTimeout = (done) => { queueMicrotask(done); return 0 }
+      globalThis.fetch = async (url) => {
+        const name = /fitllm-engine/.test(url) ? 'fitllm-engine' : 'fitllm'
+        if (!url.includes('/attestations/')) return { status: 200, json: async () => ({ dist: { attestations: { url: 'https://registry.npmjs.org/-/npm/v1/attestations/' + name + '@9.9.9' } } }) }
+        seen[name] = (seen[name] || 0) + 1
+        if (seen[name] <= ${missing}) return { status: 404, json: async () => ({}) }
+        const statement = { subject: [{ name: 'pkg:npm/' + name + '@9.9.9', digest: { sha512: '00' } }], predicate: { buildDefinition: { externalParameters: { workflow: { repository: 'https://github.com/click6067-ship-it/fitllm-engine', path: '.github/workflows/publish.yml', ref: 'refs/tags/v9.9.9' } }, resolvedDependencies: [{ digest: { gitCommit: '${'a'.repeat(40)}' } }] } } }
+        return { status: 200, json: async () => ({ attestations: [{ predicateType: 'https://slsa.dev/provenance/v1', bundle: { dsseEnvelope: { payload: Buffer.from(JSON.stringify(statement)).toString('base64url') } } }] }) }
+      }
+    `
+    return spawnSync(process.execPath, ['--input-type=module', '--import', `data:text/javascript,${encodeURIComponent(npm)}`, '-', '9.9.9', 'v9.9.9', sha, 'sha512-AA==', 'sha512-AA=='], { input: script, encoding: 'utf8' })
+  }
+  assert.equal(run(0).status, 0, run(0).stderr)
+  assert.equal(run(3).status, 0, run(3).stderr)
+  assert.notEqual(run(10_000).status, 0) // 끝내 없으면 실패다
+  assert.notEqual(run(0, 'b'.repeat(40)).status, 0) // 다른 커밋의 증명서는 받지 않는다
 })

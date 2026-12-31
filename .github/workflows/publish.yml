@@ -555,7 +555,12 @@ jobs:
             const metadataResponse = await fetch(`https://registry.npmjs.org/${name}/${version}`)
             assert.equal(metadataResponse.status, 200)
             const metadata = await metadataResponse.json()
-            const response = await fetch(metadata.dist.attestations.url)
+            // npm serves the statement a few seconds after the package itself: ask for up to five minutes
+            let response = await fetch(metadata.dist.attestations.url)
+            for (let asked = 1; response.status === 404 && asked < 60; asked += 1) {
+              await new Promise((done) => setTimeout(done, 5000))
+              response = await fetch(metadata.dist.attestations.url)
+            }
             assert.equal(response.status, 200)
             const body = await response.json()
             const statement = body.attestations
