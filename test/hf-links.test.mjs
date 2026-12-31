@@ -29,6 +29,7 @@ test('링크 읽기: 주소·실행 명령·꼬리표를 저장소와 파일 단
     [`https://huggingface.co/${G}`]: [G, null],
     [`https://huggingface.co/${G}/tree/main?show_file_info=x#top`]: [G, null],
     [`huggingface.co/${G}/`]: [G, null],
+    [`${G}/`]: [G, null],
     [`hf.co/${G}:Q4_K_M`]: [G, 'Q4_K_M'],
     [`hf.co/${G}:latest`]: [G, null],
     [`${G}:ud-q4_k_xl`]: [G, 'UD-Q4_K_XL'],

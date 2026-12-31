@@ -3969,7 +3969,7 @@ function readHfRef(value) {
     }
     text = parts.slice(0, 2).join('/');
   }
-  const m = /^([^:]+)(?::([A-Za-z0-9_-]+))?$/.exec(text);
+  const m = /^([^:]+?)\/*(?::([A-Za-z0-9_-]+))?$/.exec(text);
   if (!m || !HF_ID.test(m[1]) || (!hosted && /\.gguf$/i.test(m[1]))) return null; // 'models/x.gguf'는 내 컴퓨터의 파일 경로다
   const tag = m[2] && !/^latest$/i.test(m[2]) ? m[2].toUpperCase() : null;
   return { id: m[1], tier: file || folder ? ggufNameParts(file || folder).tier : tag, file, ...(revision && { revision }), ...(released && { released }) };
