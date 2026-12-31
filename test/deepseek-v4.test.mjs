@@ -129,10 +129,10 @@ test('Engram tables are never counted below their FP8 + scale storage (8.25 bit)
   assert.equal(calcParamMemory(v41, 4).totalGB, gib((763.2e9 - engram) * 0.5 + engram * 8.25 / 8));
   // 16-bit: Engram은 하한보다 높아 그대로, FP4 전문가는 출시 크기 4.25 bit (2.21.4까지 763.2e9 × 2 = 1421.57 GiB) — 출시본(475.25)보다 커서 그 하한은 안 걸린다
   assert.ok(Math.abs(calcParamMemory(v41, 16).totalGB - gib((763.2e9 - fp4) * 2 + fp4 * 4.25 / 8)) < 1e-9);
-  // Mac 512GB 4bit: 하한 적용 시 안 맞음(515.85), Engram도 4bit로 깎으면 맞는다고 잘못 말한다(406.89)
+  // Mac 512GB 4bit: 하한 적용 시 안 맞음(515.85), Engram도 4bit로 깎으면 돌아간다고 잘못 말한다(406.89)
   const mac = simulate(v41, 512, 8192, 4);
   assert.equal(mac.verdict, 'no');
-  assert.equal(simulate({ ...v41, engramParams: undefined }, 512, 8192, 4).verdict, 'yes');
+  assert.equal(simulate({ ...v41, engramParams: undefined }, 512, 8192, 4).verdict, 'tight');
   // V4·Muse 등 다른 모델은 하한이 없다
   assert.equal(byName('DeepSeek-V4-Flash').engramParams, undefined);
 });

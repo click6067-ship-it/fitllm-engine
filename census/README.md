@@ -14,7 +14,7 @@ Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/he
 | M4 32GB | 32GB | **Nemotron-Cascade-3-30B-A3B** (31.6B) — free 6.86GB, up to ~76K ctx |
 | M5 Max 64GB | 64GB | **Qwen4-35B-A3B** (56.8B) — free 25.36GB, up to ~307K ctx |
 | M4 Max 128GB | 128GB | **Laguna S 2.1** (117.6B) — free 57.66GB, up to ~654K ctx |
-| M3 Ultra 512GB | 512GB | **GLM-5.4** (754B) — free 103.69GB, up to ~10K ctx |
+| M3 Ultra 512GB | 512GB | **Nex-N2.5-Pro** (396.8B) — free 293.28GB, up to ~262K ctx |
 | RTX 3060 12GB | 12GB | **MiniCPM5-15B-A2.5B** (15B) — free 1.1GB, up to ~26K ctx |
 | RTX 4060 Ti 16GB | 16GB | **gpt-oss-20b** (20.9B) — free 2.63GB, up to ~74K ctx |
 | RTX 4090 | 24GB | **Nex-N2.5-mini** (35.1B) — free 1.78GB, up to ~37K ctx |

@@ -109,7 +109,8 @@
       "ctx": 8192,
       "weightBpw": 4,
       "kvBits": 16,
-      "expect": "yes"
+      "expect": "tight",
+      "note": "weights 753e9 x 4 bits = 350.6 GiB + MLX scales and offsets at half a bit per parameter 43.8 = 394.5 GiB before any cache or buffer. \"yes\" on a Mac needs 20% free and also the model 1 GB below what macOS before version 26 lets graphics use, here 512 x 3/4 - 1 = 383 GiB, so it is not \"yes\"; with the reserve of 8 it stays under 512 -> tight. With the 20% alone (408 of 512 used) it was yes"
     },
     {
       "id": "v-glm52-mac512-8bit",

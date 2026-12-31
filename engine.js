@@ -2052,7 +2052,7 @@ export function appleDevice(ram, { chip = null, prefillStep = MLX_PREFILL_STEP }
   if (chip != null && !MACBOOK_RAM_GROUPS[chip]) throw new Error(`unknown Apple chip "${chip}" — one of: ${Object.keys(MACBOOK_RAM_GROUPS).join(', ')}`);
   if (!Number.isInteger(prefillStep) || prefillStep < 1) throw new Error('the prompt step must be a whole number of tokens, 1 or more');
   return {
-    type: 'apple', memoryGB: ram, reserveGB: macReserveGB(ram), headroomRatio: HEADROOM_RATIO, _os: Math.max(0, macReserveGB(ram) - 2.0),
+    type: 'apple', memoryGB: ram, reserveGB: macReserveGB(ram), headroomRatio: macHeadroomRatio(ram), _os: Math.max(0, macReserveGB(ram) - 2.0),
     ...(chip ? { chip } : {}), ...(prefillStep !== MLX_PREFILL_STEP ? { prefillStep } : {}),
   };
 }
@@ -2209,14 +2209,25 @@ export function macGraphicsLimitGB(ram) {
 // 모델이 쓰지 못하는 몫: 큰 맥은 macOS와 켜 둔 앱 6~6.5GB + 런타임 여유 2GB. 작은 맥에서는 이 합(9GB)이 macOS가 실제로 붙잡는 양보다 커서
 //   8GB 맥에는 아무것도 안 들어간다고, 16GB 맥에는 7GB까지만 된다고 답했다(2.25.0까지) → 거기서는 macOS가 그래픽에 내주지 않는 몫만 뺀다.
 //   16GB 미만에는 1GB를 더 남긴다: MLX가 우리가 세는 것 말고 0.2~0.9GB를 더 쓰는데, 16GB부터는 macOS 26이 1.2GB 넘게 더 내줘서 그 안에 든다.
-//   작은 맥(8·16·18·24GB)의 실행 기록 26건으로 확인: 메모리 부족으로 멈춘 11건 가운데 "들어갑니다"가 되는 것은 없고(모두 2GB 이상 위),
-//   돌아간 15건 가운데 안 맞는다고 하는 6건은 macOS 26이 더 내준 몫을 쓴 실행이다: 같은 fixture의 runs.
+//   작은 맥(8·16·18·24GB)의 실행 기록 24건으로 확인: 메모리 부족으로 멈춘 10건 가운데 "들어갑니다"가 되는 것은 없고(모두 2GB 이상 위),
+//   돌아간 14건 가운데 안 맞는다고 하는 6건은 macOS 26이 더 내준 몫을 쓴 실행이다: 같은 fixture의 runs.
 const MAC_PROGRAM_GB = 1;
 function macReserveGB(ram) {
   return Math.min(getOsOverhead(ram) + 2.0, ram - macGraphicsLimitGB(ram) + (ram < 16 ? MAC_PROGRAM_GB : 0));
 }
-// 모델과 프로그램이 macOS의 기본 한도를 넘나 — 넘어도 sysctl로 올리면 돌 수 있어서 판정이 아니라 전제로 알린다
-const pastMacLimit = (device, ownGB) => device.type === 'apple' && ownGB + MAC_PROGRAM_GB > macGraphicsLimitGB(device.memoryGB);
+// "들어갑니다"가 남기는 여유: 20%. 140GB가 넘는 맥은 20%를 남겨도 macOS의 기본 한도를 넘을 수 있어(512GB에서 401 > 384) 그 한도 안까지만이다
+//   (192GB 21% · 256GB 22% · 512GB 24%).
+function macHeadroomRatio(ram) {
+  return Math.max(HEADROOM_RATIO, 1 - (macGraphicsLimitGB(ram) - MAC_PROGRAM_GB + macReserveGB(ram)) / ram);
+}
+// macOS 26부터의 기본 한도(GiB) — 우리가 옛 한도로 세는 크기만(위와 같은 fixture). 8GB는 26에서도 그대로고, 32GB부터는 우리 몫(8~8.5GB)이 따로 있다
+const MAC_LIMIT_SINCE_26_GB = Object.freeze({ 16: 11.84, 18: 13.32, 24: 17.76 });
+// macOS의 그래픽 한도가 걸리는 답에 붙는 전제: 기본 한도를 넘지만 sysctl로 올리면 되는 답, 그리고 macOS 26이라면 한도 안인 "안 들어감"
+function macLimitNotes(device, verdict, ownGB) {
+  if (device.type !== 'apple') return [];
+  if (verdict !== 'no') return ownGB + MAC_PROGRAM_GB > macGraphicsLimitGB(device.memoryGB) ? [{ ...STRUCTURAL_ASSUMPTIONS.macLimit }] : [];
+  return ownGB <= MAC_LIMIT_SINCE_26_GB[device.memoryGB] ? [{ ...STRUCTURAL_ASSUMPTIONS.macLimitSince26 }] : [];
+}
 
 // 5:1 인터리브(슬라이딩 윈도우): 로컬 레이어(5/6)는 윈도우만, 글로벌(1/6)은 전체 컨텍스트 KV 유지.
 // Explicit layer_types counts win over the ratio fallback — including 0 global layers
@@ -2511,6 +2522,10 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   macLimit: Object.freeze({
     id: 'macos-graphics-memory-limit',
     statement: "By default macOS lets graphics use two thirds of the memory on Macs up to 32 GB and three quarters on larger ones, somewhat more since macOS 26 (51.8 of 64 GB, 107.5 of 128). This run, together with the program itself, needs more than two thirds or three quarters. If it stops or crawls, raise the limit until the next restart: sudo sysctl iogpu.wired_limit_mb=N, with N in megabytes, larger than the run and smaller than the Mac's memory.",
+  }),
+  macLimitSince26: Object.freeze({
+    id: 'macos-26-graphics-limit',
+    statement: "FitLLM counts with the memory that macOS before version 26 lets graphics use. Since macOS 26 it is more by default (11.8 of 16 GB, 13.3 of 18, 17.8 of 24), and this run is inside that. On macOS 26 or later it may run while little else is open: of eight public runs in that range, six worked.",
   }),
   mtp: Object.freeze({
     id: 'mtp-ordinary-generation',
@@ -3023,7 +3038,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   const os = device._os ?? 0; // Apple 표시 호환
   const rt = rtDyn + ov.fixedOverheadGB; // 기존 rt = 동적 + 고정(Apple 2.0 / GPU 0 — calcRuntimeOverhead가 결정)
   const assumptions = structuralAssumptions(model, device, requested.kvBits, weightBpw, ctx);
-  if (verdict !== 'no' && pastMacLimit(device, used - reserve)) assumptions.push({ ...STRUCTURAL_ASSUMPTIONS.macLimit });
+  assumptions.push(...macLimitNotes(device, verdict, used - reserve));
   const withFile = ({ repo, sizeGB, moreGB }) => ({ repo, sizeGB, usedGB: used + moreGB, fits: free >= moreGB });
 
   return {
@@ -3248,7 +3263,7 @@ export function simulateStack(entries, deviceOrRam) {
   const assumptions = [...new Map(
     parts.flatMap((part) => part.structuralAssumptions || []).map((item) => [item.id, item])
   ).values()].map((item) => ({ ...item }));
-  if (verdict !== 'no' && pastMacLimit(device, used - reserve)) assumptions.push({ ...STRUCTURAL_ASSUMPTIONS.macLimit });
+  assumptions.push(...macLimitNotes(device, verdict, used - reserve));
   return {
     parts, device, memoryGB: device.memoryGB, reserve, used, free, headroom, verdict,
     pct: used / device.memoryGB,

@@ -191,7 +191,13 @@
    "graphicsGiB": 2.32,
    "ok": true,
    "what": "Llama 3.2 3B Q4_K_M, 4,096 tokens read and 128 written (weights 1.87 GiB, cache 0.45 by its size per token)",
-   "source": "https://github.com/geerlingguy/ai-benchmarks/issues/55"
+   "source": "https://github.com/geerlingguy/ai-benchmarks/issues/55",
+   "ask": {
+    "model": "Llama-3.2-3B-Instruct",
+    "ctx": 4224,
+    "weightBpw": 4.8944,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 8,
@@ -205,7 +211,13 @@
    "graphicsGiB": 4.84,
    "ok": false,
    "what": "Llama 3.1 8B at 2K on an M1 (4,437.81 + 256 + 258.5 MiB): out of memory",
-   "source": "https://github.com/ollama/ollama/issues/6257#issuecomment-2275669240"
+   "source": "https://github.com/ollama/ollama/issues/6257#issuecomment-2275669240",
+   "ask": {
+    "model": "Llama-3.1-8B-Instruct",
+    "ctx": 2048,
+    "weightBpw": 4.8944,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 16,
@@ -220,7 +232,13 @@
    "graphicsGiB": 11.23,
    "ok": true,
    "what": "gpt-oss-20b with mlx-lm, 2,288 tokens read, on an M1 Pro (peak 12.06 GB)",
-   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 2288,
+    "weightBpw": 4,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 16,
@@ -228,7 +246,13 @@
    "graphicsGiB": 11.39,
    "ok": true,
    "what": "gpt-oss-20b with mlx-lm, 8,432 tokens read (peak 12.23 GB)",
-   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 8432,
+    "weightBpw": 4,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 16,
@@ -236,7 +260,13 @@
    "graphicsGiB": 11.59,
    "ok": false,
    "what": "gpt-oss-20b with mlx-lm, 16,624 tokens (12.44 GB when it failed)",
-   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8"
+   "source": "https://github.com/tliedholm/TransViber-TranScriber-Mac/pull/8",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 16624,
+    "weightBpw": 4,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 16,
@@ -263,25 +293,17 @@
    "source": "https://github.com/block/buzz/issues/8561"
   },
   {
-   "ramGB": 16,
-   "graphicsGiB": 10.6,
-   "ok": false,
-   "what": "Nous-Hermes 13B Q4_K_M on an M1 (2023): broken output from exactly 1,720 tokens on, fine below (7,461.02 + 1,024 + 1,345.75 + 512 + 512 MiB, printed for the same command on another Mac in the thread)",
-   "source": "https://github.com/ggml-org/llama.cpp/issues/1881#issuecomment-1593693797"
-  },
-  {
-   "ramGB": 18,
-   "graphicsGiB": 11.77,
-   "ok": true,
-   "what": "gpt-oss-20b, 24 of 25 layers on graphics, at 4K on an M3 Pro (11,536.18 + 96 + 22 + 398.38 MiB), with --no-mmap",
-   "source": "https://github.com/ggml-org/llama.cpp/issues/19224"
-  },
-  {
    "ramGB": 18,
    "graphicsGiB": 11.77,
    "ok": false,
-   "what": "the same run without --no-mmap: out of memory",
-   "source": "https://github.com/ggml-org/llama.cpp/issues/19224"
+   "what": "gpt-oss-20b, 24 of 25 layers on graphics, at 4K on an M3 Pro (11,536.18 + 96 + 22 + 398.38 MiB): out of memory. It ran with --no-mmap; that report gives no size",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/19224",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 4096,
+    "weightBpw": 4.8944,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 18,
@@ -289,7 +311,13 @@
    "graphicsGiB": 8.78,
    "ok": true,
    "what": "Gemma 4 12B 4-bit with mlx_lm.generate, 13,221 tokens read, on an M3 Pro (peak 9.43 GB)",
-   "source": "https://github.com/raullenchai/Rapid-MLX/blob/5d034f10637312f807877e6933253769eefa288e/docs/guides/gemma4-12b-18gb.md"
+   "source": "https://github.com/raullenchai/Rapid-MLX/blob/5d034f10637312f807877e6933253769eefa288e/docs/guides/gemma4-12b-18gb.md",
+   "ask": {
+    "model": "Gemma 4 12b",
+    "ctx": 13221,
+    "weightBpw": 4,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 24,
@@ -304,7 +332,13 @@
    "graphicsGiB": 12.6,
    "ok": true,
    "what": "gpt-oss-20b (MXFP4 file) at 40K on an M4 Pro (11,536.18 + 942 + 18 + 404.79 MiB), 64.5 tokens per second",
-   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3891530910"
+   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3891530910",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 40192,
+    "weightBpw": 4.8944,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 24,
@@ -312,7 +346,13 @@
    "graphicsGiB": 14.21,
    "ok": false,
    "what": "the same file at 110,592 tokens (11,536.18 + 2,592 + 18 + 404.79 MiB), with 23.5 of the 24 GB in use when asked right after",
-   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3872555805"
+   "source": "https://github.com/withcatai/node-llama-cpp/issues/549#issuecomment-3872555805",
+   "ask": {
+    "model": "gpt-oss-20b",
+    "ctx": 110592,
+    "weightBpw": 4.8944,
+    "kvBits": 16
+   }
   },
   {
    "ramGB": 24,
@@ -387,5 +427,22 @@
    "source": "https://github.com/erudi-app/erudi/issues/504"
   }
  ],
- "runsNote": "Runs on Macs with 8 to 24 GB whose report gives the memory on graphics: weights, cache and buffers as the program printed them, or the peak that MLX measured. ok = it wrote text or was ready to. Found on 2026-12-31 by searching GitHub for the error Metal gives when memory runs out, for the limits above and for peaks; all runs with a size are here, also the ones that speak against us. Two failures give no size: a 1.1 GB picture-reading model on an 8 GB M1 that failed on one page of four and read it on the second try (https://github.com/fmadore/Kalamu/issues/380), and Gemma 4 12B at 32K on a 16 GB Mac in a program that keeps the sliding window at full length (https://github.com/NodeSpaceAI/nodespace-core/issues/1348)."
+ "runsNote": "Runs on Macs with 8 to 24 GB whose own report gives the memory on graphics: weights, cache and buffers as the program printed them, or the peak that MLX measured. ok = it wrote text or was ready to. ask = the same question for the engine, where the model is in its catalog. Found on 2026-12-31 by searching GitHub for the error Metal gives when memory runs out, for the limits above and for peaks; all runs with a size are here, also the ones that speak against us.",
+ "failedWithoutSize": [
+  {
+   "ramGB": 8,
+   "what": "Qwen3-0.6B 4-bit on an M2 in a development version of SGLang, macOS 27.2.1: one kind of request ran out of memory twice, once with a 256-token cache; the other requests with the same model worked",
+   "source": "https://github.com/sgl-project/sglang/pull/42155#issuecomment-7235708330"
+  },
+  {
+   "ramGB": 8,
+   "what": "a 1.1 GB picture-reading model on an M1: failed on one page of four, read it on the second try",
+   "source": "https://github.com/fmadore/Kalamu/issues/380"
+  },
+  {
+   "ramGB": 16,
+   "what": "Gemma 4 12B Q4_K_M at 32K with an 8-bit cache, in a program built on the llama.cpp library, which by default keeps the sliding window at full length: failed on the second turn",
+   "source": "https://github.com/NodeSpaceAI/nodespace-core/issues/1348"
+  }
+ ]
 }

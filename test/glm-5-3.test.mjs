@@ -176,7 +176,7 @@ test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_
   const cluster = gpuDevice(GPUS.find((g) => g.name === '4× DGX Spark 128GB'));
   assert.equal(calcMaxContext(with192, cluster, 4), calcMaxContext(m, cluster, 4));
   // 맥(MLX)은 프롬프트를 읽을 때 압축된 K·V를 머리마다 이 폭으로 편다 — 여기서만 쓰인다
-  assert.ok(calcMaxContext(with192, appleDevice(512), 4) > calcMaxContext(m, appleDevice(512), 4));
+  assert.ok(calcMaxContext(with192, appleDevice(512), 4, { tight: true }) > calcMaxContext(m, appleDevice(512), 4, { tight: true }));
   const rtx4090 = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
   assert.equal(calcMaxContext(with192, rtx4090, { weightBpw: 4.8944, kvBits: 16 }), calcMaxContext(m, rtx4090, { weightBpw: 4.8944, kvBits: 16 }));
   assert.equal(naiveKVCache(m, 32768, 16), naiveKVCache(glm52(), 32768, 16));
@@ -227,7 +227,7 @@ test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identi
   }
   assert.equal(cases, DEVICES.length * QUANTS.length * CONTEXTS.length);
   assert.ok(cases >= 5000, `only ${cases} cases`);
-  assert.equal(seen.has('yes') && seen.has('no'), true); // 퇴화 매트릭스가 아니다(512GB Mac 4bit는 yes, 24GB GPU는 no)
+  assert.equal(seen.has('tight') && seen.has('no'), true); // 퇴화 매트릭스가 아니다(512GB Mac 4bit는 tight, 24GB GPU는 no)
   assert.deepEqual(mismatches, []);
   const { name: _n1, desc: _d1, added: _a1, officialParams: _o1, aliases: _l1, ggufFileSource: s1, ...shape52 } = a; // added = 행 메타데이터(카탈로그 진입일)·officialParams(카드 표기)는 행 메타데이터라 모양 비교에서 뺀다
   const { name: _n2, desc: _d2, added: _a2, officialParams: _o2, aliases: _l2, ggufFileSource: s2, ...shape53 } = b;
@@ -338,7 +338,7 @@ test('AC11_action_parity: composite Action carries GLM-5.3 through the 0/1 exit 
   const fits = runAction({ INPUT_MODEL: 'GLM-5.3', INPUT_MAC: '512', INPUT_QUANT: '4' });
   assert.equal(fits.status, 0);
   assert.match(fits.output, /exit-code=0/);
-  assert.match(fits.output, /"verdict": "yes"/);
+  assert.match(fits.output, /"verdict": "tight"/);
   const reference = runAction({ INPUT_MODEL: 'GLM-5.2', INPUT_GPU: 'RTX 4090' });
   assert.equal(reference.status, 1);
   const json = (out) => out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1);

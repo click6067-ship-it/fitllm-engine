@@ -14,6 +14,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 
 // vectors 바이트 — 1.16.0(2026-12-31): 이름으로 물으면 사람들이 가장 많이 받는 파일을 세고(그전에는 가장 큰 공개 파일), 토큰 표는 카드에서 빼고, 카드 + RAM은 그 파일의 층별 실제 크기로 센다.
 // 카드 + RAM 5개와 판정 2개의 기대값이 바뀌고(Qwen 3.8 27B 64K tight → yes, Gemma 4 31B Q6_K 256K 4비트 캐시 no → tight) note를 새 손계산으로 고쳤다. 더 큰 공개 파일 때문에 tight가 되는 경계 1개 추가(86 → 87).
+// 같은 1.16.0: 작은 맥의 몫 4개 추가(87 → 91), 512GB 맥의 GLM-5.2 4비트 yes → tight(macOS의 기본 그래픽 한도 384 GiB를 넘는다).
 // 1.15.0(2026-12-31): 새 모델 여섯의 캐시·버퍼·상태와 카드 + RAM 배치 10개 추가(76 → 86). 기존 가운데 7개가 바뀐다 — GLM-5.2 토큰당 캐시(색인 키),
 // Gemma 4 e2b·e4b와 V4-Flash의 버퍼(llama.cpp가 스스로 계산한 값에 맞춘 선), 카드 + RAM 3개(공개 파일 머리글에서 읽은 실제 크기).
 // 1.14.0(2026-12-31): 맥이 가중치 밖에 잡는 메모리 12개 추가(64 → 76), 기존 64개는 그대로. 러너에 mac_bytes 종류가 생겼다.
@@ -28,7 +29,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs)는 종류가 늘 때만 바뀐다 — 벡터가 늘어도 기존 종류의 검증 코드는 그대로다.
-const VECTORS_JSON_SHA256 = 'c4a8fbff1c3081365ff306c2a5a875e1ed7dce31eb4c011a8db5f1e5c521cc16';
+const VECTORS_JSON_SHA256 = '35b74552ac427b4b81474d0263f5c0adfe0225fdc70ac23409fe70fdf556af01';
 const VECTORS_RUNNER_SHA256 = '48817061aad84af5ee786d5da79c2de8549036e9466b29a6621c827639bd7cd2';
 
 test('release version surfaces agree on 2.26.0 and the package contract is unchanged', () => {
