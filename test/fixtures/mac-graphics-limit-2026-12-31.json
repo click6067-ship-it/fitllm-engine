@@ -1,0 +1,214 @@
+{
+ "note": "How much memory macOS lets graphics use by default (Metal recommendedMaxWorkingSetSize, in MB of 1,000,000 bytes), as llama.cpp and whisper.cpp print it when they start. Read from public reports on 2026-12-31. Reports that name macOS 13 to 15 show the first list, reports that name macOS 26 or 27 the second; a few 128 and 512 GB machines had the higher value on a late macOS 15 already. mlx-lm warns above this size and explains how to raise it: https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/README.md",
+ "macos15": [
+  {
+   "ramGB": 8,
+   "limitMB": 5726.63,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/12574",
+    "https://github.com/RDC28/vl-gguf-lab/issues/2"
+   ]
+  },
+  {
+   "ramGB": 16,
+   "limitMB": 11453.25,
+   "sources": [
+    "https://github.com/abetlen/llama-cpp-python/issues/1117",
+    "https://github.com/ggml-org/whisper.cpp/issues/1609"
+   ]
+  },
+  {
+   "ramGB": 18,
+   "limitMB": 12884.92,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/35747",
+    "https://github.com/ggml-org/llama.cpp/issues/19224"
+   ]
+  },
+  {
+   "ramGB": 24,
+   "limitMB": 17179.89,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/22423",
+    "https://github.com/dianlight/gollama.cpp/issues/38"
+   ]
+  },
+  {
+   "ramGB": 32,
+   "limitMB": 22906.5,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/22800",
+    "https://github.com/mudler/LocalAI/issues/2275"
+   ]
+  },
+  {
+   "ramGB": 36,
+   "limitMB": 28991.03,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/15808",
+    "https://github.com/GabrieleLozupone/kokon/issues/32"
+   ]
+  },
+  {
+   "ramGB": 48,
+   "limitMB": 38654.71,
+   "sources": [
+    "https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/271",
+    "https://github.com/ollama/ollama/issues/12012"
+   ]
+  },
+  {
+   "ramGB": 64,
+   "limitMB": 51539.61,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/14697",
+    "https://github.com/ggml-org/llama.cpp/issues/9112"
+   ]
+  },
+  {
+   "ramGB": 96,
+   "limitMB": 77309.41,
+   "sources": [
+    "https://github.com/ollama/ollama/issues/3622",
+    "https://github.com/ggml-org/llama.cpp/issues/8098"
+   ]
+  },
+  {
+   "ramGB": 128,
+   "limitMB": 103079.22,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/14670",
+    "https://github.com/ggml-org/llama.cpp/issues/12277"
+   ]
+  },
+  {
+   "ramGB": 192,
+   "limitMB": 154618.82,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/12013",
+    "https://github.com/gpustack/gpustack/issues/1060"
+   ]
+  },
+  {
+   "ramGB": 512,
+   "limitMB": 412316.86,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/15055"
+   ]
+  }
+ ],
+ "macos26": [
+  {
+   "ramGB": 8,
+   "limitMB": 5726.63,
+   "sources": [
+    "https://github.com/peteonrails/voxtype/issues/763"
+   ]
+  },
+  {
+   "ramGB": 16,
+   "limitMB": 12713.12,
+   "sources": [
+    "https://github.com/alexturkey/VideoTurko/issues/37",
+    "https://github.com/Helldez/BigMoeOnEdge/issues/860"
+   ]
+  },
+  {
+   "ramGB": 18,
+   "limitMB": 14302.25,
+   "sources": [
+    "https://github.com/AshiqIqbal1/Whisperlet/issues/87",
+    "https://github.com/OpenCSGs/csglite/issues/73"
+   ]
+  },
+  {
+   "ramGB": 24,
+   "limitMB": 19069.67,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/21048",
+    "https://github.com/ggml-org/llama.cpp/issues/16669"
+   ]
+  },
+  {
+   "ramGB": 32,
+   "limitMB": 26800.6,
+   "sources": [
+    "https://github.com/TheTom/llama-cpp-turboquant/issues/26",
+    "https://github.com/ggml-org/llama.cpp/issues/22050"
+   ]
+  },
+  {
+   "ramGB": 36,
+   "limitMB": 30150.67,
+   "sources": [
+    "https://github.com/ollama/ollama/issues/19905",
+    "https://github.com/ggml-org/whisper.cpp/issues/3822"
+   ]
+  },
+  {
+   "ramGB": 48,
+   "limitMB": 40200.9,
+   "sources": [
+    "https://github.com/alexturkey/VideoTurko/issues/10",
+    "https://github.com/ggml-org/llama.cpp/issues/22199"
+   ]
+  },
+  {
+   "ramGB": 64,
+   "limitMB": 55662.79,
+   "sources": [
+    "https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1728",
+    "https://github.com/ggml-org/llama.cpp/issues/21080"
+   ]
+  },
+  {
+   "ramGB": 128,
+   "limitMB": 115448.73,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/22381",
+    "https://github.com/ggml-org/llama.cpp/issues/16475"
+   ]
+  },
+  {
+   "ramGB": 256,
+   "limitMB": 239143.78,
+   "sources": [
+    "https://github.com/ollama/ollama/issues/12900"
+   ]
+  },
+  {
+   "ramGB": 512,
+   "limitMB": 498216.21,
+   "sources": [
+    "https://github.com/ggml-org/llama.cpp/issues/17291",
+    "https://github.com/ggml-org/llama.cpp/issues/20668"
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "ramGB": 8,
+   "graphicsGiB": 2.32,
+   "what": "Llama 3.2 3B Q4_K_M, 4,096 tokens read and 128 written (weights 1.87 GiB, cache 0.45 by its size per token)",
+   "source": "https://github.com/geerlingguy/ai-benchmarks/issues/55"
+  },
+  {
+   "ramGB": 16,
+   "graphicsGiB": 9.09,
+   "what": "Qwen3-30B-A3B UD-IQ1_S at 4K, 19.6 tokens per second written on an M1 (8,618.68 + 384 + 304.75 MiB)",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/14199"
+  },
+  {
+   "ramGB": 18,
+   "graphicsGiB": 11.77,
+   "what": "gpt-oss-20b, 24 of 25 layers on graphics, at 4K on an M3 Pro (11,536.18 + 96 + 22 + 398.38 MiB). Out of memory at first, ran with --no-mmap",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/19224"
+  },
+  {
+   "ramGB": 24,
+   "graphicsGiB": 15.0,
+   "what": "Llama 2 7B at 16-bit and 4K with a 160M draft model on an M4 Pro (12,603.02 + 2,048 + 296 + 164.64 + 144 + 110 MiB)",
+   "source": "https://github.com/ggml-org/llama.cpp/issues/10594"
+  }
+ ]
+}

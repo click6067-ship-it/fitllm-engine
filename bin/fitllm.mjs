@@ -509,7 +509,7 @@ if (has('--json')) {
   if (s.publicFiles) for (const line of publicFileLines(s)) console.log(`  ${line}`);
   const withSize = (list) => list.map(({ what, bytes }) => `its ${what} (${fmtGB(bytes / 1024 ** 3)} GB)`).join(' and ');
   if (alongside.length) console.log(`  counted with it: ${withSize(alongside)}, which ${asked.ollama || /^ollama /.test(modelInput) ? 'Ollama loads too' : 'this command loads too (--no-mmproj leaves it out)'}`);
-  if (notCounted.length) console.log(`  not counted: ${withSize(notCounted)}. llama.cpp -hf and Ollama load it too; without pictures you can leave it out (llama-server --no-mmproj)`);
+  if (notCounted.length && inThisPc) console.log(`  not counted: ${withSize(notCounted)}. llama.cpp -hf and Ollama load it too; without pictures you can leave it out (llama-server --no-mmproj)`);
   const slotsGB = slots ? s.used - simulate({ ...model, chatSlots: undefined }, device, ctx, { weightBpw, kvBits }).used : 0;
   if (slotsGB > 0.25) console.log(`  counted for ${slots.count} chat slots, ${/(?:^|\s)(?:-np|--parallel)(?:\s|=)/.test(modelInput) ? 'as the command says' : `which ${/^lms\b/.test(modelInput) ? 'LM Studio' : 'llama-server'} opens by default`}: ${fmtGB(slotsGB)} GB more than one${/^lms\b/.test(modelInput) ? '' : ' (-np 1)'}`);
   const atCtx = formatTokens(ctx, EN);

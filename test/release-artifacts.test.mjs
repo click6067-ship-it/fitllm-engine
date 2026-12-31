@@ -28,7 +28,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs)는 종류가 늘 때만 바뀐다 — 벡터가 늘어도 기존 종류의 검증 코드는 그대로다.
-const VECTORS_JSON_SHA256 = 'edb94b326c240bf3842d9c7f502794c8212875c3a988f2ebfc52d1b2b1df0dc2';
+const VECTORS_JSON_SHA256 = 'c4a8fbff1c3081365ff306c2a5a875e1ed7dce31eb4c011a8db5f1e5c521cc16';
 const VECTORS_RUNNER_SHA256 = '48817061aad84af5ee786d5da79c2de8549036e9466b29a6621c827639bd7cd2';
 
 test('release version surfaces agree on 2.26.0 and the package contract is unchanged', () => {
@@ -59,19 +59,23 @@ test('release version surfaces agree on 2.26.0 and the package contract is uncha
   assert.equal(read('AGENTS.md').includes('2.14.1'), false);
 });
 
-test('the 87 conformance vectors keep 18/6/6/12/27/5/13 kinds; 1.16.0 counts the most downloaded file; no new export paths', () => {
+test('the 91 conformance vectors keep 18/6/6/12/31/5/13 kinds; 1.16.0 counts the most downloaded file; no new export paths', () => {
   assert.equal(sha256('vectors/fit-vectors-v1.json'), VECTORS_JSON_SHA256);
   assert.equal(sha256('vectors/run.mjs'), VECTORS_RUNNER_SHA256);
   const { version, vectors } = readJson('vectors/fit-vectors-v1.json');
   assert.equal(version, '1.16.0');
-  assert.equal(vectors.length, 87);
+  assert.equal(vectors.length, 91);
   const kinds = {};
   for (const v of vectors) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 6, linear_state_bytes: 6, one_card_bytes: 12, verdict: 27, card_and_ram: 5, mac_bytes: 13 });
+  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 6, linear_state_bytes: 6, one_card_bytes: 12, verdict: 31, card_and_ram: 5, mac_bytes: 13 });
   // 2026-12-30 append 된 4개 — 카드 한 장은 llama.cpp가 잡는 버퍼를 센다. 손계산은 note에.
   assert.equal(vectors.find((v) => v.id === 'v-llama31-3060-8gb-q4-8k').expect, 'tight'); // 1.11.0까지 no
   for (const [id, expect] of Object.entries({ 'v-qwen38-27b-4090-q4-64k': 'yes', 'v-qwen38-27b-4090-q4-100k': 'tight', 'v-gemma31b-4090-q4-64k-kv8': 'yes', 'v-gemma31b-4090-q4-64k-f16': 'no', 'v-gemma31b-5090-q6k-256k-kv4': 'tight' })) {
     assert.ok(vectors.some((v) => v.id === id && v.device.env === 'linux-headless' && v.expect === expect), `missing vector: ${id} (${expect})`);
+  }
+  // 2026-12-31 — 작은 맥: macOS가 그래픽에 내주지 않는 몫만 뺀다(8GB 3.67 · 16GB 5.33). 1.15.0까지는 9GB라 순서대로 no · no · tight · no였다
+  for (const [id, expect] of Object.entries({ 'v-llama32-3b-mac8-4bit-4k': 'yes', 'v-llama31-8b-mac8-4bit-8k': 'no', 'v-llama31-8b-mac16-4bit-8k': 'yes', 'v-llama31-8b-mac16-8bit-8k': 'tight' })) {
+    assert.equal(vectors.find((v) => v.id === id)?.expect, expect, id);
   }
   // 2026-10-18 append 된 8개 — 압축 캐시 원소 수(V4.1 1,600 · V4 3,440 · V4-Pro 4,924/토큰), TP 복제, Engram FP8 하한을 고정한다. 손계산은 note에.
   for (const id of ['dsv41-flash-1017-kv-per-token-f16', 'dsv41-flash-1017-kv-1m-f16', 'dsv4-flash-kv-1m-q8', 'dsv4-pro-kv-per-token-f16',
@@ -174,7 +178,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   for (const m of readme.matchAll(/(\d+) graphics cards/g)) assert.equal(Number(m[1]), GPUS.length, 'README card count');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
-  assert.ok(agents.includes('87 byte-exact anchors'));
+  assert.ok(agents.includes('91 byte-exact anchors'));
 });
 
 test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supported, never as universally runnable or more accurate', () => {

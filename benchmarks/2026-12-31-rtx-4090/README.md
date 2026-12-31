@@ -22,7 +22,7 @@ An answer above the reading can talk you out of a model that runs. An answer bel
 
 - **gguf-parser** reads the header of the file and is the closest here on every setup with a 16-bit cache, within 0.2 GiB. With the 8-bit cache it is 1.5 GiB above. If you already have the link of a file, it is a good tool.
 - **FitLLM** is above every reading. Part of that is the 0.6 GiB we keep for the driver on Linux without a display; the card itself used about 0.4. The measured Qwen3.8 file also holds a draft layer that llama.cpp does not load in an ordinary run, and we count it (0.27 GiB). So does gguf-parser.
-- **canirun.ai** and **whichllm** follow the context length well: their distance hardly changes from 8K to 64K. What differs is the fixed part. canirun.ai is 1.2 to 1.8 GiB below the card, whichllm 0.9 to 1.9 above.
+- **canirun.ai** and **whichllm** follow the context length well: their distance hardly changes from 8K to 64K. What differs is the fixed part. canirun.ai is 1.2 to 1.8 GiB below the card, whichllm 0.9 to 1.8 above.
 - **llmfit** is within 0.3 GiB for both Qwen models and far above for Gemma 4 31B: it counts the full context on all 60 layers, while 50 of them only remember the last 1,024 tokens.
 - **oobabooga's Space** grows faster with the context than the card does, about twice as fast for Qwen and six times for Gemma 4 31B.
 

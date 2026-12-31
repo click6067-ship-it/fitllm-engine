@@ -1219,6 +1219,62 @@
         "ramWeightsBytes": 187133919232
       },
       "note": "Mixture-of-experts layers kept in system RAM (llama.cpp --n-cpu-moe), counted from the real size of every layer in the header of the file people download most (test/fixtures/gguf-expert-layers-2026-12-31.json). A 16 GB card with every expert layer in RAM: bartowski/GLM-5.3-Flash-BF16-GGUF, 200,828,233,184 B; 9,617,450,464 B are not experts, the draft layer's 4,076,863,488 B are not loaded. RAM = 186,459,881,472 B of experts + 674,037,760 B of token table. The first 3 layers have no experts, so 42 layers are --n-cpu-moe 45. Cache 11 layers x (512 + 384 index values) x 2 B, state 152,633,344 B"
+    },
+    {
+      "id": "v-llama32-3b-mac8-4bit-4k",
+      "kind": "verdict",
+      "model": "Llama-3.2-3B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 8
+      },
+      "ctx": 4096,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "yes",
+      "note": "weights 3.2e9 x 4 bits = 1.49 GiB + MLX scales and offsets at half a bit per parameter 0.19 + KV 28 layers x 2 x 8 heads x 128 x 2 B x 4,096 tokens = 0.44 + one layer's cache copied while it grows 0.02 + reserve 3.67 = 5.80 of 8 -> free 2.20 >= 1.6 headroom -> yes. macOS hands graphics two thirds of the memory on Macs up to 32 GB (llama.cpp prints it as recommendedMaxWorkingSetSize; test/fixtures/mac-graphics-limit-2026-12-31.json), so the reserve is the smaller of 9.0 and what macOS keeps, plus 1 GB for the program below 16 GB: 8 / 3 + 1. Until 1.15.0 the reserve was 9.0, more than the machine has, and every model said no. People run this model on 8 GB (geerlingguy/ai-benchmarks issue 55)"
+    },
+    {
+      "id": "v-llama31-8b-mac8-4bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 8
+      },
+      "ctx": 8192,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "no",
+      "note": "weights 8e9 x 4 bits = 3.73 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 3.67 = 8.89 of 8 -> no. A port that leaves out the 1 GB for the program below 16 GB gets 7.89 -> tight"
+    },
+    {
+      "id": "v-llama31-8b-mac16-4bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 16
+      },
+      "ctx": 8192,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": "yes",
+      "note": "weights 8e9 x 4 bits = 3.73 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 16 / 3 = 5.33, together 10.56 of 16 -> free 5.44 >= 3.2 headroom -> yes. macOS hands graphics two thirds of the memory on Macs up to 32 GB (llama.cpp prints it as recommendedMaxWorkingSetSize; test/fixtures/mac-graphics-limit-2026-12-31.json), so the reserve is the smaller of 9.0 and what macOS keeps. With 9.0 it was 14.22 -> tight"
+    },
+    {
+      "id": "v-llama31-8b-mac16-8bit-8k",
+      "kind": "verdict",
+      "model": "Llama-3.1-8B-Instruct",
+      "device": {
+        "type": "mac",
+        "ram": 16
+      },
+      "ctx": 8192,
+      "weightBpw": 8,
+      "kvBits": 16,
+      "expect": "tight",
+      "note": "weights 8e9 x 8 bits = 7.45 GiB + MLX scales and offsets at half a bit per parameter 0.47 + KV 32 layers x 2 x 8 heads x 128 x 2 B x 8,192 tokens = 1.00 + one layer's cache copied while it grows 0.03 + reserve 16 / 3 = 5.33, together 14.28 of 16 -> free 1.72 < 3.2 headroom -> tight. With a reserve of 9.0 it was 17.95 -> no"
     }
   ]
 }

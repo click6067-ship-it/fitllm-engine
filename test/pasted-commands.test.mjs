@@ -221,6 +221,10 @@ test('Ollama loads the image encoder and the draft model together with the model
   const named = cli('Gemma 4 31b', '--gpu', 'RTX 4090').stdout;
   assert.match(named, /not counted: its image encoder \(1\.1 GB\)\. llama\.cpp -hf and Ollama load it too; without pictures you can leave it out \(llama-server --no-mmproj\)/);
   assert.doesNotMatch(cli('gpt-oss-20b', '--gpu', 'RTX 4090').stdout, /image encoder/);
+  // 그것 없이도 안 들어가면 할 말이 아니다. RAM까지 써서 돌아가면 다시 말한다
+  assert.doesNotMatch(cli('Gemma 4 31b', '--gpu', 'RTX 4060').stdout, /image encoder/);
+  assert.doesNotMatch(cli('Gemma 4 26b A4B', '--gpu', 'RTX 4060', '--system-ram', '16').stdout, /image encoder/);
+  assert.match(cli('Gemma 4 26b A4B', '--gpu', 'RTX 4060', '--system-ram', '64').stdout, /RUNS WITH SYSTEM RAM[^]*not counted: its image encoder/);
 });
 
 test('llama.cpp -hf also loads the image encoder of the repository, the one closest in precision', () => {

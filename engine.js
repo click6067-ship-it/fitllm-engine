@@ -2045,14 +2045,14 @@ export const DEFAULT_ENV = 'windows-display';
 export const GPU_HEADROOM_RATIO = 0.05; // GPU는 전용 메모리 — 통합메모리 20%보다 훨씬 작음(전용이라 풀에 가깝게 사용)
 
 // ===== 디바이스 추상화 — simulate/calcMaxContext/estimateSpeed가 받는 공통 descriptor =====
-// Apple 경로 보존: reserveGB = getOsOverhead(ram) + 2.0 (기존 os + fixed 2.0 = 단일 reserve).
+// reserveGB = 이 맥에서 모델이 쓰지 못하는 몫(macReserveGB). _os = 그 가운데 런타임 여유 2.0을 뺀 것(표시 호환).
 // chip(선택) = 'M5 Max'처럼 MACBOOK_RAM_GROUPS에 있는 이름 — 모르면 긴 프롬프트에서 메모리를 더 쓰는 쪽(M4까지)으로 센다.
 // prefillStep(선택) = MLX가 프롬프트를 한 번에 읽는 토큰 수(mlx-lm --prefill-step-size, 기본 2,048).
 export function appleDevice(ram, { chip = null, prefillStep = MLX_PREFILL_STEP } = {}) {
   if (chip != null && !MACBOOK_RAM_GROUPS[chip]) throw new Error(`unknown Apple chip "${chip}" — one of: ${Object.keys(MACBOOK_RAM_GROUPS).join(', ')}`);
   if (!Number.isInteger(prefillStep) || prefillStep < 1) throw new Error('the prompt step must be a whole number of tokens, 1 or more');
   return {
-    type: 'apple', memoryGB: ram, reserveGB: getOsOverhead(ram) + 2.0, headroomRatio: HEADROOM_RATIO, _os: getOsOverhead(ram),
+    type: 'apple', memoryGB: ram, reserveGB: macReserveGB(ram), headroomRatio: HEADROOM_RATIO, _os: Math.max(0, macReserveGB(ram) - 2.0),
     ...(chip ? { chip } : {}), ...(prefillStep !== MLX_PREFILL_STEP ? { prefillStep } : {}),
   };
 }
@@ -2188,7 +2188,7 @@ function toQuant(q) {
   return { weightBpw: precisionOf(weightBpw), kvBits: precisionOf(kvBits ?? 16) };
 }
 
-// ===== macOS 기본 메모리(통합 메모리, Apple Silicon) =====
+// ===== macOS 몫(통합 메모리, Apple Silicon) =====
 // macOS + 기본 프로세스 + 로컬 LLM 데몬 ≈ 6~7GB. RAM이 적을수록 비중↑.
 export function getOsOverhead(ram) {
   if (ram <= 24) return 7;
@@ -2196,6 +2196,26 @@ export function getOsOverhead(ram) {
   if (ram <= 48) return 6;
   return 6;
 }
+// macOS가 그래픽 쪽에 기본으로 내주는 한도(GiB). llama.cpp가 시작할 때 recommendedMaxWorkingSetSize로 찍는 값이다:
+//   8 → 5.33 · 16 → 10.67 · 18 → 12 · 24 → 16 · 32 → 21.33 (2/3) | 36 → 27 · 48 → 36 · 64 → 48 · 96 → 72 · 128 → 96 · 192 → 144 · 512 → 384 (3/4)
+//   macOS 26부터는 더 내준다(16 → 11.84 · 18 → 13.32 · 24 → 17.76 · 32 → 24.96 · 64 → 51.84 · 128 → 107.52). 8GB만 그대로다. 적은 쪽으로 센다.
+//   크기마다 출처 둘 이상(23개 값, 공개 로그 링크): test/fixtures/mac-graphics-limit-2026-12-31.json. 예 —
+//   8GB  https://github.com/ggml-org/llama.cpp/issues/12574 · https://github.com/RDC28/vl-gguf-lab/issues/2
+//   16GB https://github.com/abetlen/llama-cpp-python/issues/1117 · https://github.com/ggml-org/whisper.cpp/issues/1609
+//   64GB https://github.com/ggml-org/llama.cpp/issues/14697 · https://github.com/ggml-org/llama.cpp/issues/9112
+export function macGraphicsLimitGB(ram) {
+  return ram <= 32 ? ram * 2 / 3 : ram * 3 / 4;
+}
+// 모델이 쓰지 못하는 몫: 큰 맥은 macOS와 켜 둔 앱 6~6.5GB + 런타임 여유 2GB. 작은 맥에서는 이 합(9GB)이 macOS가 실제로 붙잡는 양보다 커서
+//   8GB 맥에는 아무것도 안 들어간다고, 16GB 맥에는 7GB까지만 된다고 답했다(2.25.0까지) → 거기서는 macOS가 그래픽에 내주지 않는 몫만 뺀다.
+//   16GB 미만에는 1GB를 더 남긴다: MLX가 우리가 세는 것 말고 0.2~0.9GB를 더 쓰는데, 16GB부터는 macOS 26이 1.2GB 넘게 더 내줘서 그 안에 든다.
+//   작은 맥에서 실제로 돈 기록(8·16·18·24GB)이 모두 이 안이다: 같은 fixture의 runs.
+const MAC_PROGRAM_GB = 1;
+function macReserveGB(ram) {
+  return Math.min(getOsOverhead(ram) + 2.0, ram - macGraphicsLimitGB(ram) + (ram < 16 ? MAC_PROGRAM_GB : 0));
+}
+// 모델과 프로그램이 macOS의 기본 한도를 넘나 — 넘어도 sysctl로 올리면 돌 수 있어서 판정이 아니라 전제로 알린다
+const pastMacLimit = (device, ownGB) => device.type === 'apple' && ownGB + MAC_PROGRAM_GB > macGraphicsLimitGB(device.memoryGB);
 
 // 5:1 인터리브(슬라이딩 윈도우): 로컬 레이어(5/6)는 윈도우만, 글로벌(1/6)은 전체 컨텍스트 KV 유지.
 // Explicit layer_types counts win over the ratio fallback — including 0 global layers
@@ -2486,6 +2506,10 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   metalBiasTable: Object.freeze({
     id: 'llamacpp-metal-position-table',
     statement: "On a Mac, llama.cpp builds a full table of this model's position scores while it reads the prompt (context × 512 tokens × 200 bytes), and that memory is counted here. Graphics cards no longer need it, and the fix for Mac is still open (llama.cpp pull request 32808). Current MLX code splits the table into small pieces, so an MLX build needs much less at a long context.",
+  }),
+  macLimit: Object.freeze({
+    id: 'macos-graphics-memory-limit',
+    statement: "By default macOS lets graphics use two thirds of the memory on Macs up to 32 GB and three quarters on larger ones, and more since macOS 26 (51.8 of 64 GB, 107.5 of 128). This run needs more than two thirds or three quarters. If it stops or crawls, raise the limit until the next restart: sudo sysctl iogpu.wired_limit_mb=N, with N in megabytes, larger than the run and smaller than the Mac's memory.",
   }),
   mtp: Object.freeze({
     id: 'mtp-ordinary-generation',
@@ -2998,6 +3022,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   const os = device._os ?? 0; // Apple 표시 호환
   const rt = rtDyn + ov.fixedOverheadGB; // 기존 rt = 동적 + 고정(Apple 2.0 / GPU 0 — calcRuntimeOverhead가 결정)
   const assumptions = structuralAssumptions(model, device, requested.kvBits, weightBpw, ctx);
+  if (verdict !== 'no' && pastMacLimit(device, used - reserve)) assumptions.push({ ...STRUCTURAL_ASSUMPTIONS.macLimit });
   const withFile = ({ repo, sizeGB, moreGB }) => ({ repo, sizeGB, usedGB: used + moreGB, fits: free >= moreGB });
 
   return {
@@ -3222,6 +3247,7 @@ export function simulateStack(entries, deviceOrRam) {
   const assumptions = [...new Map(
     parts.flatMap((part) => part.structuralAssumptions || []).map((item) => [item.id, item])
   ).values()].map((item) => ({ ...item }));
+  if (verdict !== 'no' && pastMacLimit(device, used - reserve)) assumptions.push({ ...STRUCTURAL_ASSUMPTIONS.macLimit });
   return {
     parts, device, memoryGB: device.memoryGB, reserve, used, free, headroom, verdict,
     pct: used / device.memoryGB,

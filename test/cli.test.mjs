@@ -115,7 +115,7 @@ test('--top respects --quant filter', () => {
   assert.ok(j.fits.every((f) => f.quant === 'FP16'));
 });
 test('--top exits 1 when nothing in catalog fits', () => {
-  const { code } = run(['--top', '--mac', '8']);
+  const { code } = run(['--top', '--gpu', 'GTX 1650', '--quant', 'FP16', '--ctx', '131072']);
   assert.equal(code, 1);
 });
 

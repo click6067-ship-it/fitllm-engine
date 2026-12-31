@@ -132,9 +132,9 @@ test('PLE: on Apple unified memory the whole file counts (same pool — totalPar
   // 회귀 고정: 5.1e9 × 0.5 × quantAdjust 1.39 ÷ 1024³ = 3.3011 GB (변경 전과 동일해야 함)
   assert.ok(Math.abs(calcParamMemory(e2b, 4).totalGB - 3.3011) < 5e-4, 'e2b Mac 4bit param drifted');
   // 2.26.0: 3.3011(측정한 저장소 크기라 스케일 몫 없음) + KV 전역 3층 × 2,048 B × 8,192 + 지역 12층 × 1,024 B × (512 + 2,048 − 1) = 0.0762
-  //   + 점수 표 2,048 × 8,192 × (8 × 2 + 1) = 0.2656 + 한 층 복사 2,048 B × 8,192 = 0.0156 + 런타임 2 + macOS 7 = 12.6585 (2.25.0: 13.0036)
+  //   + 점수 표 2,048 × 8,192 × (8 × 2 + 1) = 0.2656 + 한 층 복사 2,048 B × 8,192 = 0.0156 + macOS 몫 16 ÷ 3 = 5.3333, 합 8.9918 (2.25.0: 13.0036 — 9를 뺐다)
   const s = simulate(e2b, 16, 8192, { weightBpw: 4, kvBits: 16 });
-  assert.ok(Math.abs(s.used - 12.6585) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
+  assert.ok(Math.abs(s.used - 8.9918) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
   assert.equal(s.pleOffloadGB, 0, 'pleOffloadGB must be 0 on Apple');
 });
 

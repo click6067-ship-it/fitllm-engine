@@ -21,9 +21,19 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 **The fix.** The engine now counts what MLX allocates: the real size of its 4-bit and 8-bit weights, the score table, and its work buffers. M5 and newer chips with macOS 26.2 and MLX 0.32.5 or later need only a quarter to half of the table for most models, so give your chip: `--mac "M5 Pro 48"`. If only the table is in the way, the answer now says that `--prefill-step-size 512` makes it fit. An 8-bit or 4-bit cache is refused for models whose cache mlx-lm cannot make smaller (Gemma, gpt-oss, Laguna, GLM-4.7-Flash, GLM-5.x, DeepSeek); we used to count it.
 
-**How it was checked.** 49 peaks that mlx-lm printed, from five public reports, [stored here](test/fixtures/mlx-peak-memory-2026-12-31.json). None is above the figure we give without a chip name; it is 1.1 to 1.8 GiB above them when the weights of the same build are used. Twelve of them come from an M5 with an MLX from before 0.32.5 or an unnamed one, which needs the whole table; if you name an M5 we assume 0.32.5 or later, and the answer says that older versions need more. [The table is in the README](README.md#macs-with-mlx-calculated-vs-measured), with what we could not check. Compared with 2.25.0 over 152,361 combinations of Mac, model, precision, cache type and context, 4,366 answers became stricter and 2,824 looser. At the default 8K context with a 16-bit cache it is 44 and 139.
+**How it was checked.** 49 peaks that mlx-lm printed, from five public reports, [stored here](test/fixtures/mlx-peak-memory-2026-12-31.json). None is above the figure we give without a chip name; it is 1.1 to 1.8 GiB above them when the weights of the same build are used. Twelve of them come from an M5 with an MLX from before 0.32.5 or an unnamed one, which needs the whole table; if you name an M5 we assume 0.32.5 or later, and the answer says that older versions need more. [The table is in the README](README.md#macs-with-mlx-calculated-vs-measured), with what we could not check. Compared with 2.25.0 over 152,361 combinations of Mac, model, precision, cache type and context, this change made 4,366 answers stricter and 2,824 looser. At the default 8K context with a 16-bit cache it is 44 and 139.
 
 We listed this error as "known, not fixed yet" on 2026-12-30.
+
+### Small Macs: we set aside more memory than macOS keeps
+
+**What was wrong.** On every Mac we set 8 to 9 GB aside for macOS and other programs. An 8 GB Mac does not even have that much, and on a 16 GB Mac it left 7 GB for the model. macOS itself lets graphics use 5.3 of 8 GB, 10.7 of 16 and 16 of 24. This was wrong in every version until now.
+
+**What it did.** An 8 GB Mac was told that nothing fits, not even a 0.6 GB model. On 16 GB Macs, models that need 7 to 10 GB were answered "won't fit", although people run them: a Qwen3-30B-A3B file that takes 9.1 GiB writes 19.6 tokens per second on an M1 with 16 GB.
+
+**The fix.** On Macs up to 24 GB we now set aside what macOS keeps from graphics: 5.3 of 16 GB, 6 of 18 and 8 of 24. On 8 GB it is 3.7, because 1 GB has to stay free for the program itself. Macs with 32 GB or more keep their 8 to 8.5 GB. Of 173,907 combinations of Mac, model, precision, cache type and context, 4,143 answers became looser, 2,324 of them from "won't fit", and none stricter. When a run needs more than macOS hands out by default, the answer now says so and names the setting that raises the limit.
+
+**How it was checked.** llama.cpp prints this limit whenever it starts. We read it in 43 public reports for 13 memory sizes, [stored here](test/fixtures/mac-graphics-limit-2026-12-31.json) with links, together with four runs on Macs with 8, 16, 18 and 24 GB. All four are inside the new figures.
 
 ### Macs: a GGUF file was answered as 8-bit MLX
 
