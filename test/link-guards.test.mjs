@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import {
   GPUS, LOCAL_MODELS, fileLayers, ggufStructure, gpuDevice, hfBuildFor, hfBuilds, modelArgument, modelFromHfRepo, parseHfRef, readModelInput, resolveGpuByName, resolveLocalModel, simulate,
-  structuralAssumptions,
+  ggufArchOf, parseHfConfig, structuralAssumptions,
 } from '../engine.js';
 import { fetchFileFacts, fetchHfModel } from '../bin/hf-model.mjs';
 import { ggufHead } from './fixtures/gguf-head.mjs';
@@ -122,6 +122,9 @@ test('a repository that lacks some of its files is refused, not counted smaller'
   assert.equal(whole.builds.files.FP8.bytes, repos[id].siblings.filter((s) => s.rfilename.endsWith('.safetensors')).reduce((a, s) => a + s.size, 0));
   const missing = { ...repos[id], siblings: siblings.filter((s) => s.rfilename !== names[0]) };
   await assert.rejects(fetchHfModel(id, fakeHf({ index, extra: { [id]: missing } })), code('incomplete'));
+  // 이름은 있는데 크기가 적히지 않은 조각도 빼고 세지 않는다
+  const unsized = { ...repos[id], siblings: siblings.map((s) => (s.rfilename === names[0] ? { rfilename: s.rfilename } : s)) };
+  await assert.rejects(fetchHfModel(id, fakeHf({ index, extra: { [id]: unsized } })), code('incomplete'));
   // 다른 폴더의 조각을 한 벌로 세지 않는다
   const part = (rfilename, size) => ({ rfilename, size });
   const of = (list) => hfBuilds({ id: 'x/Qwen3.8-27B-GGUF', tags: ['base_model:quantized:Qwen/Qwen3.8-27B'], siblings: list }, null).files;
@@ -138,13 +141,14 @@ test("every public file read describes the same layers as the catalog row it was
     assert.deepEqual([own.arch, own.hidden, own.context], [d.arch, d.embedding_length, d.context_length], d.repo);
     assert.ok(own.layers.includes(fileLayers(m)), `${d.repo} ${own.layers}`); // 초안 층(MTP)을 넣어 세는 파일과 빼고 세는 파일이 있다
     assert.equal(own.hidden, m.hiddenSize ?? m.ggufFileSource.config.hidden_size, d.repo);
+    assert.equal(ggufArchOf(m), d.arch, d.repo); // 파일이 적은 구조 이름도 그 행의 것이다
     assert.ok(d.scalarsEnd < 16384, d.repo); // 앞 64 KiB면 넉넉하다
   }
   assert.equal(ggufStructure(new TextEncoder().encode('<!doctype html><title>Sign in</title>')), null);
   // 긴 배열이 토크나이저보다 먼저 오는 파일(AngelSlim/Hy4-flash-GGUF: 낱말 번호표 483 KB)도 앞부분만으로 읽는다
   const d = described.find((x) => x.model === 'Hy4-flash');
   const { head } = ggufHead({ arch: d.arch, values: { ...valuesOf(d), token_map: Array(120832).fill(1) } });
-  assert.deepEqual(ggufStructure(head.subarray(0, 65536)), { arch: d.arch, layers: [42], hidden: 3072, context: 1048576, lacks: [], complete: false });
+  assert.deepEqual(ggufStructure(head.subarray(0, 65536)), { arch: d.arch, layers: [42], drafts: null, hidden: 3072, context: 1048576, lacks: [], complete: false });
   assert.equal(ggufStructure(head.subarray(0, 40)), null); // 구조 이름까지 못 읽었으면 못 읽은 것이다
 });
 
@@ -198,6 +202,10 @@ test('files made for another program are refused: llama.cpp stops at a missing k
   const from = (d) => fakeHf({ extra: { [id]: listing }, heads: { [id]: ggufHead({ arch: d.arch, values: valuesOf(d), tokens: 60000 }) } }); // 토크나이저 뒤까지 읽어 봐야 없다고 말할 수 있다
   await assert.rejects(load(id, from(old)), (error) => error.code === 'other_runtime' && /deepseek41\.attention\.kv_source_layers/.test(error.message));
   assert.equal((await load(id, from(official))).layerCount, 40);
+  // 앞부분에는 없고 나머지를 읽지 못했으면 '없다'고 할 수 없다 — 맞춰 보지 못했다고 적는다
+  const cut = from(old);
+  const half = { fetchImpl: (url, options) => { const [, a, b] = /^bytes=(\d+)-(\d+)$/.exec(options?.headers?.Range || '') || []; return b - a >= 65536 ? new Response('', { status: 503 }) : cut.fetchImpl(url, options); } };
+  assert.ok(structuralAssumptions(await load(id, half), card('RTX 4090')).some((p) => p.id === 'file-header-unread'));
   // Baekpica/GLM-5.4-VQ-GGUF: 자기 프로그램용 — 층 수도 폭도 llama.cpp의 자리에 없다
   const vq = 'Baekpica/GLM-5.4-VQ-GGUF';
   const custom = { sha: 'f'.repeat(40), tags: ['base_model:quantized:zai-org/GLM-5.4'], siblings: [{ rfilename: 'GLM-5.4-VQ-Q4_K_M.gguf', size: 440e9 }] };
@@ -271,4 +279,53 @@ test('CLI: what the reviewers ran', () => {
   assert.equal(blind.status, 0, blind.stderr);
   assert.match(blind.stdout, /premise \[table-size-unread\]/);
   assert.match(blind.stdout, /premise \[file-header-unread\]/);
+});
+
+test("a wrong base_model label is caught even when layers and width happen to match", async () => {
+  // Qwen3-1.7B와 Aion-1.0-Instruct-2.3B는 28층 · 폭 2,048 · 헤드가 같지만 Aion은 21층이 슬라이딩 창이라 캐시가 훨씬 작다
+  const id = 'x/Qwen3-1.7B-GGUF';
+  const listing = (base, name = 'Qwen3-1.7B-Q4_K_M.gguf', size = 1.35e9) => ({ sha: 'a'.repeat(40), tags: [`base_model:quantized:${base}`], siblings: [{ rfilename: name, size }] });
+  const heads = { [id]: headOf('Qwen3-1.7B') };
+  assert.equal((await load(id, fakeHf({ heads, extra: { [id]: listing('Qwen/Qwen3-1.7B') } }))).layerCount, 28);
+  await assert.rejects(load(id, fakeHf({ heads, extra: { [id]: listing('microsoft/Aion-1.0-Instruct-2.3B') } })), (e) => e.code === 'base_mismatch' && /qwen3/.test(e.message));
+  // 초안 층이 없다고 적은 파일의 층 수는 그대로 그 모델의 층 수다 — 3층을 더 봐주지 않는다
+  const longer = 'x/Llama-3.2-3B-31L-GGUF';
+  const from = (values) => fakeHf({ heads: { [longer]: ggufHead({ arch: 'llama', values: { embedding_length: 3072, context_length: 131072, ...values } }) }, extra: { [longer]: listing('meta-llama/Llama-3.2-3B-Instruct', 'Llama-3.2-3B-31L-Q4_K_M.gguf', 2.1e9) } });
+  assert.equal((await load(longer, from({ block_count: 28, nextn_predict_layers: 0 }))).layerCount, 28);
+  await assert.rejects(load(longer, from({ block_count: 31, nextn_predict_layers: 0 })), code('base_mismatch'));
+});
+
+test('a file named -MTP that holds the whole model is the model; the small draft next to it is not', async () => {
+  // Davd-b01/BigBang-Aquila-35B-GGUF: 본체에 초안 층을 넣은 파일(22 GB)과 따로 뗀 초안(2 GB)이 함께 있다
+  const metadata = { id: 'Davd-b01/BigBang-Aquila-35B-GGUF', sha: '3d878fd9876b6bdf45a2c629f79d99944ff724d5', tags: ['base_model:quantized:Davd-b01/BigBang-Aquila-35B-Merged-Abliterated'], siblings: [
+    ['BigBang-Aquila-35B-APEX-IQ-MTP.gguf', 23717359008], ['BigBang-Aquila-35B-APEX-IQ.gguf', 22819401856], ['BigBang-Aquila-35B-BF16.gguf', 69376637248], ['BigBang-Aquila-35B-MTP-draft.gguf', 2045188512],
+    ['BigBang-Aquila-35B-Q4_K_M-MTP.gguf', 22064715168], ['BigBang-Aquila-35B-Q4_K_M.gguf', 21166758016], ['BigBang-Aquila-35B.imatrix', 192223904]].map(([rfilename, size]) => ({ rfilename, size })) };
+  const files = (file) => hfBuilds(metadata, null, { gguf: true, file }).files;
+  assert.deepEqual(files('BigBang-Aquila-35B-Q4_K_M-MTP.gguf').Q4_K_M, { bytes: 22064715168, names: ['BigBang-Aquila-35B-Q4_K_M-MTP.gguf'] });
+  assert.deepEqual(files(null).Q4_K_M.names, ['BigBang-Aquila-35B-Q4_K_M.gguf']); // 저장소만 물으면 그대로 본체
+  assert.ok(!Object.values(files('BigBang-Aquila-35B-MTP-draft.gguf')).some((f) => f.names.some((n) => /draft/.test(n))));
+  assert.ok(!Object.values(files(null)).some((f) => f.names.some((n) => /draft/.test(n))));
+});
+
+test('an earlier release is only answered with the row whose layers it really has', () => {
+  const { config, safetensors } = repos['tencent/Hy4-flash'];
+  const evidence = { revision: repos['tencent/Hy4-flash'].sha, safetensorsParameters: safetensors.parameters, safetensorsTotal: safetensors.total };
+  assert.equal(parseHfConfig('tencent/Hy4-flash', config, null, evidence).layerCount, 42);
+  for (const other of [{ num_hidden_layers: 84 }, { sliding_window: 4096 }, { kv_lora_rank: null }]) {
+    assert.throws(() => parseHfConfig('tencent/Hy4-flash', { ...config, text_config: { ...config.text_config, ...other } }, null, evidence), code('base_mismatch'), JSON.stringify(other));
+  }
+});
+
+// 명령에 적힌 조건도 질문의 일부다
+test('a pasted command keeps its context length, and vLLM means the weights as released', () => {
+  const read = (text) => { const { name, tier, ctx, released } = readModelInput(text); return [name, released ? 'as released' : tier, ctx ?? null]; };
+  assert.deepEqual(read('llama-server -m ./models/Llama-3.1-8B-Instruct-Q4_K_M.gguf -c 131072'), ['Llama-3.1-8B-Instruct', 'Q4_K_M', 131072]);
+  assert.deepEqual(read('llama-cli -hf unsloth/Qwen3.8-27B-GGUF:Q4_K_M --ctx-size=32768'), ['unsloth/Qwen3.8-27B-GGUF', 'Q4_K_M', 32768]);
+  assert.deepEqual(read('llama-server -hf unsloth/Qwen3.8-27B-GGUF -c 0'), ['unsloth/Qwen3.8-27B-GGUF', null, null]); // 0 = 모델이 정한 대로
+  assert.deepEqual(read('vllm serve Qwen/Qwen3.8-27B --max-model-len 32K'), ['Qwen/Qwen3.8-27B', 'as released', 32768]);
+  assert.deepEqual(read('vllm serve Qwen/Qwen3.8-27B --max-model-len auto'), ['Qwen/Qwen3.8-27B', 'as released', null]);
+  assert.deepEqual(read('vllm serve Qwen/Qwen3.8-27B-FP8'), ['Qwen/Qwen3.8-27B-FP8', 'as released', null]); // 그 저장소의 파일 크기로 답한다
+  assert.deepEqual(read('Qwen/Qwen3.8-27B'), ['Qwen/Qwen3.8-27B', null, null]);
+  assert.deepEqual(read('https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/model-00001-of-00018.safetensors'), ['Qwen/Qwen3.8-27B', 'as released', null]); // 원본 가중치 파일을 연 링크
+  assert.deepEqual(read('https://huggingface.co/Qwen/Qwen3.8-27B/tree/main'), ['Qwen/Qwen3.8-27B', null, null]);
 });

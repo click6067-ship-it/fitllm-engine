@@ -137,7 +137,7 @@ async function refuseIncomplete({ bounded, get }, { metadata, root }) {
   if (!size || size > MAX_INDEX_BYTES || ![...files.keys()].some(unnumbered)) return;
   const response = checkedResponse(await get(`${root}/model.safetensors.index.json`), 'model.safetensors.index.json');
   const shards = shardsOf(await bounded(() => readJsonLimited(response, 'model.safetensors.index.json', MAX_INDEX_BYTES)));
-  const missing = shards.filter((name) => !files.has(name));
+  const missing = shards.filter((name) => !(files.get(name) > 0)); // 크기가 적히지 않은 조각도 셀 수 없다
   if (missing.length) throw coded('incomplete', `${metadata.id} lacks ${missing.length} of its ${shards.length} model files (${missing[0]}), so its size is unknown`);
 }
 
@@ -296,7 +296,7 @@ async function readStructure(hf, root, build) {
   const own = front && ggufStructure(front.head);
   if (!own || own.complete || own.lacks.length === 0 || own.lacks.every((key) => /\.(?:block_count|embedding_length)$/.test(key))) return own;
   const whole = await readHead(hf, url, SPLIT_STEP, (head) => ggufStructure(head)?.complete); // 없다고 말하려면 끝까지 읽어야 한다
-  return whole ? ggufStructure(whole.head) : own;
+  return whole ? ggufStructure(whole.head) : { ...own, unread: true }; // 앞부분에 없다는 것만 안다
 }
 // 파일의 앞부분을 done(head, size)이 참일 때까지 이어서 읽는다 → { head, size }. 못 읽거나 끝내 참이 아니면 null.
 async function readHead(hf, url, first, done) {

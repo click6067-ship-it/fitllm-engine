@@ -187,8 +187,12 @@ test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names 
   const f16 = run('--gpu', 'RTX 3060 12GB', '--kv', '16');
   assert.equal(f16.status, 0, f16.stderr);
   assert.match(f16.stdout, /FITS/);
-  // 맥: MLX는 이 제한이 없고, GGUF 파일은 맥에서도 llama.cpp라 같은 제한을 받는다
-  assert.equal(runAt('8', '--mac', '32', '--kv', '8').status, 0);
+  // 맥: MLX의 캐시 양자화는 64개씩 묶어서(kv_group_size 기본값) 폭 100인 헤드에서 멈추고, GGUF 파일은 맥에서도 llama.cpp라 32의 배수가 아니면 멈춘다
+  //   https://github.com/ml-explore/mlx/blob/v0.32.5/mlx/ops.cpp#L5428 "The last dimension of the matrix needs to be divisible by the quantization group size"
+  const mlx = runAt('8', '--mac', '32', '--kv', '8');
+  assert.deepEqual([mlx.status, mlx.stdout], [2, '']);
+  assert.match(mlx.stderr, /head width that is not a multiple of 64/);
+  assert.equal(runAt('8', '--mac', '32').status, 0);
   assert.equal(runAt('Q8_0', '--mac', '32', '--kv', '8').status, 2);
 });
 

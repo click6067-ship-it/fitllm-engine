@@ -54,6 +54,14 @@ An MLX repository was counted from its parameter count (12.8 GiB for one that is
 
 `Granite-4.2-30B` at Q5_K_M with 8K tokens on an RTX 4090 was "tight", and the next line said the maximum context was about 4K. That number was the longest context that still leaves some room. The answer now gives both, "~4K tokens with room to spare, ~9K at most", and the JSON output has `maxContextTight` next to `maxContext`.
 
+### A context longer than the model can read was answered at a shorter one
+
+`Qwen3-0.6B --ctx 131072` was answered at 41K tokens, the most that model reads, with exit code 0. `--top --ctx 131072` listed such models next to the ones that do read 131K. The question now ends with exit 2 and names the limit, and `--top` leaves those models out and says which.
+
+### `scan` counted a model of unknown precision as Q4_K_M
+
+When Ollama or LM Studio did not name the precision, `scan` assumed Q4_K_M, even for a 33 GB file of a model whose Q4_K_M is 20 GB. It now takes the precision whose size matches the installed file, and gives no answer when none does.
+
 ### A crash looked like "won't fit"
 
 If the command-line tool crashed, it ended with exit code 1, which means "won't fit". It now ends with 2, "no answer".

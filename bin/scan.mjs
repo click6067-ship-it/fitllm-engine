@@ -10,17 +10,23 @@
 import { listAllInstalled } from './scan-providers.mjs';
 import { detectHardware, deviceFromDetection } from './detect-hardware.mjs';
 import {
-  LOCAL_MODELS, GPUS, GPU_QUANTS, calcMaxContext, simulate, resolveLocalModel, standardTier, fmtGB,
+  LOCAL_MODELS, GPUS, GPU_QUANTS, calcMaxContext, calcParamMemory, simulate, resolveLocalModel, standardTier, fmtGB,
 } from '../engine.js';
 
 const DEFAULT_CTX = 8192;
-const DEFAULT_TIER = 'Q4_K_M'; // GGUF 배포본의 사실상 기본 — 런타임이 양자화를 알려 주지 않을 때만 쓴다
 
 // 런타임이 알려 준 양자화 이름 → 우리가 세는 단계(맥의 MLX 모델은 비트 수). 크기를 모르는 이름이면 null.
 export function tierOf(quant, device) {
   const [, bits] = /^(4|8|16)[-_ ]?bits?$/i.exec(quant ?? '') || [];
   if (bits && device?.type === 'apple') return { tier: `${bits}-bit`, bpw: Number(bits) };
   return GPU_QUANTS.find((q) => q.tier === standardTier(quant ?? '')) ?? null;
+}
+
+// 런타임이 양자화를 알려 주지 않으면 설치된 파일의 크기로 단계를 찾는다. 단계 사이는 15% 넘게 떨어져 있다 — 8% 안에 맞는 것이 없으면(32비트 파일 등) null.
+function tierBySize(bytes, model) {
+  const off = (q) => Math.abs(bytes / (calcParamMemory(model, q.bpw).totalGB * 1024 ** 3) - 1);
+  const [nearest] = bytes > 0 && model ? [...GPU_QUANTS].sort((a, b) => off(a) - off(b)) : [];
+  return nearest && off(nearest) <= 0.08 ? nearest : null;
 }
 
 function bytesLabel(bytes) {
@@ -76,7 +82,7 @@ export async function buildScan(deps = {}) {
       const resolution = resolveInstalled(installed.id, deps.resolver);
       let verdict = null;
       const reported = installed.quant && !/^unknown$/i.test(installed.quant) ? installed.quant : null;
-      const tier = tierOf(reported ?? DEFAULT_TIER, device); // 이름은 아는데 크기를 모르면 null — 다른 정밀도의 크기로 답하지 않는다
+      const tier = reported ? tierOf(reported, device) : tierBySize(installed.sizeBytes, resolution.model); // 이름은 아는데 크기를 모르면 null — 다른 정밀도의 크기로 답하지 않는다
       if (resolution.status === 'resolved' && device && tier) {
         try {
           const quant = { weightBpw: tier.bpw, kvBits: 16 };
@@ -94,7 +100,7 @@ export async function buildScan(deps = {}) {
         catalogModel: resolution.status === 'resolved' ? resolution.model.name : null,
         resolution: resolution.status,
         fit: verdict,
-        ...(tier ? {} : { unsizedQuant: installed.quant }),
+        ...(tier ? {} : { unsizedQuant: reported ?? 'an unnamed precision' }),
       };
     }),
   }));
@@ -102,7 +108,6 @@ export async function buildScan(deps = {}) {
   return {
     device: device ? { label: describeDevice(device), type: device.type, memoryGB: device.memoryGB } : null,
     ctx,
-    quant: DEFAULT_TIER,
     providers: groups,
     installedCount: groups.reduce((n, g) => n + g.models.length, 0),
     availableProviders: groups.filter((g) => g.ok).map((g) => g.provider),
@@ -124,7 +129,7 @@ export function renderScan(scan) {
   }
 
   lines.push(scan.device
-    ? `Hardware: ${scan.device.label} · ctx ${scan.ctx.toLocaleString('en-US')} · each model at its installed quant (${scan.quant} if unknown)`
+    ? `Hardware: ${scan.device.label} · ctx ${scan.ctx.toLocaleString('en-US')} · each model at its installed quant`
     : 'Hardware: not detected — listing installed models without a verdict');
   lines.push('');
 

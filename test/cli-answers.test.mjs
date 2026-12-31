@@ -56,6 +56,48 @@ test('an answer that needs system RAM does not hand out a receipt that says it d
   assert.match(cli('Gemma 4 e4b', '--gpu', 'RTX 4060', '--system-ram', '32').stdout, /receipt: https:\/\/fitllm\.run\/r\//); // 카드만으로 들어간다
   assert.deepEqual([json(...args, '--system-ram', '32').runsWithSystemRam, json(...args, '--system-ram', '16').runsWithSystemRam], [true, false]);
   assert.ok(!('runsWithSystemRam' in json(...args)));
+  // 카드만으로 들어가면 이 PC에서 도는 것이다. 계산하지 않는 배치(전문가가 없는 모델을 층째 RAM에)는 '안 됨'이 아니라 null
+  assert.equal(json('Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--system-ram', '64').runsWithSystemRam, true);
+  const dense = ['Llama-3.1-8B-Instruct', '--gpu', 'RTX 3060 8GB', '--quant', 'FP16', '--system-ram', '64'];
+  assert.deepEqual([json(...dense).runsWithSystemRam, json(...dense).verdict], [null, 'no']);
+  assert.match(cli(...dense).stdout, /system RAM: not calculated for this model/);
+});
+
+test('--system-ram stops with exit 2 where it is not calculated, instead of being ignored', () => {
+  for (const [args, why] of [[['--gpu', '4090 + 3090'], /one graphics card so far/], [['--gpu', '3090', '--count', '2'], /one graphics card so far/], [['--gpu', 'DGX Spark 128GB'], /one memory/]]) {
+    for (const extra of [[], ['--json']]) {
+      const r = cli('gpt-oss-120b', ...args, '--system-ram', '64', ...extra);
+      assert.deepEqual([r.status, r.stdout], [2, ''], args.join(' '));
+      assert.match(r.stderr, why);
+    }
+  }
+});
+
+test('a context longer than the model reads is not answered as if it fit', () => {
+  const r = cli('Qwen3-0.6B', '--gpu', 'RTX 4090', '--ctx', '131072');
+  assert.deepEqual([r.status, r.stdout], [2, '']);
+  assert.match(r.stderr, /--ctx 131072 is more than Qwen3-0\.6B can read \(40960 tokens at most\)/);
+  assert.equal(cli('Qwen3-0.6B', '--gpu', 'RTX 4090', '--ctx', '40960').status, 0);
+  // 목록에서도 그 문맥을 읽지 못하는 모델은 빼고, 뺐다고 말한다
+  const top = json('--top', '--gpu', 'RTX 4090', '--ctx', '131072');
+  const limit = (name) => LOCAL_MODELS.find((m) => m.name === name).maxContext;
+  assert.ok(top.fits.length > 5 && top.fits.every((f) => limit(f.model) >= 131072));
+  assert.deepEqual(top.leftOut.find((m) => m.model === 'Qwen3-0.6B'), { model: 'Qwen3-0.6B', maxContext: 40960 });
+  assert.match(cli('--top', '--gpu', 'RTX 4090', '--ctx', '131072').stdout, /left out, because they read fewer than 131K tokens: .*Qwen3-0\.6B \(41K\)/);
+  assert.ok(!('leftOut' in json('--top', '--gpu', 'RTX 4090')));
+});
+
+test('a pasted command is answered at the context it asks for', () => {
+  const command = 'llama-server -m ./models/Llama-3.1-8B-Instruct-Q4_K_M.gguf -c 131072';
+  const r = json(command, '--gpu', 'RTX 3060 8GB');
+  assert.deepEqual([r.ctx, r.verdict, r.exit], [131072, 'no', 1]);
+  assert.equal(json(command, '--gpu', 'RTX 3060 8GB', '--ctx', '131072').exit, 1);
+  const clash = cli(command, '--gpu', 'RTX 3060 8GB', '--ctx', '8192');
+  assert.deepEqual([clash.status, clash.stdout], [2, '']);
+  assert.match(clash.stderr, /asks for 131072 tokens, but you also passed --ctx 8192/);
+  const vllm = json('vllm serve Qwen/Qwen3.8-27B', '--gpu', 'RTX 4090');
+  assert.deepEqual([vllm.quant, vllm.verdict, vllm.exit], ['FP16', 'no', 1]);
+  assert.equal(json('vllm serve Qwen/Qwen3.8-27B', '--mac', '128').quant, '16-bit');
 });
 
 // 붙여넣은 MoE GGUF. 층별 크기는 파일 머리글(11~17 MB)에 있고 --system-ram을 줄 때만 읽는다 — 읽지 않은 답은 상한이다.

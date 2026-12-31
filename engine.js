@@ -1979,7 +1979,7 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   }),
   mlxUnquantizableKv: Object.freeze({
     id: 'mlx-unquantizable-kv-cache',
-    statement: "The KV cache is counted at 16-bit, not at the precision you chose: mlx-lm cannot quantize the cache of a model with a sliding window or a compressed cache. Its --kv-bits option stops with an error or leaves the cache at 16-bit.",
+    statement: "The KV cache is counted at 16-bit, not at the precision you chose: mlx-lm cannot quantize the cache of a model with a sliding window, a compressed cache, or a head width that is not a multiple of 64. Its --kv-bits option stops with an error or leaves the cache at 16-bit.",
   }),
   unquantizableKv: Object.freeze({
     id: 'llamacpp-unquantizable-kv-cache',
@@ -1987,11 +1987,11 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   }),
   mlxTable: Object.freeze({
     id: 'mlx-prompt-score-table',
-    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context for this model's attention width, and that memory is counted here (mlx-lm and Ollama's MLX runner read 2,048 tokens at a time). M5 and newer chips need a quarter to half of it with macOS 26.2 and MLX 0.32.5 or later; without a chip name the count is for M1 to M4. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context for this model's attention width, and that memory is counted here (mlx-lm and Ollama's MLX runner read 2,048 tokens at a time). M5 and newer chips need a quarter to half of it with macOS 26.2 and MLX 0.32.5 or later; without a chip name the count is for M1 to M4. On those, mlx-lm's --prefill-step-size 512 cuts it to a quarter; GGUF files in llama.cpp do not need it.",
   }),
   mlxTableAnyChip: Object.freeze({
     id: 'mlx-prompt-score-table',
-    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context, and that memory is counted here. With this model and cache precision it is needed on every Apple chip. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context, and that memory is counted here. With this model and cache precision it is needed on every Apple chip. mlx-lm's --prefill-step-size 512 cuts it to a third or less, and GGUF files in llama.cpp do not need it.",
   }),
   mlxTableShortSteps: Object.freeze({
     id: 'mlx-short-step-score-table',
@@ -2269,7 +2269,10 @@ const countsLlamaCpp = (model, bits, device) => isSingleDiscreteCard(device) || 
 // 아무 말 없이 16비트로 남는다(GLM-5.x·DeepSeek의 CacheList·LayerCache). 전제 mlx-unquantizable-kv-cache
 //   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/models/cache.py
 //   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/generate.py (maybe_quantize_kv_cache)
-const mlxCacheStaysF16 = (model) => model.slidingWindow > 0 || Boolean(model.mlaKvLoraRank || model.compressedKv);
+// 일반 캐시도 64개씩 묶어 줄이므로(kv_group_size 기본값) 헤드 폭이 64의 배수가 아니면 멈춘다: https://github.com/ml-explore/mlx/blob/v0.32.5/mlx/ops.cpp#L5428
+const MLX_KV_GROUP = 64;
+const mlxCacheStaysF16 = (model) => model.slidingWindow > 0 || Boolean(model.mlaKvLoraRank || model.compressedKv)
+  || [model.kvHeadDim, model.globalHeadDim].some((w) => w > 0 && w % MLX_KV_GROUP !== 0);
 function cacheStaysF16(model, kvBits, device, bits) {
   if (device?.type === 'apple' && !isMacGguf(model, bits, device)) return kvBits < 16 && mlxCacheStaysF16(model);
   if ((device?.type !== 'gpu' && !isMacGguf(model, bits, device)) || clusterUnitsOf(device) > 1 || !LLAMACPP_KV_BLOCK_SCALE[kvBits]) return false;
@@ -2578,6 +2581,8 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   const average = Math.max(0, whole.param - others) / count; // 한 층을 옮길 때 카드에서 빠지는 몫 — 0층이면 파일 전체, 마지막 층까지면 others
   // RAM에서 한 층이 차지하는 몫. 남는 몫이 작은 파일은 전문가가 더 크다 — 카드 쪽의 나머지와 읽은 파일의 실제 크기 가운데 큰 쪽, 모르는 파일은 파일 평균
   const most = stays ? Math.max(average, (inRam || 0) / GB / count) : (x.paramsPerLayer / (otherParams + count * x.paramsPerLayer)) * whole.param;
+  // 토큰 임베딩은 늘 RAM에 있다. 읽은 파일의 inRam에는 들어 있고, 모르는 파일에는 나머지 텐서와 같은 상한 비트로 따로 얹는다
+  const embedding = inRam ? 0 : ((model.vocabSize || model.ggufFileSource?.config?.vocab_size || model.compressedKv?.vocabSize || 262144) * model.hiddenSize * otherBits) / 8 / GB;
   // 프롬프트를 읽을 때 RAM에 있는 전문가를 카드로 복사해 계산한다(ggml-backend.cpp op offload) — 그 자리를 계산 버퍼와 견줘 큰 쪽
   const copy = (copied ? copied / GB : most) + (3 * x.used * ubatchOf(whole.ctx) * model.hiddenSize * 4) / GB + LLAMACPP_COMPUTE_MARGIN_GB;
   const buffer = Math.max(0, copy - computeBufferGB(model, whole.ctx));
@@ -2593,7 +2598,7 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   const fitsCard = plan !== null && plan.cardUsedGB <= device.memoryGB;
   plan ??= at(count);
   const tableOnDiskGB = whole.pleOffloadGB > LLAMACPP_LAZY_TABLE_GB ? whole.pleOffloadGB : 0;
-  const ramWeightsGB = (plan.layers === 0 ? 0 : Math.min(count, plan.layers + RAM_UNEVEN_SHARE * count)) * most + whole.pleOffloadGB - tableOnDiskGB;
+  const ramWeightsGB = (plan.layers === 0 ? 0 : Math.min(count, plan.layers + RAM_UNEVEN_SHARE * count) * most + embedding) + whole.pleOffloadGB - tableOnDiskGB;
   const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
   const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
   return {
@@ -3401,6 +3406,8 @@ export function expertsFromConfig(c) {
   return { count, used, width, ...(run ? (first ? { first } : {}) : { at }) };
 }
 
+// 이름만 보고 같은 구조라 하지 않는다: 앞 출시본(sameStructure)도 층·캐시를 정하는 값이 그 행과 같아야 한다
+const RELEASE_SHAPE = { num_hidden_layers: 'layerCount', hidden_size: 'hiddenSize', num_key_value_heads: 'kvHeads', kv_lora_rank: 'mlaKvLoraRank', sliding_window: 'slidingWindow', n_routed_experts: 'numExperts' };
 export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   // 일반 파싱은 의도적으로 fail-closed다. 익숙한 필드명을 쓰면서 메모리 레이아웃이 다른 config
   // (반복 레이어·혼합 linear/GQA·압축/인덱스 어텐션·멀티모달 프로젝터)는 그럴듯한 오답을 만든다.
@@ -3419,7 +3426,10 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   const { max_position_embeddings: limit } = inner; // 문맥 한도는 그 저장소의 것
   const asRow = (row) => ({ ...rowAs(row, id), ...(Number.isSafeInteger(limit) && limit > 0 ? { maxContext: limit } : {}), parameterSource: 'catalog-shape' });
   const release = catalogRowOf(id);
-  if (release && !release.aliases.some((a) => a.toLowerCase() === id.toLowerCase())) return asRow(release);
+  if (release && !release.aliases.some((a) => a.toLowerCase() === id.toLowerCase())) {
+    if (!Object.entries(RELEASE_SHAPE).every(([key, field]) => release[field] == null || inner[key] === release[field])) throw hfError('base_mismatch', `${id} does not have the layers of ${release.name}, so its layer structure is unknown`);
+    return asRow(release);
+  }
   const twin = rowOfShape(raw, inner);
   if (twin) {
     const counts = parameterEvidence?.safetensorsParameters;
@@ -3937,13 +3947,15 @@ const hfError = (code, message) => Object.assign(new Error(message), { code }); 
 
 const decoded = (part) => { try { return decodeURIComponent(part); } catch { return part; } };
 // 본체가 아닌 safetensors(초안 · 어댑터 · 하위 폴더의 다른 모델)를 콕 집은 링크 — 본체의 답을 주지 않는다. 본체의 조각을 연 링크는 저장소와 같다.
-const isHelperWeights = (path) => /\.safetensors$/i.test(path)
+const isWeights = (path) => /\.safetensors$/i.test(path);
+const isHelperWeights = (path) => isWeights(path)
   && (path.includes('/') || wordsOf(path.replace(/\.safetensors$/i, '')).some((w) => HELPER_WORD.test(w)));
 function readHfRef(value) {
   let text = value;
   let file = null;
   let folder = null;
   let revision = null;
+  let released = false; // 원본 가중치 파일을 연 링크 — Q4_K_M 파일 이야기가 아니다
   const hosted = /^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(text);
   if (hosted) {
     const parts = hosted[1].split('/').filter(Boolean).map(decoded);
@@ -3953,20 +3965,22 @@ function readHfRef(value) {
       if (parts[3] && parts[3] !== 'main') revision = parts[3];
       if (parts[2] === 'tree') folder = path; // 단계 이름의 폴더(…/tree/main/UD-Q4_K_XL)
       else if (/\.gguf$/i.test(path) || isHelperWeights(path)) file = path;
+      else released = isWeights(path);
     }
     text = parts.slice(0, 2).join('/');
   }
   const m = /^([^:]+)(?::([A-Za-z0-9_-]+))?$/.exec(text);
   if (!m || !HF_ID.test(m[1]) || (!hosted && /\.gguf$/i.test(m[1]))) return null; // 'models/x.gguf'는 내 컴퓨터의 파일 경로다
   const tag = m[2] && !/^latest$/i.test(m[2]) ? m[2].toUpperCase() : null;
-  return { id: m[1], tier: file || folder ? ggufNameParts(file || folder).tier : tag, file, ...(revision && { revision }) };
+  return { id: m[1], tier: file || folder ? ggufNameParts(file || folder).tier : tag, file, ...(revision && { revision }), ...(released && { released }) };
 }
 
 // 실행 명령에서 본체를 가리키는 옵션과, 다른 모델(초안 · 토크나이저 · 어댑터 · 그림 인코더 · 음성)을 가리키는 옵션
 const MODEL_OPTION = /^(?:-hf|-hfr|--hf-repo|-m|--model|--model-path)$/;
 const OTHER_MODEL_OPTION = /draft|specul|tokenizer|adapter|lora|mmproj|vocoder|^-(?:hfd|hfrd|hfv|hfrv|md|mv|mm)$/i;
+const splitOptions = (words) => words.flatMap((w) => { const m = /^(--?[a-z][\w-]*)=(.+)$/i.exec(w); return m ? [m[1], unquoted(m[2])] : [w]; }); // --hf-repo=X
 function commandModel(program, words) {
-  const all = words.flatMap((w) => { const m = /^(--?[a-z][\w-]*)=(.+)$/i.exec(w); return m ? [m[1], unquoted(m[2])] : [w]; }); // --hf-repo=X
+  const all = splitOptions(words);
   const option = (i) => (i > 0 && all[i - 1].startsWith('-') ? all[i - 1] : '');
   const valueOf = (pattern) => all.find((_, i) => pattern.test(option(i)));
   const main = valueOf(MODEL_OPTION) ?? all.find((w, i) => !option(i) && readHfRef(w)) ?? all.find((w, i) => !OTHER_MODEL_OPTION.test(option(i)) && readHfRef(w)); // 마지막 = 값이 없는 옵션 뒤
@@ -3978,10 +3992,19 @@ function commandModel(program, words) {
   return tier ? `${ref.id}:${tier}` : /\.gguf$/i.test(file) && !/[*?]/.test(file) ? `https://huggingface.co/${ref.id}/blob/main/${file}` : main;
 }
 const unquoted = (w) => w.replace(/^["']+|["']+$/g, '');
+const commandWords = (text) => text.split(/\s+/).map(unquoted);
+// 명령에 적힌 문맥 길이도 질문의 일부다: llama.cpp -c · --ctx-size, LM Studio --context-length, vLLM --max-model-len(32k = 32,000 · 32K = 32,768). 0 · auto는 정하지 않은 것
+function commandContext(program, words) {
+  const all = splitOptions(words);
+  const option = /^(?:llama-|lms$)/.test(program) ? /^(?:-c|--ctx-size|--context-length)$/ : /^(?:--max-model-len|--context-size|--context-length)$/;
+  const at = all.findIndex((w) => option.test(w));
+  const [, n, unit = ''] = (at >= 0 && /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(all[at + 1] ?? '')) || [];
+  return n ? Math.floor(Number(n) * ({ k: 1000, K: 1024, m: 1e6, M: 1024 ** 2 }[unit] || 1)) || null : null;
+}
 // 모델 카드에서 복사한 실행 명령(ollama run … · llama-server -hf … · vllm serve …)이면 모델을 가리키는 낱말만, 아니면 입력 그대로.
 export function modelArgument(input) {
   const text = String(input ?? '').trim();
-  const [program, ...words] = text.split(/\s+/).map(unquoted);
+  const [program, ...words] = commandWords(text);
   const name = words.length && RUN_COMMAND.test(program) ? commandModel(program, words) ?? '' : text;
   return name.replace(/^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i, '');
 }
@@ -3996,13 +4019,18 @@ export const standardTier = (tier) => (/^B?F16$/i.test(tier) ? 'FP16' : String(t
 
 // 사용자가 모델 칸에 넣은 것 → { name, tier, ref }. 저장소 링크면 ref가 있고, 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-instruct-q4_K_M)에서는
 // 우리가 계산하는 단계일 때만 떼어 낸다 — 모르는 형식(…-FP8)은 이름에 남겨 다른 크기로 답하지 않는다.
+// ctx = 명령에 적힌 문맥 길이. released = 원본 가중치를 그대로 쓰는 질문(vllm serve … · 원본의 safetensors 파일 링크) — 단계를 말하지 않아도 Q4_K_M이 아니다.
 export function readModelInput(input) {
+  const [program, ...words] = commandWords(String(input ?? '').trim());
+  const isCommand = words.length > 0 && RUN_COMMAND.test(program);
+  const ctx = isCommand ? commandContext(program, words) : null;
+  const extra = { ...(ctx && { ctx }) };
   const ref = parseHfRef(input);
-  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
+  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref, ...extra, ...((ref.released || (isCommand && program === 'vllm')) && !ref.tier && { released: true }) }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
   const name = modelArgument(input);
   const { stem, tier } = ggufNameParts(/\.gguf$/i.test(name) ? name : name.replaceAll('/', ' '));
   const known = stem && tier && GPU_QUANTS.some((q) => q.tier === standardTier(tier));
-  return known ? { name: stem, tier: standardTier(tier), ref: null } : { name, tier: null, ref: null };
+  return { ...(known ? { name: stem, tier: standardTier(tier) } : { name, tier: null }), ref: null, ...extra };
 }
 
 // 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' → 줄기 · 단계 · 조각 번호
@@ -4051,8 +4079,18 @@ function ggufFilesOf(repo, list, file) {
   const target = lettersOf(repo.replace(/[-._]?gguf$/i, ''));
   const sets = new Map();
   const unnamed = []; // 이름에 단계가 없는 본체(3진수 판 loyal-6gb.gguf)
-  for (const { rfilename, size } of list) {
-    if (!/\.gguf$/i.test(rfilename) || wordsOf(rfilename.replace(/\.gguf$/i, '')).some((w) => HELPER_WORD.test(w) && !repoWords.has(w))) continue;
+  const ggufs = list.filter((f) => /\.gguf$/i.test(f.rfilename));
+  const helpers = new Map(ggufs.map((f) => [f, wordsOf(f.rfilename.replace(/\.gguf$/i, '')).filter((w) => HELPER_WORD.test(w) && !repoWords.has(w))]));
+  // 'mtp'가 든 이름은 둘 중 하나다: 따로 뗀 초안(한두 층)이거나, 초안 층까지 담은 본체(X-Q4_K_M-MTP.gguf). 조각을 합친 크기로 가른다.
+  const setOf = (f) => { const p = ggufNameParts(f.rfilename); return [folderOf(f.rfilename), p.stem, p.tier].join('|'); };
+  const sums = new Map();
+  for (const f of ggufs) sums.set(setOf(f), (sums.get(setOf(f)) || 0) + f.size);
+  const bodies = ggufs.filter((f) => !helpers.get(f).length).map((f) => sums.get(setOf(f)));
+  const body = bodies.length ? Math.min(...bodies) / 2 : Math.max(0, ...sums.values()) / 8;
+  const isHelper = (f) => helpers.get(f).length > 0 && !(helpers.get(f).every((w) => /^(?:mtp|nextn)$/.test(w)) && sums.get(setOf(f)) >= body);
+  for (const f of ggufs) {
+    if (isHelper(f)) continue;
+    const { rfilename, size } = f;
     const p = ggufNameParts(rfilename);
     if (!p.tier) {
       if (p.parts === 1 && (!file || file === rfilename)) unnamed.push({ tier: p.stem, bytes: size + (table?.size || 0), names: [rfilename] });
@@ -4207,8 +4245,10 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   const sameCount = tableApart || (builds.paramCount >= params * 0.75 && builds.paramCount <= most);
   if (builds.paramCount >= params / 2 && !sameCount) throw mismatch('its parameter count differs');
   const layers = fileLayers(origin);
+  const arch = ggufArchOf(origin);
+  if (own && arch && own.arch !== arch) throw mismatch(`the file says it is a ${own.arch} model`);
   if ((builds.shape?.layers && builds.shape.layers !== layers) || (builds.shape?.hidden && hidden && builds.shape.hidden !== hidden)) throw mismatch('its layers differ');
-  const drafts = 3; // 초안 층을 더해 적고 몇 층이 초안인지는 뒤에 적은 파일이 있다
+  const drafts = own?.drafts === null ? 3 : 0; // 초안 층을 더해 적고 몇 층이 초안인지는 뒤에 적은 파일이 있다
   if (own && ((own.layers.length && !own.layers.some((n) => n >= layers && n <= layers + drafts)) || (own.hidden && hidden && own.hidden !== hidden))) throw mismatch('the file itself describes other layers');
   const all = Object.entries(builds.files);
   if (all.some(([, f]) => f.anyBits) && !sameCount) throw mismatch('its file name does not say how it is compressed, and its parameter count is not known to be the same');
@@ -4220,7 +4260,7 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
     ...rowAs(origin, id),
     ...(builds.kind === 'gguf' ? {} : { pleOffloadVerified: false }), // 표를 카드 밖에 두는 것은 llama.cpp 경로다
     ...(own?.context > 0 ? { maxContext: own.context } : {}), // llama.cpp는 파일에 적힌 한도를 쓴다
-    builds: { kind: builds.kind, baseId: builds.baseId, files, ...((own === null || (own && !own.layers.length && !own.hidden)) && { headUnread: true }) },
+    builds: { kind: builds.kind, baseId: builds.baseId, files, ...((own === null || own?.unread || (own && !own.layers.length && !own.hidden)) && { headUnread: true }) },
   };
 }
 
@@ -4280,6 +4320,38 @@ export function ggufTensorSizes(head, fileSize) {
 // 머리글에서 파일이 스스로 적은 구조를 읽는다. 공개 파일 52개에서 이 값들은 앞 10 KB 안에 있었고, 배포자가 고쳐 적은 값만 토크나이저(11~17 MB) 뒤에 있다.
 // layers = 가능한 층 수(초안 층을 넣어 세는 파일과 빼고 세는 파일이 있다) · lacks = llama.cpp가 여는 데 필요한데 아직 안 보인 값 · complete = 값을 끝까지 읽었는가.
 // GGUF가 아니거나 구조 이름까지도 못 읽었으면 null.
+// GGUF 파일이 스스로 적는 구조 이름(general.architecture) → 목록의 행. 공개 파일 52개의 머리글에서 읽었다(test/fixtures/gguf-self-description-2026-12-31.json).
+const GGUF_ARCH = {
+  aion: ['Aion-1.0-Instruct-2.3B'],
+  deepseek2: ['GLM-4.7-Flash', 'Sarvam-105B-1711-BF16'],
+  deepseek4: ['DeepSeek-V4-Flash', 'DeepSeek-V4-Pro'],
+  deepseek41: ['DeepSeek-V4.1-Flash-1017', 'DeepSeek-V4.1-Flash-1214'],
+  flint: ['Flint', 'Flint v1.1'],
+  gemma3: ['Gemma-3-1B-it'],
+  gemma4: ['Gemma 4 e2b', 'Gemma 4 e4b', 'Gemma 4 12b', 'Gemma 4 26b A4B', 'Gemma 4 31b'],
+  'glm-dsa': ['GLM-5.2', 'GLM-5.3'],
+  'glm5-next': ['GLM-5.3-Flash'],
+  'gpt-oss': ['gpt-oss-20b', 'gpt-oss-120b'],
+  granite: ['Granite-4.2-30B'],
+  hy_v3: ['Hy3'],
+  hy_v4_flash: ['Hy4.1-flash'],
+  inkling2_loop: ['Inkling 2 Mini'],
+  laguna: ['Laguna XS 2.1', 'Laguna S 2.1'],
+  llama: ['Llama-3.2-1B-Instruct', 'Llama-3.2-3B-Instruct', 'Llama-3.1-8B-Instruct', 'MiniCPM5-1B', 'MiniCPM5-2B'],
+  mellum: ['Mellum2.1-12B-A2.5B-Thinking'],
+  minicpm5_moe: ['MiniCPM5-15B-A2.5B'],
+  'muse-glimmer': ['Muse-Glimmer-1.5-30B'],
+  'muse-spark': ['Muse Spark Open'],
+  nanbeige: ['Nanbeige4.3-3B'],
+  nemochonk: ['NemoChonk Nano 95B'],
+  nemotron_h_moe: ['Nemotron-Cascade-3-30B-A3B'],
+  qwen3: ['Qwen3-0.6B', 'Qwen3-1.7B'],
+  qwen35: ['Qwen 3.6 27B', 'Qwen 3.8 27B'],
+  qwen35moe: ['Qwen 3.6 35B-A3B', 'Qwen-AgentWorld-35B-A3B', 'Qwen 3.8 2.4T-A95B', 'Nex-N2.5-mini', 'Nex-N2.5-Pro'],
+  qwen4exp: ['Qwen4-35B-A3B', 'Qwen3.8-Flash-Next'],
+  spark2_5: ['Spark-X2.5-4B', 'Spark-X2.6-4B'],
+};
+export const ggufArchOf = (model) => Object.keys(GGUF_ARCH).find((arch) => GGUF_ARCH[arch].includes(model.quantAdjustRow ?? model.name)) ?? null; // 읽어 본 파일이 없는 행은 null
 const GGUF_REQUIRED = { deepseek41: ['attention.kv_source_layers'] }; // https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/conversion/deepseek41.py
 export function ggufStructure(head) {
   const r = ggufCursor(head);
@@ -4295,7 +4367,7 @@ export function ggufStructure(head) {
   const own = (key) => values[`${arch}.${key}`];
   const blocks = own('block_count');
   return {
-    arch, layers: [blocks, blocks - own('nextn_predict_layers')].filter((n) => n > 0), hidden: own('embedding_length') ?? null, context: own('context_length') ?? null,
+    arch, layers: [blocks, blocks - own('nextn_predict_layers')].filter((n) => n > 0), drafts: own('nextn_predict_layers') ?? null, hidden: own('embedding_length') ?? null, context: own('context_length') ?? null,
     lacks: ['block_count', 'embedding_length', ...(GGUF_REQUIRED[arch] || [])].filter((key) => own(key) === undefined).map((key) => `${arch}.${key}`), complete,
   };
 }

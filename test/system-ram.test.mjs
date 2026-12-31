@@ -84,6 +84,8 @@ test('붙여넣은 파일: 어떤 공개 파일에서 몇 층을 옮겨도, 카�
       const s = simulateOffload(model, card('RTX 4090'), 8192, { weightBpw: bpwOf(tier), kvBits: 16 }, { layers: k });
       assert.ok(s.cardWeightsGB * GiB + 64 * MiB >= stays, `${f.repo} ${f.tier}, ${k}/${n}: ${(s.cardWeightsGB).toFixed(2)} < real ${(stays / GiB).toFixed(2)} GiB`);
       assert.ok(s.ramWeightsGB * GiB >= moved, `${f.repo} ${f.tier}, ${k}/${n}: RAM ${s.ramWeightsGB.toFixed(2)} < real ${(moved / GiB).toFixed(2)} GiB`);
+      // 다 옮기면 여유로 얹는 층이 없다 — 늘 RAM에 있는 토큰 임베딩까지 세야 상한이다(lmstudio-community의 Gemma 4 26B: 14.16이라 답했는데 14.66)
+      if (k === n) assert.ok(s.ramWeightsGB * GiB >= moved + f.tokenEmbeddingBytes, `${f.repo} ${f.tier}: RAM ${s.ramWeightsGB.toFixed(2)} < experts + embedding ${((moved + f.tokenEmbeddingBytes) / GiB).toFixed(2)}`);
       // 넉넉해도 한 층 + 전문가가 아닌 몫의 정밀도 차이까지다
       const slack = draft + f.tokenEmbeddingBytes + Math.max(...real) + moved / k + (f.elements - expertLayers(model).paramsPerLayer * n) * (9.5 / 8);
       assert.ok(s.cardWeightsGB * GiB <= stays + slack, `${f.repo} ${f.tier}, ${k}/${n}: too cautious by ${((s.cardWeightsGB * GiB - stays) / GiB).toFixed(2)} GiB`);

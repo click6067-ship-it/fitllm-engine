@@ -198,14 +198,17 @@ test('scan recognises the machine that --detect recognises: one card, two cards,
   assert.equal(m.providers[0].models[0].fit.verdict, 'yes');
 });
 
-test('an installed model is judged at its own quantization, and at Q4_K_M only when the runtime does not know it', async () => {
-  const tags = (level) => ({ models: [{ name: 'gemma4:31b', size: 33e9, details: { quantization_level: level } }] });
-  const run = async (level) => (await buildScan({ fetchImpl: async () => okResponse(tags(level)), execImpl: () => { throw new Error('ENOENT'); }, device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }) })).providers[0].models[0].fit;
+test('an installed model is judged at its own quantization, and by its size when the runtime does not name it', async () => {
+  const tags = (level, size) => ({ models: [{ name: 'gemma4:31b', size, details: { quantization_level: level } }] });
+  const run = async (level, size = 33e9) => (await buildScan({ fetchImpl: async () => okResponse(tags(level, size)), execImpl: () => { throw new Error('ENOENT'); }, device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }) })).providers[0].models[0].fit;
   const q8 = await run('Q8_0');
   assert.equal(q8.quant, 'Q8_0');
   assert.equal(q8.verdict, 'no'); // 24GB 카드에 33GB 파일
   assert.equal((await run('Q4_K_M')).quant, 'Q4_K_M');
-  assert.equal((await run('unknown')).quant, 'Q4_K_M');
+  assert.equal((await run('unknown')).quant, 'Q8_0'); // 33 GB짜리를 Q4_K_M(18 GB)으로 답하지 않는다
+  assert.equal((await run('unknown', 18.7e9)).quant, 'Q4_K_M');
+  assert.equal(await run('unknown', 122e9), null); // 어느 단계의 크기도 아니다(32비트 파일)
+  assert.equal(await run('unknown', null), null); // 크기도 모른다
   assert.equal(await run('IQ2_XXS'), null); // 이름은 아는데 크기를 모르는 정밀도 — Q4_K_M의 크기로 답하지 않는다
 });
 
@@ -227,7 +230,7 @@ test('LM Studio reports the precision as { name, bits }', async () => {
   });
   const fit = async (q) => (await lms(q)).providers.flatMap((p) => p.models)[0];
   assert.deepEqual([(await fit({ name: 'Q8_0', bits: 8 })).fit.quant, (await fit({ name: 'Q8_0', bits: 8 })).reported.quant], ['Q8_0', 'Q8_0']);
-  assert.equal((await fit(undefined)).fit.quant, 'Q4_K_M');
+  assert.equal((await fit(undefined)).fit.quant, 'Q8_0');
   // 맥의 MLX 모델은 비트 수로 적혀 온다
   const onMac = await buildScan({
     fetchImpl: async () => { throw new Error('off'); }, execImpl: () => JSON.stringify([{ modelKey: 'mlx-community/gemma-4-31b', format: 'safetensors', sizeBytes: 33e9, quantization: { name: '8bit', bits: 8 } }]),

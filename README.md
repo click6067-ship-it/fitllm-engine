@@ -57,7 +57,7 @@ A repository, a link to one file or folder, or the run command from a model card
 
 ```bash
 npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090
-npx fitllm "llama-server -hf unsloth/Qwen3.8-27B-GGUF:Q4_K_M" --gpu 4090
+npx fitllm "llama-server -hf unsloth/Qwen3.8-27B-GGUF:Q4_K_M -c 32768" --gpu 4090   # the context in the command counts too
 npx fitllm "hf download unsloth/Qwen3.8-27B-GGUF --include '*UD-Q2_K_XL*'" --gpu "RTX 3060 12GB"
 npx fitllm https://huggingface.co/mlx-community/Qwen3.8-27B-4bit --mac 36
 ```
@@ -72,7 +72,7 @@ Instead of typing a model name, read the ones already on disk:
 
 ```bash
 $ fitllm scan
-Hardware: RTX 4090 (24GB) · ctx 8,192 · each model at its installed quant (Q4_K_M if unknown)
+Hardware: RTX 4090 (24GB) · ctx 8,192 · each model at its installed quant
 
 ollama (3)
   ✓ FITS  qwen3:0.6b  →  Qwen3-0.6B @ Q4_K_M
@@ -247,11 +247,11 @@ This assumes flash attention on, the default batch sizes and one chat slot. The 
 - weights: parameters × 4, 8 or 16 bits, plus half a bit per parameter at 4 and 8 bits, because MLX stores a 16-bit scale and a 16-bit offset for every 64 values. Of 68 public MLX builds of 38 catalog models, 62 are within −4% and +0.5% of that size, and the other six keep some layers at a higher precision (paste the link of your build to count its real size);
 - KV cache: the context rounded up to a multiple of 256 tokens; 8-bit and 4-bit caches at their real 8.5 and 4.5 bits per value; a sliding-window layer holds its window plus 2,047 tokens while a prompt is read;
 - **score table for long prompts:** MLX reads a prompt 2,048 tokens at a time. For attention heads that are 192, 256 or 512 values wide it builds a table of heads × 2,048 × context × 2 bytes each time, plus 1 byte per entry for the mask. For Qwen3.8-27B at 128K that is 12.3 GiB, more than its 8 GiB cache. Heads 64 to 128 wide (Llama, Qwen3, gpt-oss) need none. On M5 and newer chips (macOS 26.2 and MLX 0.32.5 or later) only a step that is too short for MLX's fast path needs it, such as the last one of a prompt: under 512 tokens for Qwen, under 1,024 for Gemma 4 31B, any length for the small Gemma 4 models. We count the longest such step, 3.1 GiB for Qwen3.8-27B at 128K. An 8-bit or 4-bit cache needs the table on every chip. GLM-4.7-Flash, GLM-5.x and Sarvam need two;
-- an 8-bit or 4-bit cache exists only for models with a plain cache. mlx-lm stops with an error or keeps 16-bit for models with a sliding window (Gemma, gpt-oss, Laguna) or a compressed cache (GLM-4.7-Flash, GLM-5.x, DeepSeek), so those are counted at 16-bit and the CLI answers `--kv 8` with exit 2;
+- an 8-bit or 4-bit cache exists only for models with a plain cache. mlx-lm stops with an error or keeps 16-bit for models with a sliding window (Gemma, gpt-oss, Laguna) or a compressed cache (GLM-4.7-Flash, GLM-5.x, DeepSeek), and MLX itself stops when the attention head width is not a multiple of 64, so those are counted at 16-bit and the CLI answers `--kv 8` with exit 2;
 - work buffers: one layer's cache is copied when the cache grows, and hybrid models keep one 32-bit vector per linear layer for each of the 2,048 tokens;
 - 2 GiB for everything else. In the readings below MLX itself used 0.2 to 0.9 GiB of it.
 
-Give the chip to have it counted: `--mac "M5 Pro 48"`. `--detect` reads it by itself; without a chip we count for M1 to M4. If only the table is in the way, mlx-lm's `--prefill-step-size 512` cuts it to a quarter, and the FitLLM answer says when that is enough. Sources: [MLX attention code](https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp) · [mlx-lm cache](https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/cache.py) · [the pull request that measured the step size](https://github.com/ml-explore/mlx-lm/pull/1781) · [calculated vs. measured](#macs-with-mlx-calculated-vs-measured).
+Give the chip to have it counted: `--mac "M5 Pro 48"`. `--detect` reads it by itself; without a chip we count for M1 to M4. On M1 to M4, mlx-lm's `--prefill-step-size 512` cuts the table to a quarter (an M5 is often there already), and the FitLLM answer says when that is enough. Sources: [MLX attention code](https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp) · [mlx-lm cache](https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/cache.py) · [the pull request that measured the step size](https://github.com/ml-explore/mlx-lm/pull/1781) · [calculated vs. measured](#macs-with-mlx-calculated-vs-measured).
 
 **Unified memory (GB10 / DGX Spark).** There is no dedicated VRAM: DGX OS, CPU processes and the GPU share one 128 GB LPDDR5x pool, so — like the Mac path — the OS and runtime share is subtracted from the same pool instead of using a discrete-card environment preset. The reserve is three sourced or labelled parts: the memory the OS cannot see (128 − 121.69 GiB `MemTotal`, which equals the CUDA total on DGX OS 7.6), about 5 GiB of idle DGX OS use (`MemTotal − MemAvailable`), and the same 2 GiB runtime allowance the Apple path uses (an engine estimate, not a GB10 measurement) — 13.31 GiB in total, with the Mac-style 20% headroom for the shared pool. On one unit the GGUF weights count at their file size: since 2.21.4 the 12% weight overhead that several cards and GB10 clusters add is not applied, because public GB10 allocation logs show no such share ([calculated vs. measured](#gb10-dgx-spark-class-calculated-vs-measured-in-public-logs)). Gemma 4 PLE is never deducted here (host buffers are the same pool), and a GB10 system cannot be pooled with other GPUs (fails closed). Per-value source URLs are in `engine.js`.
 
@@ -401,7 +401,7 @@ $ npx fitllm "Qwen 3.6 35B-A3B" --gpu 4060 --ctx 32768 --system-ram 32
   the experts of 36 of 40 layers stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe 36). Slower than a model that fits on the card.
 ```
 
-With `--system-ram` the exit code is for card and RAM together. Without it, the card verdict and its exit code stay as they are, and one line says how much RAM would make the model run. In `--json`, `verdict` is always the card alone and `runsWithSystemRam` is the answer for both.
+With `--system-ram` the exit code is for card and RAM together. Without it, the card verdict and its exit code stay as they are, and one line says how much RAM would make the model run. In `--json`, `verdict` is always the card alone and `runsWithSystemRam` is the answer for both (`null` = not calculated: only mixture-of-experts models are). It is calculated for one graphics card so far; with several cards or on a unified-memory machine `--system-ram` ends with exit 2.
 
 `npx fitllm --top --gpu 4060 --system-ram 32` lists every catalog model that runs this way next to the ones that fit on the card.
 
