@@ -36,6 +36,7 @@ if [[ -n "${INPUT_GPU:-}" ]]; then
   [[ -n "${INPUT_COUNT:-}" ]] && args+=(--count "$INPUT_COUNT")
 else
   args+=(--mac "$INPUT_MAC")
+  [[ "${INPUT_COUNT:-1}" != 1 ]] && args+=(--count "$INPUT_COUNT") # the CLI says that --count is for graphics cards
 fi
 [[ -n "${INPUT_QUANT:-}" ]] && args+=(--quant "$INPUT_QUANT")
 [[ -n "${INPUT_CTX:-}" ]] && args+=(--ctx "$INPUT_CTX")

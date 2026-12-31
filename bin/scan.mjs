@@ -10,7 +10,7 @@
 import { listAllInstalled } from './scan-providers.mjs';
 import { detectHardware, deviceFromDetection } from './detect-hardware.mjs';
 import {
-  LOCAL_MODELS, GPUS, GPU_QUANTS, calcParamMemory, hfBuildFor, installedFile, readModelInput, simulate, resolveLocalModel, standardTier, fmtGB,
+  LOCAL_MODELS, GPUS, GPU_QUANTS, calcParamMemory, formatTokens, hfBuildFor, installedFile, ollamaFile, readModelInput, simulate, resolveLocalModel, standardTier, fmtGB,
 } from '../engine.js';
 
 const DEFAULT_CTX = 8192;
@@ -28,19 +28,24 @@ function tierBySize(bytes, model) {
   return nearest && off(nearest) <= 0.08 ? nearest.tier : null;
 }
 
-// 설치된 파일을 그 크기 그대로 센다. 크기를 모르면 이름으로 물은 답 — 단계표에 없는 이름이면 그것도 없다.
-function judge(model, installed, tier, device, ctx) {
+// 설치된 파일을 그 크기 그대로 센다 → { model, weightBpw, quant }, 셀 수 없으면 null. 크기를 모르면 이름으로 물은 답이다 —
+// Ollama의 이름이면 Ollama가 내려받는 파일, 아니면 가장 많이 받는 파일. 단계표에 없는 이름이면 그것도 없다.
+export function countInstalled(model, { id, sizeBytes = null, format }, tier, device, { ollama = false } = {}) {
   if (!tier) return null;
-  const { sizeBytes, format } = installed;
-  let counted = model;
-  let weightBpw = GPU_QUANTS.find((q) => q.tier === tier)?.bpw ?? (/^(?:4|8|16)-bit$/.test(tier) ? Number.parseInt(tier, 10) : null);
+  const bits = /^(?:4|8|16)-bit$/.test(tier) ? Number.parseInt(tier, 10) : null; // 맥에서 비트 수로 적힌 것은 MLX다(tierName)
   if (sizeBytes !== null) {
-    counted = installedFile(model, tier, sizeBytes, !format || format === 'gguf' ? 'gguf' : device.type === 'apple' ? 'mlx' : 'safetensors');
-    if (counted) ({ weightBpw } = hfBuildFor(counted, tier, device));
+    const counted = installedFile(model, tier, sizeBytes, (format ? format === 'gguf' : !bits) ? 'gguf' : device.type === 'apple' ? 'mlx' : 'safetensors');
+    return counted && { model: counted, weightBpw: hfBuildFor(counted, tier, device).weightBpw, quant: tier };
   }
-  if (!counted || !weightBpw) return null;
-  const s = simulate(counted, device, ctx, { weightBpw, kvBits: 16 });
-  return { verdict: s.verdict, quant: tier, usedGB: s.used, freeGB: s.free, maxContext: s.maxContext };
+  const own = ollama && !id.includes('/') ? ollamaFile(model, tier) : null;
+  const weightBpw = GPU_QUANTS.find((q) => q.tier === (own?.tier ?? tier))?.bpw ?? bits;
+  return weightBpw && { model: own?.model ?? model, weightBpw, quant: own?.label ?? tier };
+}
+
+function judge(counted, device, ctx) {
+  if (!counted || ctx > counted.model.maxContext) return null; // 읽지 못하는 길이에 "들어간다"고 하지 않는다
+  const s = simulate(counted.model, device, ctx, { weightBpw: counted.weightBpw, kvBits: 16 });
+  return { verdict: s.verdict, quant: counted.quant, usedGB: s.used, freeGB: s.free, maxContext: s.maxContext };
 }
 
 function bytesLabel(bytes) {
@@ -100,7 +105,7 @@ export async function buildScan(deps = {}) {
       const tier = reported ? tierName(reported, device) : tierBySize(installed.sizeBytes, resolution.model);
       let verdict = null;
       if (resolution.status === 'resolved' && device) {
-        try { verdict = judge(resolution.model, installed, tier, device, ctx); } catch { verdict = null; } // 표의 크기를 모르는 파일 등 — 지어내지 않는다
+        try { verdict = judge(countInstalled(resolution.model, installed, tier, device, { ollama: result.provider === 'ollama' }), device, ctx); } catch { verdict = null; } // 표의 크기를 모르는 파일 등 — 지어내지 않는다
       }
       return {
         installedId: installed.id,
@@ -112,7 +117,7 @@ export async function buildScan(deps = {}) {
         catalogModel: resolution.status === 'resolved' ? resolution.model.name : null,
         resolution: resolution.status,
         fit: verdict,
-        ...(device && resolution.status === 'resolved' && !verdict ? { noVerdict: noVerdict(installed, reported) } : {}),
+        ...(device && resolution.status === 'resolved' && !verdict ? { noVerdict: ctx > resolution.model.maxContext ? tooLong(resolution.model, ctx) : noVerdict(installed, reported) } : {}),
       };
     }),
   }));
@@ -127,7 +132,9 @@ export async function buildScan(deps = {}) {
 }
 
 // 장비도 모델도 아는데 판정하지 않은 까닭
-function noVerdict({ sizeBytes }, reported) {
+const inK = (n) => formatTokens(n, (ko, en) => en).replace(' tokens', '');
+const tooLong = (model, ctx) => `it reads ${inK(model.maxContext)} tokens at most, less than the ${inK(ctx)} asked for`;
+export function noVerdict({ sizeBytes = null }, reported) {
   const at = reported ? `at ${reported}` : 'at any precision we list';
   return sizeBytes === null ? `the runtime did not say how big it is, and this engine has no size for ${reported ?? 'an unnamed precision'}`
     : `${bytesLabel(sizeBytes)} on disk is not the size of this model ${at}`;

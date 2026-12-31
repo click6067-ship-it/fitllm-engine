@@ -53,6 +53,10 @@ npm run benchmark:differential
 
 The capture command rejects an archive whose SHA-256 differs from the pinned official checksum and rejects a binary that does not report `llmfit 1.1.12`. The output is intentionally classified as `architecture_differential_not_runtime_accuracy`. It is useful for reproducible estimator behavior, but it cannot enter `benchmarks/competitors.json` or unlock the public accuracy claim without matched independent runtime measurements.
 
+## Twelve measured setups, five other calculators
+
+[`2026-12-31-rtx-4090/`](2026-12-31-rtx-4090/README.md) holds the raw answers of five other calculators and of FitLLM to twelve setups that were measured on one RTX 4090. It shows how far the answers are apart and how each tool was asked. It does not clear the gate below: one card, one runtime, two model families, and FitLLM 2.26.0 was corrected with these same readings.
+
 ## Claim gate and kill conditions
 
 A comparative accuracy claim stays blocked until there are at least 30 independently verified compatible measurements, 3 runtimes, 6 architecture families, and pinned competitor output. FitLLM must have both at least 10% relative MAPE improvement and a strictly lower false-fit rate.

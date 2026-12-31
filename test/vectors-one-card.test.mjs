@@ -11,7 +11,7 @@ const root = new URL('..', import.meta.url).pathname;
 const source = readFileSync(join(root, 'engine.js'), 'utf8');
 const MUTATIONS = [
   ['no attention mask', 'const LLAMACPP_MASK_BYTES = 2;', 'const LLAMACPP_MASK_BYTES = 0;'],
-  ['no batch cells in the sliding cache', 'padCells((model.slidingWindow || 0) + LLAMACPP_UBATCH)', 'padCells(model.slidingWindow || 0)'],
+  ['no batch cells in the sliding cache', 'padCells(window * count + LLAMACPP_UBATCH)', 'padCells(window * count)'],
   ['8-bit cache without the block scale', '{ 8: 34 / 32, 4: 18 / 16 }', '{ 8: 1, 4: 18 / 16 }'],
   ['4-bit cache without the block scale', '{ 8: 34 / 32, 4: 18 / 16 }', '{ 8: 34 / 32, 4: 1 }'],
   ['no rounding up to 256 cells', 'const padCells = (n) => Math.ceil(n / LLAMACPP_PAD) * LLAMACPP_PAD;', 'const padCells = (n) => n;'],

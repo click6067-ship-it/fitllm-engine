@@ -234,11 +234,12 @@ test('an installed file is counted at its own size, not at the size of the file 
   // Ollama의 glm-4.7-flash는 17.7 GiB라 90,112토큰에서 넘친다. 2.25.0까지는 다른 파일의 크기로 "빠듯"이라고 했다
   const own = await onCard('glm-4.7-flash:latest', 19_019_269_280 + 1500, 'Q4_K_M', { ctx: 90112 });
   assert.deepEqual([own.fit.verdict, own.fit.quant], ['no', 'Q4_K_M']);
-  // 이미지 인코더(1.1 GiB)는 Ollama가 알려 주는 크기에 들어 있고 함께 올라간다
-  const { model, encoderGB } = ollamaFile(LOCAL_MODELS.find((m) => m.name === 'Gemma 4 31b'));
-  const vision = await onCard('gemma4:31b', 18_670_033_120 + 1_200_726_368, 'Q4_K_M');
-  const alone = simulate(model, gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), 8192, { weightBpw: 4.8944, kvBits: 16 });
-  assert.ok(Math.abs(vision.fit.usedGB - alone.used - encoderGB) < 1e-6 && encoderGB > 1.1);
+  // Ollama가 알려 주는 크기에는 이미지 인코더와 초안 모델이 들어 있고 함께 올라간다 — 이름으로 물은 답과 같다
+  for (const [id, name, size] of [['gemma4:31b', 'Gemma 4 31b', 18_670_033_120 + 1_200_726_368 + 514_687_072], ['gemma4:e4b', 'Gemma 4 e4b', 5_493_439_296 + 991_552_256 + 98_653_280]]) {
+    const asked = simulate(ollamaFile(LOCAL_MODELS.find((m) => m.name === name)).model, gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), 8192, { weightBpw: 4.8944, kvBits: 16 });
+    const { fit } = await onCard(id, size + 1300, 'Q4_K_M'); // 나머지 = 채팅 양식과 설정
+    assert.ok(Math.abs(fit.usedGB - asked.used) < 1e-5, `${id} ${fit.usedGB} ${asked.used}`);
+  }
   // 우리 단계표에 없는 형식도 크기를 아니까 답한다
   assert.deepEqual([(await onCard('gpt-oss:20b', 13_793_422_816, 'MXFP4')).fit.quant, (await onCard('gemma4:31b', 9e9, 'IQ2_XXS')).fit.quant], ['MXFP4', 'IQ2_XXS']);
 });
@@ -249,6 +250,38 @@ test('a size that cannot be this model gets no verdict and says why', async () =
   assert.equal(cloud.fit, null);
   assert.match(cloud.text, /gpt-oss:120b +→ +gpt-oss-120b +\(no verdict: 0\.0 GB on disk is not the size of this model at MXFP4\)/);
   assert.doesNotMatch(cloud.text, /no hardware detected|FITS|TIGHT|WON'T/);
+});
+
+// LM Studio의 목록 하나를 장비 하나에서
+const fromLmStudio = async (entry, device, ctx) => {
+  const scan = await buildScan({ fetchImpl: async () => { throw new Error('off'); }, execImpl: () => JSON.stringify([entry]), device, ctx });
+  return { ...scan.providers.flatMap((p) => p.models)[0], text: renderScan(scan) };
+};
+
+test('an installed safetensors or MLX model has no table outside the card', async () => {
+  // 조회표를 카드 밖에 두는 것은 llama.cpp의 GGUF뿐이다: "빠듯"이라고 했지만 전체를 올리면 17.7/16
+  const card = gpuDevice(GPUS.find((g) => g.name === 'RTX 4060 Ti 16GB'));
+  const e4b = await fromLmStudio({ modelKey: 'google/gemma-4-E4B-it', format: 'safetensors', quantization: 'BF16', sizeBytes: 15_992_312_980 }, card);
+  assert.deepEqual([e4b.fit.verdict, e4b.fit.usedGB.toFixed(2)], ['no', '17.68']);
+  // 비트 수로 적힌 맥의 모델은 MLX다 — 형식을 알려 주지 않는 런타임에서도
+  const [named, unnamed] = await Promise.all([{ format: 'mlx' }, {}].map((format) => fromLmStudio({ modelKey: 'mlx-community/Qwen3.8-27B-4bit', quantization: '4bit', sizeBytes: 16_054_541_349, ...format }, appleDevice(36), 131072)));
+  assert.deepEqual([unnamed.fit.verdict, unnamed.fit.usedGB.toFixed(2)], ['no', '46.22']);
+  assert.deepEqual(unnamed.fit, named.fit);
+});
+
+test('an Ollama model whose size is not reported is counted as the file Ollama downloads', async () => {
+  // 가장 많이 받는 파일로 "빠듯"(23.9/24)이라고 했다
+  const own = await onCard('glm-4.7-flash:latest', null, 'Q4_K_M', { ctx: 90112 });
+  assert.deepEqual([own.fit.verdict, own.fit.usedGB.toFixed(2)], ['no', '24.54']);
+  // 이름이 같아도 다른 사람이 올렸거나 Hugging Face에서 받은 파일은 Ollama의 파일이 아니다
+  for (const id of ['someone/glm-4.7-flash:latest', 'hf.co/unsloth/GLM-4.7-Flash-GGUF:Q4_K_M']) assert.equal((await onCard(id, null, 'Q4_K_M', { ctx: 90112 })).fit.verdict, 'tight', id);
+});
+
+test('a context the model cannot read gets no verdict', async () => {
+  const long = await onCard('qwen3:0.6b', 522_640_096, 'Q4_K_M', { ctx: 131072 });
+  assert.equal(long.fit, null); // "들어간다"와 maxContext 40,960을 함께 적었다
+  assert.match(long.text, /qwen3:0\.6b +→ +Qwen3-0\.6B +\(no verdict: it reads 41K tokens at most, less than the 131K asked for\)/);
+  assert.equal((await onCard('qwen3:0.6b', 522_640_096, 'Q4_K_M', { ctx: 40960 })).fit.verdict, 'yes');
 });
 
 test('LM Studio reports the precision as { name, bits }', async () => {

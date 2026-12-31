@@ -12,7 +12,7 @@ import { totalmem } from 'node:os';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
   appleDevice, combineGpus, simulate, simulateOffload, suggestFix, suggestFixGpu, formatTokens, fmtGB,
-  resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, ollamaFile, releasedWeights, ENV_PRESETS,
+  resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, ollamaFile, releasedWeights, assertCounted, withEncoder, ENV_PRESETS,
 } from '../engine.js';
 
 // 종료 코드 1은 "안 돌아감"이라는 답이다. 프로그램이 스스로 죽을 때 Node가 내는 코드도 1이라, 답이 아니라는 뜻의 2로 바꾼다.
@@ -88,10 +88,18 @@ const env = flag('--env') ?? 'windows-display';
 const countRaw = flag('--count');
 if (countRaw !== undefined && !/^[1-8]$/.test(countRaw)) stop(`--count must be an integer from 1 to 8 (got "${countRaw}")`); // 0·x를 1장으로, 9를 8장으로 바꿔 답하지 않는다
 if (!Object.hasOwn(ENV_PRESETS, env)) stop(`--env must be windows-display, linux-display or linux-headless (got "${env}")`);
+// 모델을 묻지 않고 이 컴퓨터에 있는 것을 읽는 명령. 쓰지 않는 말과 옵션은 버리지 않고 알린다 — 버리면 다른 질문에 0으로 끝난다
+const FROM_OLLAMA = MEASURE && has('--from-ollama');
+const READS_MACHINE = command === 'scan' || FROM_OLLAMA;
+if (READS_MACHINE && words.length > 1) stop(`it reads the models on this machine, so leave "${words.slice(1).join(' ')}" out`);
+const MEASURED = ['--measured', '--kind', '--unit', '--runtime'];
+const unused = (READS_MACHINE ? ['--quant', '--kv', '--system-ram', '--why', ...MEASURED, ...(FROM_OLLAMA ? [] : ['--from-ollama'])]
+  : MEASURE ? ['--system-ram', '--why'] : ['--from-ollama', ...MEASURED, ...(TOP ? ['--why'] : [])]).find(has);
+if (unused) stop(`${unused} is not used here — leave it out`);
 
 // `fitllm measure --from-ollama` — 런타임이 이미 보고한 상주량을 회수한다.
 // 기존 measure 경로(--measured 를 손으로 넣는 쪽)와 인자 해석이 다르므로 여기서 끝낸다.
-if (MEASURE && has('--from-ollama')) {
+if (FROM_OLLAMA) {
   const { buildRuntimeMeasurements, renderRuntimeMeasurements, deviceFromFlags } = await import('./measure-from-runtime.mjs');
   try {
     // 자동감지가 안 되는 기기에서도 실측을 기여할 수 있게 기존 measure 와 같은 표기를 받는다.
@@ -113,9 +121,6 @@ if (MEASURE && has('--from-ollama')) {
 if (command === 'scan') {
   const [{ buildScan, renderScan }, { deviceFromFlags }] = await Promise.all([import('./scan.mjs'), import('./measure-from-runtime.mjs')]);
   try {
-    if (words.length > 1) throw new Error(`it reads the models installed here, so leave "${words.slice(1).join(' ')}" out`);
-    const ignored = ['--quant', '--kv', '--system-ram', '--why'].find(has);
-    if (ignored) throw new Error(`${ignored} is not used here`);
     const device = deviceFromFlags({ gpu: flag('--gpu'), mac: flag('--mac'), count: flag('--count'), env: flag('--env') });
     const scan = await buildScan({ ctx: ctxRequested, ...(device ? { device } : {}) });
     console.log(has('--json') ? JSON.stringify(scan, null, 2) : renderScan(scan));
@@ -125,45 +130,6 @@ if (command === 'scan') {
     process.exit(2);
   }
 }
-let model = null;
-let receiptCatalogModel = true;
-let modelSource;
-let asked = null; // 모델 칸에 넣은 것(readModelInput) — 링크·파일 이름에 단계가 있으면 --quant의 기본값이 된다
-let remote = null; // 붙여넣은 저장소에서 읽은 것
-if (!TOP) {
-  // 해석은 엔진 정본만 쓴다 — CLI와 웹(fitllm.run)이 같은 질의에 다른 모델을 답하면 안 된다.
-  // 모호하면 임의로 고르지 않고 후보를 보여주고 exit 2 (fail-closed).
-  // 붙여넣은 Hugging Face 주소는 org/model로 줄여 카탈로그부터 찾는다(org/model을 직접 준 것과 같은 답).
-  // 모델 카드의 실행 명령(ollama run … · llama-server -hf …)도 그대로 받는다.
-  // 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-q4_K_M)에서는 단계를 떼어 --quant의 기본값으로 쓴다.
-  asked = readModelInput(modelInput);
-  const mr = resolveLocalModel(asked.name);
-  if (mr.status === 'ambiguous') {
-    console.error(`ambiguous model: "${modelInput}" — ${mr.total} matches: ${mr.candidates.map((c) => c.name).join(', ')}${mr.total > mr.candidates.length ? ', …' : ''}`);
-    console.error('pass one exactly — refusing to guess which model you meant.');
-    process.exit(2);
-  }
-  model = mr.status === 'resolved' ? mr.match : null;
-  if (!model && asked.ref) {
-    try {
-      remote = await fetchHfModel(modelInput, { want: flag('--quant') });
-      model = modelFromHfRepo(remote);
-      asked.tier = remote.tier;
-      receiptCatalogModel = false;
-      modelSource = { type: 'huggingface', id: remote.id, revision: remote.revision, ...(model.builds ? { baseModel: model.builds.baseId } : {}) };
-    } catch (error) {
-      console.error(`Hugging Face model rejected: ${error.message}`);
-      process.exit(2);
-    }
-  }
-  if (!model) {
-    // 'GLM-4.7'을 GLM-4.7-Flash로 바꿔 답하지 않는다 — 가까운 이름은 제안으로만 보여 준다.
-    const hint = mr.candidates.length ? ` — did you mean: ${mr.candidates.slice(0, 3).map((c) => c.name).join(', ')}?` : '';
-    console.error(`unknown model: "${modelInput}"${hint} — try: npx fitllm --list or pass a public org/model Hugging Face ID`);
-    process.exit(2);
-  }
-}
-
 // ── device: --gpu | --mac | --detect ──
 let device, isGpu, hwLabel, detection;
 let receiptCards = 1;      // 물리 카드 총수 — v2 영수증 한계(≤8) 판정용
@@ -230,13 +196,57 @@ if (systemRamGB && !isGpu) { console.error('--system-ram is for graphics cards: 
 if (systemRamGB && device.unifiedMemory) { console.error(`--system-ram is for graphics cards with their own memory: ${device.gpu.name} has one memory for everything`); process.exit(2); }
 if (systemRamGB && device.gpuCount > 1) { console.error('--system-ram is calculated for one graphics card so far — leave it out to get the answer for the cards alone'); process.exit(2); }
 
+let model = null;
+let receiptCatalogModel = true;
+let modelSource;
+let asked = null; // 모델 칸에 넣은 것(readModelInput) — 링크·파일 이름에 단계가 있으면 --quant의 기본값이 된다
+let remote = null; // 붙여넣은 저장소에서 읽은 것
+if (!TOP) {
+  // 해석은 엔진 정본만 쓴다 — CLI와 웹(fitllm.run)이 같은 질의에 다른 모델을 답하면 안 된다.
+  // 모호하면 임의로 고르지 않고 후보를 보여주고 exit 2 (fail-closed).
+  // 붙여넣은 Hugging Face 주소는 org/model로 줄여 카탈로그부터 찾는다(org/model을 직접 준 것과 같은 답).
+  // 모델 카드의 실행 명령(ollama run … · llama-server -hf …)도 그대로 받는다.
+  // 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-q4_K_M)에서는 단계를 떼어 --quant의 기본값으로 쓴다.
+  asked = readModelInput(modelInput);
+  const check = () => { try { assertCounted(asked, device, model); } catch (error) { stop(error.message); } };
+  check(); // 명령과 장비만으로 아는 것
+  const mr = resolveLocalModel(asked.name);
+  if (mr.status === 'ambiguous') {
+    console.error(`ambiguous model: "${modelInput}" — ${mr.total} matches: ${mr.candidates.map((c) => c.name).join(', ')}${mr.total > mr.candidates.length ? ', …' : ''}`);
+    console.error('pass one exactly — refusing to guess which model you meant.');
+    process.exit(2);
+  }
+  model = mr.status === 'resolved' ? mr.match : null;
+  if (!model && asked.ref) {
+    try {
+      remote = await fetchHfModel(modelInput, { want: flag('--quant') });
+      model = modelFromHfRepo(remote);
+      asked.tier = remote.tier;
+      receiptCatalogModel = false;
+      modelSource = { type: 'huggingface', id: remote.id, revision: remote.revision, ...(model.builds ? { baseModel: model.builds.baseId } : {}) };
+    } catch (error) {
+      console.error(`Hugging Face model rejected: ${error.message}`);
+      process.exit(2);
+    }
+  }
+  if (asked.prefillStep && !isGpu) device = { ...device, prefillStep: asked.prefillStep };
+  if (!model) {
+    // 'GLM-4.7'을 GLM-4.7-Flash로 바꿔 답하지 않는다 — 가까운 이름은 제안으로만 보여 준다.
+    const hint = mr.candidates.length ? ` — did you mean: ${mr.candidates.slice(0, 3).map((c) => c.name).join(', ')}?` : '';
+    console.error(`unknown model: "${modelInput}"${hint} — try: npx fitllm --list or pass a public org/model Hugging Face ID`);
+    process.exit(2);
+  }
+  check(); // 모델을 알아야 아는 것 — 층 수, 그 저장소에 GGUF가 있는지
+}
+
 // ── quant / ctx / kv ──
 const kvRaw = flag('--kv');
 if (kvRaw != null && !['16', '8', '4'].includes(kvRaw)) { // 'q8'을 16비트로 바꿔 답하지 않는다
   console.error(`--kv must be 16, 8 or 4 (got "${kvRaw}")`);
   process.exit(2);
 }
-const kvBits = kvRaw != null ? Number(kvRaw) : 16;
+if (asked?.kvBits && kvRaw != null && Number(kvRaw) !== asked.kvBits) stop(`"${modelInput}" asks for ${asked.kvBits === 8 ? 'an' : 'a'} ${asked.kvBits}-bit cache, but you also passed --kv ${kvRaw} — keep one of them`);
+const kvBits = kvRaw != null ? Number(kvRaw) : asked?.kvBits ?? 16;
 const rawQ = flag('--quant');
 // --quant 해석 — 카드는 GGUF 단계, 맥은 MLX 비트(4·8·16) 또는 GGUF 단계. 모르는 값은 다른 정밀도로 바꿔 답하지 않고 2로 끝낸다.
 function askedQuant(value) {
@@ -269,9 +279,8 @@ function publicFileLines(s) {
   const released = s.model.nativeFp4Params && tier !== 'FP16'; // 4비트로 출시된 모델 — 단계 이름이 아니라 출시 형식 그대로의 파일이다
   const kind = released ? 'file' : `${tier} file`;
   const size = `(${fmtGB(counted.sizeGB)} GB)`;
-  const lines = ollama ? [`counted: the file Ollama downloads, ${counted.repo} ${size}`]
+  const lines = ollama?.tier ? [`counted: the file Ollama downloads, ${counted.repo} ${size}`]
     : [`counted: the ${kind} people download most${counted.repo ? `, ${counted.repo}` : ' of a model with the same tensors'} ${size}${released ? '; it keeps the released 4-bit weights' : ''}${asked?.ollama ? "; we do not know the size of Ollama's own" : ''}`];
-  if (ollama?.encoderGB) lines.push(`not counted: its image encoder, ${fmtGB(ollama.encoderGB)} GB more once it is loaded`);
   if (largest && largest.usedGB > s.used && s.verdict !== 'no') { // 센 파일도 안 들어가면 더 큰 파일은 할 말이 아니다
     const why = s.verdict === 'tight' && s.free >= s.memoryGB * s.device.headroomRatio ? ' — that is why this says TIGHT' : '';
     lines.push(`other ${kind}s differ: ${largest.repo ?? 'the biggest public one'} is ${fmtGB(largest.sizeGB)} GB and needs ${fmtGB(largest.usedGB)} GB here${largest.fits ? '' : `, too much${why}`}`);
@@ -362,6 +371,8 @@ if (rawQ && asked?.tier && standardTier(rawQ) !== standardTier(asked.tier) && !(
   stop(`"${modelInput}" asks for ${asked.tier}, but you also passed --quant ${rawQ} — keep one of them`);
 }
 const loadsReleased = Boolean(asked?.released && !rawQ && !model.builds); // vLLM · mlx-lm에 원본 저장소를 준 명령, 원본 가중치 파일의 링크
+const released = loadsReleased && releasedWeights(model, { totalSize: remote?.totalSize, mac: !isGpu }); // 없으면 16비트로 센다(맥)
+let notCounted = []; // 그 파일을 여는 프로그램이 함께 올릴 수 있는데 세지 않은 것
 if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로만 답한다
   const want = rawQ || asked.tier;
   try {
@@ -369,13 +380,15 @@ if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로
     if (tier) await fetchFileFacts(model, tier, device, { revision: modelSource.revision, split: Boolean(systemRamGB) });
     const build = hfBuildFor(model, want, device);
     weightBpw = build.weightBpw; quantLabel = build.tier;
+    if (asked.encoder) model = withEncoder(model, build.encoder);
+    else if (build.encoder) notCounted = [{ what: 'image encoder', bytes: build.encoder.bytes }];
     modelSource.file = { tier: build.tier, bytes: build.bytes };
   } catch (error) {
     console.error(error.message);
     process.exit(2);
   }
-} else if (loadsReleased && isGpu) { // 출시 파일 그대로, 전부 카드에
-  model = releasedWeights(model, remote?.totalSize);
+} else if (released) { // 출시 파일 그대로, 전부 장비에
+  model = released;
   ({ tier: quantLabel, weightBpw } = hfBuildFor(model, null, device));
 } else {
   const want = rawQ || asked?.tier;
@@ -383,10 +396,16 @@ if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로
   if (ollama) model = ollama.model;
   const quant = askedQuant(ollama?.tier || want || (loadsReleased ? '16' : isGpu || asked?.ollama ? 'Q4_K_M' : '8')); // Ollama는 맥에서도 GGUF를 연다
   weightBpw = quant.bpw; quantLabel = ollama?.label ?? quant.label;
+  if (!ollama && model.ollama?.encoder && !loadsReleased && !/-bit$/.test(quantLabel)) notCounted = [{ what: 'image encoder', bytes: model.ollama.encoder }]; // 이름으로 물은 GGUF
 }
+const sized = (list) => list.map(({ what, bytes }) => ({ what, sizeGB: +(bytes / 1024 ** 3).toFixed(2) }));
+const alongside = model.alsoLoaded ?? [];
 const macGguf = !isGpu && (model.builds ? model.builds.kind === 'gguf' : !/-bit$/.test(quantLabel)); // 맥에서 llama.cpp로 여는 파일
-if (asked?.ctx && ctxFlagRaw != null && asked.ctx !== ctxRequested) stop(`"${modelInput}" asks for ${asked.ctx} tokens, but you also passed --ctx ${ctxRequested} — keep one of them`);
-const ctxAsked = ctxFlagRaw != null ? ctxRequested : asked?.ctx ?? null; // 옵션 또는 붙여넣은 명령의 -c
+const slots = asked?.slots && (isGpu || macGguf) ? asked.slots : null;
+if (slots) model = { ...model, chatSlots: slots };
+const ctxOfCommand = asked?.wholeCtx ? model.maxContext : asked?.ctx ?? null; // 붙여넣은 명령의 -c. vLLM은 말하지 않으면 모델의 문맥 전체다
+if (ctxOfCommand && asked.wholeCtx !== '--max-model-len' && ctxFlagRaw != null && ctxOfCommand !== ctxRequested) stop(`"${modelInput}" asks for ${ctxOfCommand} tokens, but you also passed --ctx ${ctxRequested} — keep one of them`);
+const ctxAsked = ctxFlagRaw != null ? ctxRequested : ctxOfCommand;
 if (ctxAsked > model.maxContext) { // 모델이 읽지 못하는 길이 — 더 짧은 문맥의 답에 exit 0을 주지 않는다
   console.error(`--ctx ${ctxAsked} is more than ${modelSource?.id || model.name} can read (${model.maxContext} tokens at most)`);
   process.exit(2);
@@ -453,7 +472,7 @@ if (MEASURE) {
 }
 if (has('--json')) {
   console.log(JSON.stringify({
-    model: model.name, hardware: hwLabel, ...envJson, quant: quantLabel, kvBits, ctx,
+    model: model.name, hardware: hwLabel, ...envJson, quant: quantLabel, kvBits, ctx, ...(slots ? { chatSlots: slots.count } : {}),
     verdict: s.verdict, usedGB: +s.used.toFixed(2), memoryGB: s.memoryGB, freeGB: +s.free.toFixed(2),
     breakdown: { paramGB: +s.param.toFixed(2), kvGB: +s.kv.toFixed(2), linearStateGB: +s.linearState.toFixed(2), overheadGB: +s.rtDyn.toFixed(2), reserveGB: +s.reserve.toFixed(2) }, // reserve 병기 분해는 rtDyn(s.rt는 Apple 고정 2GB 중복). linearState=선형어텐션 고정상태(표준 어텐션은 0)
     ...(isGpu || macGguf ? {} : { promptTableGB: +s.promptTableGB.toFixed(2) }), // overheadGB 가운데 MLX가 긴 프롬프트를 읽을 때 잡는 점수 표
@@ -461,6 +480,7 @@ if (has('--json')) {
     ...(systemRamGB ? { runsWithSystemRam: inThisPc } : {}), // verdict는 카드만의 답 — 종료 코드는 둘을 함께 본다
     ...(offload ? { offload: offloadJson(offload) } : {}),
     ...(s.publicFiles ? { publicFiles: publicFilesJson(s.publicFiles) } : {}), // 이름만으로 답할 때 센 GGUF 파일
+    ...(alongside.length ? { alsoLoaded: sized(alongside) } : {}), ...(notCounted.length ? { notCounted: sized(notCounted) } : {}), // paramGB에 들어 있는 것 · 들어 있지 않은 것
     ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
     ...(basis ? { basis } : {}),
   }, null, 2));
@@ -484,9 +504,16 @@ if (has('--json')) {
   // 칩을 대면 새 MLX로 센다 — 옛 버전은 M5에서도 표를 통째로 만든다
   const olderMlx = s.device.type === 'apple' && s.device.chip ? simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used : 0;
   if (olderMlx > s.used + 1) console.log(`  (for macOS 26.2 and MLX 0.32.5 or later; older versions need ${fmtGB(olderMlx)} GB)`);
-  if (loadsReleased) console.log(`  counted: the released weights ${isGpu ? `(${fmtGB(s.param)} GB)` : 'at 16-bit'}, because that is what this ${/\s/.test(modelInput.trim()) ? 'command' : 'file'} loads${isGpu ? ', all of them on the card' : ''}; for a GGUF file add --quant Q4_K_M`);
+  if (loadsReleased) console.log(`  counted: the released weights ${released ? `(${fmtGB(s.param)} GB)` : 'at 16-bit'}, because that is what this ${/\s/.test(modelInput.trim()) ? 'command' : 'file'} loads${isGpu ? ', all of them on the card' : ''}; for a GGUF file add --quant Q4_K_M`);
   if (modelSource?.file) console.log(`  weights are the real size of the ${modelSource.file.tier} ${model.builds.kind === 'gguf' ? 'file' : 'build'} in ${modelSource.id}; structure from ${modelSource.baseModel}`);
   if (s.publicFiles) for (const line of publicFileLines(s)) console.log(`  ${line}`);
+  const withSize = (list) => list.map(({ what, bytes }) => `its ${what} (${fmtGB(bytes / 1024 ** 3)} GB)`).join(' and ');
+  if (alongside.length) console.log(`  counted with it: ${withSize(alongside)}, which ${asked.ollama || /^ollama /.test(modelInput) ? 'Ollama loads too' : 'this command loads too (--no-mmproj leaves it out)'}`);
+  if (notCounted.length) console.log(`  not counted: ${withSize(notCounted)}. llama.cpp -hf and Ollama load it too; without pictures you can leave it out (llama-server --no-mmproj)`);
+  const slotsGB = slots ? s.used - simulate({ ...model, chatSlots: undefined }, device, ctx, { weightBpw, kvBits }).used : 0;
+  if (slotsGB > 0.25) console.log(`  counted for ${slots.count} chat slots, ${/(?:^|\s)(?:-np|--parallel)(?:\s|=)/.test(modelInput) ? 'as the command says' : `which ${/^lms\b/.test(modelInput) ? 'LM Studio' : 'llama-server'} opens by default`}: ${fmtGB(slotsGB)} GB more than one${/^lms\b/.test(modelInput) ? '' : ' (-np 1)'}`);
+  const atCtx = formatTokens(ctx, EN);
+  if (asked?.wholeCtx === '--max-model-len') console.log(ctx === model.maxContext ? `  ${atCtx}: vLLM takes the whole context of the model unless the command has --max-model-len` : `  ${atCtx}: add --max-model-len ${ctx} to the command, or vLLM takes the whole context of the model (${formatTokens(model.maxContext, EN)})`);
   for (const { id, statement } of s.structuralAssumptions || []) {
     console.log(`  premise [${id}]: ${statement}`);
   }
@@ -525,7 +552,7 @@ if (has('--json')) {
       if (m5.verdict !== 'no') console.log(`  → an M5 or newer Mac with this much memory ${m5.verdict === 'yes' ? 'fits it' : 'just fits it'} (${fmtGB(m5.used)} GB): name yours, e.g. --mac "${newer} ${s.memoryGB}"`);
     }
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
-    console.log(`  (checked before a ~${fmtGB(s.publicFiles?.counted.sizeGB ?? s.param + (s.pleOffloadGB || 0) + (s.inputTableGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
+    console.log(`  (checked before a ~${fmtGB((s.publicFiles && s.publicFiles.counted.sizeGB + alongside.reduce((sum, f) => sum + f.bytes, 0) / 1024 ** 3) ?? s.param + (s.pleOffloadGB || 0) + (s.inputTableGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
@@ -536,6 +563,8 @@ if (has('--json')) {
     : loadsReleased && isGpu ? 'receipts count GGUF files, not the released weights'
     : macGguf ? 'receipts count Macs with MLX builds, not GGUF files'
     : ollama ? "receipts count the file people download most, not Ollama's"
+    : slotsGB > 0 ? 'receipts count one chat slot'
+    : asked?.prefillStep && !isGpu ? 'receipts count the usual prompt step of 2,048 tokens'
     : chipMatters ? 'receipts count a Mac without its chip name, which needs more memory for a long prompt'
     : !receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu }) ? 'receipts cover catalog GPUs, up to 8 cards, and Macs 8–2048GB'
     : null;

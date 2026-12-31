@@ -102,15 +102,19 @@ test('맥에서 GGUF로 물어도 같은 단계의 더 작은 파일부터 권�
 test('Ollama로 물으면 Ollama의 파일이다 — 크기를 읽은 24개는 형식도 바이트도 그대로 답한다', () => {
   assert.equal(Object.keys(FIX.ollama).length, 24);
   for (const m of LOCAL_MODELS) assert.equal(ollamaFile(m) !== null, m.name in FIX.ollama, m.name);
-  for (const [name, [tag, format, size, table, lookup, encoder]] of Object.entries(FIX.ollama)) {
-    const { model, tier, label, encoderGB } = ollamaFile(byName(name));
+  for (const [name, [tag, format, size, table, lookup, encoder, draft]] of Object.entries(FIX.ollama)) {
+    const { model, tier, label } = ollamaFile(byName(name));
     // Ollama는 Laguna S 2.1을 Q8_0이라고 적지만 96.0 GB는 118B의 8비트(125 GB)일 수 없다 — 머리글도 poolside의 Q4_K_M과 같다(앞 39층 4비트 · 끝 8층 16비트)
     assert.equal(label, name === 'Laguna S 2.1' ? 'Q4_K_M' : format, name);
     const s = simulate(model, card('RTX 4090'), 8192, q(tier));
-    assert.deepEqual([s.publicFiles.counted, s.publicFiles.largest, encoderGB], [{ repo: `ollama.com/library/${tag}`, sizeGB: size / GiB }, undefined, encoder / GiB], name);
-    assert.deepEqual([card('RTX 4090'), SPARK].map((device) => Math.round(bytes(model, tier, device))), [size - table - lookup, size], name);
-    assert.equal(ollamaFile(byName(name), format)?.label, name === 'Laguna S 2.1' ? undefined : format, name); // 그 형식을 말해도 같은 파일
-    if (!byName(name).nativeFp4Params) assert.equal(ollamaFile(byName(name), tier === 'Q8_0' ? 'Q4_K_M' : 'Q8_0'), null, name); // 다른 단계의 크기는 읽지 않았다
+    assert.deepEqual([s.publicFiles.counted, s.publicFiles.largest], [{ repo: `ollama.com/library/${tag}`, sizeGB: size / GiB }, undefined], name);
+    // 이미지 인코더와 초안 모델도 함께 올라간다
+    assert.deepEqual((model.alsoLoaded ?? []).map((f) => [f.what, f.bytes]), [['image encoder', encoder], ['draft model', draft]].filter(([, n]) => n), name);
+    assert.deepEqual([card('RTX 4090'), SPARK].map((device) => Math.round(bytes(model, tier, device))), [size - table - lookup + encoder + draft, size + encoder + draft], name);
+    assert.equal(ollamaFile(byName(name), format).label, name === 'Laguna S 2.1' ? null : format, name); // 그 형식을 말해도 같은 파일
+    if (byName(name).nativeFp4Params) continue;
+    const other = ollamaFile(byName(name), tier === 'Q8_0' ? 'Q4_K_M' : 'Q8_0'); // 다른 단계의 크기는 읽지 않았다 — 인코더와 초안은 어느 단계에나 있다
+    assert.deepEqual([other.tier, other.label, other.model.alsoLoaded], [null, null, model.alsoLoaded], name);
   }
   assert.equal(ollamaFile(byName('gpt-oss-20b'), 'Q8_0').label, 'MXFP4'); // 4비트로 출시된 모델은 어느 단계로 불러도 그 파일이다
   // 더 작은 공개 파일이면 들어갈 때는 그것을 권한다

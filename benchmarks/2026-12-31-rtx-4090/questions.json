@@ -1,0 +1,134 @@
+[
+  {
+    "id": "qwen38-8192",
+    "model": "Qwen3.8-27B",
+    "originalModel": "Qwen/Qwen3.8-27B",
+    "ctx": 8192,
+    "kvBits": 16,
+    "measuredMiB": 16626,
+    "caseId": "rtx4090-kingy-qwen38-27b-q4_k_m-ctx8192-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/f1bfb127c64f7072bdd2cad55f258b9c8b2910fe/Qwen3.8-27B-Q4_K_M.gguf",
+    "fileBytes": 17106775008
+  },
+  {
+    "id": "qwen38-16384",
+    "model": "Qwen3.8-27B",
+    "originalModel": "Qwen/Qwen3.8-27B",
+    "ctx": 16384,
+    "kvBits": 16,
+    "measuredMiB": 17146,
+    "caseId": "rtx4090-kingy-qwen38-27b-q4_k_m-ctx16384-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/f1bfb127c64f7072bdd2cad55f258b9c8b2910fe/Qwen3.8-27B-Q4_K_M.gguf",
+    "fileBytes": 17106775008
+  },
+  {
+    "id": "qwen38-32768",
+    "model": "Qwen3.8-27B",
+    "originalModel": "Qwen/Qwen3.8-27B",
+    "ctx": 32768,
+    "kvBits": 16,
+    "measuredMiB": 18186,
+    "caseId": "rtx4090-kingy-qwen38-27b-q4_k_m-ctx32768-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/f1bfb127c64f7072bdd2cad55f258b9c8b2910fe/Qwen3.8-27B-Q4_K_M.gguf",
+    "fileBytes": 17106775008
+  },
+  {
+    "id": "qwen38-65536",
+    "model": "Qwen3.8-27B",
+    "originalModel": "Qwen/Qwen3.8-27B",
+    "ctx": 65536,
+    "kvBits": 16,
+    "measuredMiB": 20266,
+    "caseId": "rtx4090-kingy-qwen38-27b-q4_k_m-ctx65536-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/f1bfb127c64f7072bdd2cad55f258b9c8b2910fe/Qwen3.8-27B-Q4_K_M.gguf",
+    "fileBytes": 17106775008
+  },
+  {
+    "id": "qwen36-8192",
+    "model": "Qwen3.6-27B",
+    "originalModel": "Qwen/Qwen3.6-27B",
+    "ctx": 8192,
+    "kvBits": 16,
+    "measuredMiB": 16626,
+    "caseId": "rtx4090-kingy-qwen36-27b-q4_k_m-ctx8192-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf",
+    "fileBytes": 16817244384
+  },
+  {
+    "id": "qwen36-16384",
+    "model": "Qwen3.6-27B",
+    "originalModel": "Qwen/Qwen3.6-27B",
+    "ctx": 16384,
+    "kvBits": 16,
+    "measuredMiB": 17146,
+    "caseId": "rtx4090-kingy-qwen36-27b-q4_k_m-ctx16384-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf",
+    "fileBytes": 16817244384
+  },
+  {
+    "id": "qwen36-32768",
+    "model": "Qwen3.6-27B",
+    "originalModel": "Qwen/Qwen3.6-27B",
+    "ctx": 32768,
+    "kvBits": 16,
+    "measuredMiB": 18186,
+    "caseId": "rtx4090-kingy-qwen36-27b-q4_k_m-ctx32768-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf",
+    "fileBytes": 16817244384
+  },
+  {
+    "id": "qwen36-65536",
+    "model": "Qwen3.6-27B",
+    "originalModel": "Qwen/Qwen3.6-27B",
+    "ctx": 65536,
+    "kvBits": 16,
+    "measuredMiB": 20266,
+    "caseId": "rtx4090-kingy-qwen36-27b-q4_k_m-ctx65536-kvf16",
+    "file": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf",
+    "fileBytes": 16817244384
+  },
+  {
+    "id": "gemma31-8192",
+    "model": "Gemma 4 31B",
+    "originalModel": "google/gemma-4-31B-it",
+    "ctx": 8192,
+    "kvBits": 16,
+    "measuredMiB": 19962,
+    "caseId": "rtx4090-kingy-gemma4-31b-q4_k_m-ctx8192-kvf16",
+    "file": "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/resolve/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q4_K_M.gguf",
+    "fileBytes": 18323733440
+  },
+  {
+    "id": "gemma31-16384",
+    "model": "Gemma 4 31B",
+    "originalModel": "google/gemma-4-31B-it",
+    "ctx": 16384,
+    "kvBits": 16,
+    "measuredMiB": 20610,
+    "caseId": "rtx4090-kingy-gemma4-31b-q4_k_m-ctx16384-kvf16",
+    "file": "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/resolve/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q4_K_M.gguf",
+    "fileBytes": 18323733440
+  },
+  {
+    "id": "gemma31-32768",
+    "model": "Gemma 4 31B",
+    "originalModel": "google/gemma-4-31B-it",
+    "ctx": 32768,
+    "kvBits": 16,
+    "measuredMiB": 21906,
+    "caseId": "rtx4090-kingy-gemma4-31b-q4_k_m-ctx32768-kvf16",
+    "file": "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/resolve/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q4_K_M.gguf",
+    "fileBytes": 18323733440
+  },
+  {
+    "id": "gemma31-65536",
+    "model": "Gemma 4 31B",
+    "originalModel": "google/gemma-4-31B-it",
+    "ctx": 65536,
+    "kvBits": 8,
+    "measuredMiB": 21956,
+    "caseId": "rtx4090-kingy-gemma4-31b-q4_k_m-ctx65536-kvq8_0",
+    "file": "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/resolve/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q4_K_M.gguf",
+    "fileBytes": 18323733440
+  }
+]

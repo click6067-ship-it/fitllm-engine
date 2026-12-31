@@ -1,0 +1,57 @@
+{
+  "model": "Qwen 3.6 27B",
+  "hardware": "RTX 4090 (24GB)",
+  "env": "linux-headless",
+  "quant": "Q4_K_M",
+  "kvBits": 16,
+  "ctx": 32768,
+  "verdict": "yes",
+  "usedGB": 18.33,
+  "memoryGB": 24,
+  "freeGB": 5.67,
+  "breakdown": {
+    "paramGB": 15,
+    "kvGB": 2,
+    "linearStateGB": 0.14,
+    "overheadGB": 0.59,
+    "reserveGB": 0.6
+  },
+  "maxContext": 85248,
+  "maxContextTight": 124160,
+  "engine": "fitllm-engine",
+  "publicFiles": {
+    "tier": "Q4_K_M",
+    "counted": {
+      "repo": "unsloth/Qwen3.6-27B-GGUF",
+      "sizeGB": 15.66
+    },
+    "largest": {
+      "repo": "ggml-org/Qwen3.6-27B-GGUF",
+      "sizeGB": 18.07,
+      "usedGB": 20.74,
+      "fits": true
+    },
+    "smallest": {
+      "repo": "lmstudio-community/Qwen3.6-27B-GGUF",
+      "sizeGB": 15.41,
+      "usedGB": 18.08,
+      "fits": true
+    }
+  },
+  "notCounted": [
+    {
+      "what": "image encoder",
+      "sizeGB": 0.87
+    }
+  ],
+  "structuralAssumptions": [
+    {
+      "id": "llamacpp-input-table-in-ram",
+      "statement": "The token table (the input embedding) is not counted on the card: llama.cpp and the programs built on it (Ollama, LM Studio) keep it in system RAM however many layers you put on the card. A runtime that loads it on the card, such as vLLM or ExLlama, needs that much more."
+    },
+    {
+      "id": "llamacpp-one-chat-slot",
+      "statement": "Memory that llama.cpp keeps for each chat (the sliding window, or the recurrent state of a hybrid model) is counted for one chat slot, which is what -np 1 allocates and what Ollama uses by default. llama-server and LM Studio open four slots by default and then keep four of them: about 2.3 GiB more for Gemma 4 31B at 16-bit, about 0.4 GiB more for Qwen 3.6 27B. If memory is short, start llama-server with -np 1 or set Max Concurrent Predictions to 1 in LM Studio."
+    }
+  ]
+}

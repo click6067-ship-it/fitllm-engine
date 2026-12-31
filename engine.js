@@ -1601,11 +1601,11 @@ const OLLAMA_FILES = {
   'Qwen 3.6 27B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3.6:27b', 16837919680, 715161600], encoder: 931145568 },
   'Qwen 3.6 35B-A3B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3.6:35b', 21718480960, 286064640], encoder: 902821728, split: [1406711872, 220200960, 286064640, [522190848, 5, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
   'Qwen4-35B-A3B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen4:35b-a3b', 36078191648, 286064640, 14080315392], encoder: 902822112, split: [1686107168, 220200960, 286064640, [522190848, 5, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
-  'Gemma 4 e2b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e2b', 3502493472, 0, 1926758400], encoder: 986833664 },
-  'Gemma 4 e4b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e4b', 5493439296, 0, 2312110080], encoder: 991552256 },
-  'Gemma 4 12b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:12b', 7381383680], encoder: 175115616 },
-  'Gemma 4 26b A4B': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:26b', 17074419072], encoder: 1194828128, split: [2594486656, 348913664, 784334848, [475791872, 9, 539230720, 1, 475791872, 5, 539230720, 1, 475791872, 13, 555090432, 1]] },
-  'Gemma 4 31b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:31b', 18670033120], encoder: 1200726368 },
+  'Gemma 4 e2b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e2b', 3502493472, 0, 1926758400], encoder: 986833664, draft: 97817696 },
+  'Gemma 4 e4b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e4b', 5493439296, 0, 2312110080], encoder: 991552256, draft: 98653280 },
+  'Gemma 4 12b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:12b', 7381383680], encoder: 175115616, draft: 465109152 },
+  'Gemma 4 26b A4B': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:26b', 17074419072], encoder: 1194828128, draft: 461766752, split: [2594486656, 348913664, 784334848, [475791872, 9, 539230720, 1, 475791872, 5, 539230720, 1, 475791872, 13, 555090432, 1]] },
+  'Gemma 4 31b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:31b', 18670033120], encoder: 1200726368, draft: 514687072 },
   'gpt-oss-20b': { tier: 'Q4_K_M', format: 'MXFP4', file: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880], split: [2456268256, 141004800, 1158266880, [424120320, 24]] },
   'gpt-oss-120b': { tier: 'Q4_K_M', format: 'MXFP4', file: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880], split: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
   'Llama-3.2-3B-Instruct': { tier: 'Q4_K_M', file: ['ollama.com/library/llama3.2:3b', 2019377376] },
@@ -1620,7 +1620,7 @@ const OLLAMA_FILES = {
   'Laguna XS 2.1': { tier: 'Q4_K_M', file: ['ollama.com/library/laguna-xs-2.1:latest', 20274300032, 115605504], split: [1177371776, 220200960, 115605504, [522190848, 4, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
   'Laguna S 2.1': { tier: 'Q4_K_M', file: ['ollama.com/library/laguna-s-2.1:latest', 96031829760, 327548928], split: [4050349824, 1610612736, 327548928, [1358954496, 39, 4831838208, 8]] },
   'Muse-Glimmer-1.5-30B': { tier: 'Q4_K_M', file: ['ollama.com/library/muse-glimmer:30b', 16756681056, 756467712], encoder: 1400328928 },
-  'Inkling 2 Mini': { tier: 'Q4_K_M', format: 'IQ4_NL', file: ['ollama.com/library/inkling-2-mini:latest', 17627940768, 492106752], encoder: 641805984, split: [1337988000, 721944576, 492106752, [573308928, 20, 1082916864, 4]] },
+  'Inkling 2 Mini': { tier: 'Q4_K_M', format: 'IQ4_NL', file: ['ollama.com/library/inkling-2-mini:latest', 17627940768, 492106752], encoder: 641805984, draft: 749371936, split: [1337988000, 721944576, 492106752, [573308928, 20, 1082916864, 4]] },
 };
 for (const m of MODELS) {
   if (PUBLIC_GGUF[m.name]) m.ggufFiles = PUBLIC_GGUF[m.name];
@@ -2172,7 +2172,8 @@ export function combineGpus(gpus, envKey = DEFAULT_ENV) {
     series: 'multi',
   };
   const cards = gpus.reduce((s, g) => s + (g.count || 1), 0); // 프리셋(count:2)이 조합에 끼어도 카드 수·reserve 정확히
-  return { type: 'gpu', gpu: combo, env: env.key, memoryGB: combo.vramGB, bandwidthGBs: combo.bandwidthGBs, reserveGB: env.reserveGB * cards, headroomRatio: GPU_HEADROOM_RATIO, _os: 0, gpuCount: cards };
+  const mixedCards = new Set(gpus.map((g) => g.vramGB / (g.count || 1))).size > 1;
+  return { type: 'gpu', gpu: combo, env: env.key, memoryGB: combo.vramGB, bandwidthGBs: combo.bandwidthGBs, reserveGB: env.reserveGB * cards, headroomRatio: GPU_HEADROOM_RATIO, _os: 0, gpuCount: cards, ...(mixedCards && { mixedCards }) };
 }
 // 인자 정규화: device(number=ram→appleDevice / object=그대로), quant(number=weight·kv동일 / {weightBpw,kvBits})
 function toDevice(d) { return typeof d === 'number' ? appleDevice(d) : d; }
@@ -2289,7 +2290,7 @@ export function calcKVCache(model, ctx, bits) {
   if (!model.kvHeads || !model.kvHeadDim || !model.layerCount) {
     return { totalGB: 0, perTokenKB: 0, kvPerToken: 0, totalBytes: 0, effectiveCtx: 0 };
   }
-  const { perToken, totalBytes } = kvCacheBytes(model, ctx, model.slidingWindow, bits / 8);
+  const { perToken, totalBytes } = kvCacheBytes(model, ctx, model.slidingWindow * (model.chatSlots?.count || 1), bits / 8);
   return {
     totalGB: totalBytes / 1024 ** 3,
     perTokenKB: perToken / 1024, // 1토큰 추가 시 증가량(관련 레이어 합산)
@@ -2315,7 +2316,8 @@ export function calcKVCache(model, ctx, bits) {
 // Qwen4 n-gram 표 뒤의 conv 기록. DeltaNet 몫과 마찬가지로 문맥 길이·양자화와 무관하다.
 export function calcLinearState(model) {
   const la = model && model.linearAttn;
-  const extraBytes = (model && model.recurrentStateBytes) || 0;
+  const slots = model?.chatSlots?.count || 1; // 순환 상태는 대화 슬롯마다 한 벌이다
+  const extraBytes = ((model && model.recurrentStateBytes) || 0) * slots;
   if (!la || !la.layers) {
     return { totalBytes: extraBytes, totalGB: extraBytes / 1024 ** 3, perLayerBytes: 0, convBytes: 0, recurrentBytes: 0 };
   }
@@ -2325,7 +2327,7 @@ export function calcLinearState(model) {
   const convBytes = convDim * la.convKernel * (la.convDtypeBytes || 2);
   const recurrentBytes = la.numVHeads * la.headKDim * la.headVDim * (la.stateDtypeBytes || 4);
   const perLayerBytes = convBytes + recurrentBytes;
-  const totalBytes = perLayerBytes * la.layers + extraBytes;
+  const totalBytes = perLayerBytes * la.layers * slots + extraBytes;
   return { totalBytes, totalGB: totalBytes / 1024 ** 3, perLayerBytes, convBytes, recurrentBytes };
 }
 
@@ -2523,7 +2525,7 @@ function pleDeductionApplies(device) {
 //   https://github.com/ollama/ollama/blob/16d307bab08134bb7c56d7b13aee7c225b4172b7/server/sched.go (numParallel = max(OLLAMA_NUM_PARALLEL, 1))
 const SLOT_PREMISE_MIN_GB = 0.25;
 function slotCountMatters(model, device) {
-  if (!isSingleDiscreteCard(device)) return false;
+  if (!isSingleDiscreteCard(device) || (model.builds && model.builds.kind !== 'gguf')) return false; // 슬롯은 llama.cpp의 것이다
   const windowBytes = model.slidingWindow > 0 && !model.compressedKv && !model.mlaKvLoraRank
     ? 2 * model.kvHeads * model.kvHeadDim * 2 * slidingSplit(model).localLayers * model.slidingWindow
     : 0;
@@ -2560,7 +2562,7 @@ export function structuralAssumptions(model, device, kvBits, bits, ctx) {
   if (model.metalBiasTableBytes && isMacGguf(model, bits, device)) result.push(STRUCTURAL_ASSUMPTIONS.metalBiasTable);
   const mlx = mlxPremise(model, device, cacheBitsOf(model, kvBits ?? 16, device, bits), bits, ctx);
   if (mlx) result.push(mlx);
-  if (slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.oneChatSlot);
+  if (!model.chatSlots && slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.oneChatSlot);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
   if (device?.unifiedMemory) result.push(STRUCTURAL_ASSUMPTIONS.unified);
   if (device?.clusterUnits > 1) result.push(STRUCTURAL_ASSUMPTIONS.cluster);
@@ -2667,8 +2669,11 @@ function inputTableBytes(model, bits, device) {
   const cells = (model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize || 0) * (model.hiddenSize || source?.hidden_size || 0);
   return (cells * (INPUT_TABLE_BITS[tierBits(tier)] || 0)) / 8;
 }
+// 본체와 함께 장비에 올라가는 파일(이미지 인코더 · 초안 모델) — model.alsoLoaded = [{ what, bytes }]. 명령이 그것까지 올릴 때만 붙는다(ollamaFile · withEncoder).
+const alongsideBytes = (model) => (model.alsoLoaded || []).reduce((sum, f) => sum + f.bytes, 0);
+export const withEncoder = (model, encoder) => (encoder ? { ...model, alsoLoaded: [{ what: 'image encoder', bytes: encoder.bytes }] } : model);
 // 가중치 바이트의 단일 진실원 — calcParamMemory·calcMaxContext가 같은 식을 쓴다(인라인 중복 금지).
-const weightBytes = (model, bits, device) => fileWeightBytes(model, bits, device) - inputTableBytes(model, bits, device);
+const weightBytes = (model, bits, device) => fileWeightBytes(model, bits, device) - inputTableBytes(model, bits, device) + alongsideBytes(model);
 function fileWeightBytes(model, bits, device) {
   const build = buildOf(model, bits); // 붙여넣은 저장소의 파일 — 공식 대신 실제 바이트
   if (build) return build.bytes - (hostTableTensor(model, device) ? lookupTableBytes(model, bits) : 0);
@@ -2686,7 +2691,7 @@ function publicFilesOf(model, bits, device) {
   const files = model.builds ? null : publicGgufOf(model, bits);
   if (!files) return null;
   const GB = 1024 ** 3;
-  const counted = weightBytes(model, bits, device);
+  const counted = weightBytes(model, bits, device) - alongsideBytes(model);
   const other = ([repo, bytes, inputTable = 0, lookupTable = 0]) => {
     const onDevice = bytes - (isSingleDiscreteCard(device) ? inputTable : 0) - (pleDeductionApplies(device) && guardedPleParamsB(model) ? lookupTable : 0);
     return { repo, sizeGB: bytes / GB, moreGB: ((onDevice - counted) / GB) * (1 + weightOverheadRatio(device, model, bits)) };
@@ -2812,12 +2817,19 @@ function oneCardBufferGB(model, ctx) {
 function metalBiasTableGB(model, ctx, device) {
   return device?.type === 'apple' && model.metalBiasTableBytes ? (padCells(ctx) * model.metalBiasTableBytes * ubatchOf(ctx)) / LLAMACPP_UBATCH / 1024 ** 3 : 0;
 }
+// 슬라이딩 층이 잡는 칸 — model.chatSlots { count, shared } = 대화 슬롯을 여럿 여는 실행(붙여넣은 llama-server 명령). 슬롯은 창을 따로 두고, 칸을 나눠 쓰면(shared) 배치는 하나다.
+//   https://github.com/ggml-org/llama.cpp/blob/v1.2.0/src/llama-kv-cache-iswa.cpp#L73
+function slotWindowCells(model) {
+  const { count = 1, shared = true } = model.chatSlots || {};
+  const window = model.slidingWindow || 0;
+  return shared ? padCells(window * count + LLAMACPP_UBATCH) : count * padCells(window + LLAMACPP_UBATCH);
+}
 // 그래픽카드 한 장에서 llama.cpp가 실제로 잡는 KV 바이트 — 문맥은 256칸 단위로, 슬라이딩 층은 창 + 배치를 256칸 단위로 올리고, 캐시 정밀도로
 // 저장하는 원소에만 블록 스케일을 센다(DeepSeek의 FP32 상태·인덱서 작업 공간은 그대로). 판정과 최대 문맥 역산이 같은 함수를 쓴다.
 function oneCardKvBytes(model, ctx, kvBits) {
   if (!model.kvHeads || !model.kvHeadDim || !model.layerCount) return 0;
   const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1);
-  return kvCacheBytes(model, padCells(ctx), padCells((model.slidingWindow || 0) + LLAMACPP_UBATCH), bpe).totalBytes;
+  return kvCacheBytes(model, padCells(ctx), slotWindowCells(model), bpe).totalBytes;
 }
 // ============================================================================
 //  맥에서 MLX로 돌릴 때(2.26.0) — 가중치·캐시 밖에서 실제로 잡는 메모리
@@ -3086,30 +3098,32 @@ function nonExpertBits(model, bpw) {
 function splitSizes(model, x, whole) {
   const GB = 1024 ** 3;
   const count = x.layers.length;
+  const alongside = alongsideBytes(model) / GB; // 전문가를 옮겨도 카드에 있다
+  const file = whole.param - alongside;
   const split = ramSplitOf(model, whole.weightBpw);
   if (split) {
     const [rest, largestTensor, embedding, runs] = split;
     const layers = runs.length
       ? runs.flatMap((bytes, i) => (i % 2 ? [] : Array(runs[i + 1]).fill(bytes)))
-      : Array(count).fill(Math.max(0, whole.param * GB - rest) / count);
+      : Array(count).fill(Math.max(0, file * GB - rest) / count);
     const moved = [0];
     for (const bytes of layers) moved.push(moved.at(-1) + bytes);
     const atOnce = model.experts.parts === 2 || !largestTensor ? 1 : (1 + largestTensor / Math.max(...layers)) / 2;
     return {
-      card: (k) => (k === 0 ? whole.param : (rest + moved[count] - moved[k]) / GB),
+      card: (k) => (k === 0 ? whole.param : alongside + (rest + moved[count] - moved[k]) / GB),
       ram: (k) => (moved[k] + embedding) / GB,
       copy: (k) => (Math.max(...layers.slice(0, k)) * atOnce) / GB,
     };
   }
   const otherBits = nonExpertBits(model, whole.weightBpw);
   const otherParams = model.experts.others ?? Math.max(0, residentParamsB(model, whole.device) * 1e9 - count * x.paramsPerLayer);
-  const inRam = (x.paramsPerLayer / (otherParams + count * x.paramsPerLayer)) * whole.param; // 한 층이 RAM에서 차지하는 몫 — 파일 평균으로 센다
-  const rest = Math.min(whole.param, (otherParams * otherBits) / 8 / GB + (model.experts.draftOnCard ? inRam : 0));
-  const average = (whole.param - rest) / count; // 한 층을 옮길 때 카드에서 빠지는 몫
+  const inRam = (x.paramsPerLayer / (otherParams + count * x.paramsPerLayer)) * file; // 한 층이 RAM에서 차지하는 몫 — 파일 평균으로 센다
+  const rest = Math.min(file, (otherParams * otherBits) / 8 / GB + (model.experts.draftOnCard ? inRam : 0));
+  const average = (file - rest) / count; // 한 층을 옮길 때 카드에서 빠지는 몫
   const embedding = ((model.vocabSize || model.ggufFileSource?.config?.vocab_size || model.compressedKv?.vocabSize || 262144) * model.hiddenSize * otherBits) / 8 / GB;
   return {
     upperBound: true,
-    card: (k) => (k === count ? rest : whole.param - Math.max(0, k - UNEVEN_SHARE * count) * average),
+    card: (k) => alongside + (k === count ? rest : file - Math.max(0, k - UNEVEN_SHARE * count) * average),
     ram: (k) => (k && Math.min(count, k + UNEVEN_SHARE * count) * inRam) + embedding,
     copy: () => inRam,
   };
@@ -4546,39 +4560,112 @@ function readHfRef(value) {
   return { id: m[1], tier: file || folder ? ggufNameParts(file || folder).tier : tag, file, ...(revision && { revision }), ...(released && { released }) };
 }
 
-// 실행 명령에서 본체를 가리키는 옵션과, 다른 모델(초안 · 토크나이저 · 어댑터 · 그림 인코더 · 음성)을 가리키는 옵션
+// 붙여넣은 실행 명령 → { program, words }, 명령이 아니면 null. 따옴표로 묶은 말(프롬프트)은 한 낱말이라 그 안의 모델 이름이나 옵션을 명령으로 읽지 않는다.
+const commandWords = (text) => [...text.matchAll(/(?:[^\s"']|"[^"]*"|'[^']*'|["'])+/g)].map(([w]) => w.replace(/"([^"]*)"|'([^']*)'/g, (_, a, b) => a ?? b)).filter((w) => w !== '\\'); // 줄 끝의 \
+const splitOptions = (words) => words.flatMap((w) => { const m = /^(--?[a-z][\w-]*)=(.+)$/is.exec(w); return m ? [m[1], m[2]] : [w]; }); // --hf-repo=X
+// 앞에 붙는 말(sudo · uv run · python -m)과 경로(./build/bin/…)는 떼고, llama.cpp 1.x의 'llama serve'는 llama-server다.
+//   https://github.com/ggml-org/llama.cpp/blob/v1.2.0/app/llama.cpp#L66
+const LLAMA_APP = { serve: 'llama-server', server: 'llama-server', cli: 'llama-cli', client: 'llama-cli', download: 'llama-cli', get: 'llama-cli', completion: 'llama-completion', bench: 'llama-bench' };
+function takeProgram(words) {
+  while (/^(?:sudo|nohup|time|uvx)$/.test(words[0])) words.shift();
+  if (words[0] === 'uv' && words[1] === 'run') words.splice(0, 2);
+  if (/^python3?$/.test(words[0]) && words[1] === '-m') words.splice(0, 2);
+  const program = (words.shift() ?? '').replace(/^(?:~|\.{0,2}|[A-Za-z]:)[\\/](?:.*[\\/])?/, '').replace(/\.exe$/i, '');
+  if (program === 'llama' && Object.hasOwn(LLAMA_APP, words[0] ?? '')) return LLAMA_APP[words.shift()];
+  return program.startsWith('vllm.') ? 'vllm' : program;
+}
+function readCommand(input) {
+  const words = commandWords(String(input ?? '').trim());
+  const program = takeProgram(words);
+  if (!words.length || !RUN_COMMAND.test(program)) return null;
+  if (program === 'ollama') return { program, words }; // 뒤에 오는 말은 프롬프트다
+  if (program !== 'docker' || words[0] === 'model') return { program, words: splitOptions(words) };
+  const image = words.findIndex((w) => /^(?:docker\.io\/)?vllm\/vllm-/.test(w)); // docker run … vllm/vllm-openai … = 그 안에서 vllm serve. 다른 이미지는 무엇을 돌리는지 모른다
+  return image < 0 ? { program, words: [] } : { program: 'vllm', words: ['serve', ...splitOptions(words.slice(image + 1))] };
+}
+const optionAt = (words, i) => (i > 0 && words[i - 1].startsWith('-') ? words[i - 1] : '');
+const valueOf = ({ words }, pattern) => words.find((_, i) => pattern.test(optionAt(words, i)));
+
+// 실행 명령에서 본체를 가리키는 옵션과, 다른 것(초안 · 토크나이저 · 어댑터 · 그림 인코더 · 음성 · 프롬프트)을 가리키는 옵션
 const MODEL_OPTION = /^(?:-hf|-hfr|--hf-repo|-m|--model|--model-path)$/;
-const OTHER_MODEL_OPTION = /draft|specul|tokenizer|adapter|lora|mmproj|vocoder|^-(?:hfd|hfrd|hfv|hfrv|md|mv|mm)$/i;
-const splitOptions = (words) => words.flatMap((w) => { const m = /^(--?[a-z][\w-]*)=(.+)$/i.exec(w); return m ? [m[1], unquoted(m[2])] : [w]; }); // --hf-repo=X
-function commandModel(program, words) {
-  const all = splitOptions(words);
-  const option = (i) => (i > 0 && all[i - 1].startsWith('-') ? all[i - 1] : '');
-  const valueOf = (pattern) => all.find((_, i) => pattern.test(option(i)));
-  const main = valueOf(MODEL_OPTION) ?? all.find((w, i) => !option(i) && readHfRef(w)) ?? all.find((w, i) => !OTHER_MODEL_OPTION.test(option(i)) && readHfRef(w)); // 마지막 = 값이 없는 옵션 뒤
+const OTHER_OPTION = /draft|specul|tokenizer|adapter|lora|mmproj|vocoder|prompt|^-(?:hfd|hfrd|hfv|hfrv|md|mv|mm|p|sys)$/i;
+const OLLAMA_VALUE_OPTION = /^--(?:format|keepalive|dimensions)$/;
+function commandModel(command) {
+  const { program, words } = command;
+  if (program === 'ollama') { // ollama run [옵션] 모델 [프롬프트]
+    const own = words.filter((w, i) => !w.startsWith('-') && !OLLAMA_VALUE_OPTION.test(optionAt(words, i)));
+    return /^(?:run|pull|show)$/.test(own[0]) ? own[1] : null;
+  }
+  const main = valueOf(command, /^mlx_/.test(program) ? /^--model$/ : MODEL_OPTION) /* mlx-lm의 -m은 답의 길이 */ ?? words.find((w, i) => !optionAt(words, i) && readHfRef(w)) ?? words.find((w, i) => !OTHER_OPTION.test(optionAt(words, i)) && readHfRef(w)); // 마지막 = 값이 없는 옵션 뒤
+  const [, id, path] = /^([^/\\:]+\/[^/\\]+-GGUF)\/(.+\.gguf)$/i.exec(main ?? '') || []; // 저장소 이름 그대로 받아 둔 폴더의 파일
+  if (id) return `https://huggingface.co/${id}/blob/main/${path}`;
   const ref = main && readHfRef(main);
-  if (!ref) return /\.gguf$/i.test(main ?? '') ? main.split(/[\\/]/).pop() : program === 'ollama' && /^(?:run|pull|show)$/.test(all[0]) ? all[1] : null;
-  const file = valueOf(/^(?:-hff|--hf-file|--include)$/) ?? (/^(?:hf|huggingface-cli)$/.test(program) ? all.find((w) => /\.gguf$/i.test(w)) : undefined);
+  if (!ref) return /\.gguf$/i.test(main ?? '') ? main.split(/[\\/]/).pop() : null;
+  const file = valueOf(command, /^(?:-hff|--hf-file|--include)$/) ?? (/^(?:hf|huggingface-cli)$/.test(program) ? words.find((w) => /\.gguf$/i.test(w)) : undefined);
   if (!file || ref.tier) return main;
   const tier = /[*?]/.test(file) && ggufNameParts(file.replace(/[*?]+/g, '-')).tier; // --include "*UD-Q4_K_M*"
   return tier ? `${ref.id}:${tier}` : /\.gguf$/i.test(file) && !/[*?]/.test(file) ? `https://huggingface.co/${ref.id}/blob/main/${file}` : main;
 }
-const unquoted = (w) => w.replace(/^["']+|["']+$/g, '');
-const commandWords = (text) => text.split(/\s+/).map(unquoted);
-// 명령에 적힌 문맥 길이도 질문의 일부다: llama.cpp -c · --ctx-size, LM Studio --context-length, vLLM --max-model-len(32k = 32,000 · 32K = 32,768). 0 · auto는 정하지 않은 것
-function commandContext(program, words) {
-  const all = splitOptions(words);
-  const option = /^(?:llama-|lms$)/.test(program) ? /^(?:-c|--ctx-size|--context-length)$/ : /^(?:--max-model-len|--context-size|--context-length)$/;
-  const at = all.findIndex((w) => option.test(w));
-  const [, n, unit = ''] = (at >= 0 && /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(all[at + 1] ?? '')) || [];
-  return n ? Math.floor(Number(n) * ({ k: 1000, K: 1024, m: 1e6, M: 1024 ** 2 }[unit] || 1)) || null : null;
+// 명령에 적힌 문맥 길이도 질문의 일부다 → { ctx } 또는 { wholeCtx } = 모델이 읽는 만큼 전부(true = 그렇게 적었다 · '--max-model-len' = 그 옵션이 없어서). 정하지 않았거나 "들어가는 만큼"(auto · -1)이면 {}
+//   llama.cpp -c · --ctx-size, LM Studio --context-length: 0 = 모델의 문맥 전체. llama.cpp는 -c가 없으면 들어가게 줄여 주는데(--fit), 그것을 끄면 전체다.
+//   vLLM --max-model-len(32k = 32,000 · 32K = 32,768): 없으면 전체 — 그만큼의 캐시가 들어가지 않으면 켜지지 않는다.
+//   https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/kv_cache_planning.py#L132 · mlx-lm --max-kv-size = 캐시가 쥐는 토큰 수
+const OFF = /^(?:off|0|false|disabled)$/;
+function commandContext(command) {
+  const vllm = command.program === 'vllm';
+  const value = valueOf(command, vllm ? /^--max-model-len$/ : /^(?:-c|--ctx-size|--context-length|--context-size|--max-kv-size)$/);
+  if (value === undefined) return vllm ? { wholeCtx: '--max-model-len' } : OFF.test(valueOf(command, /^--?fit$/)) ? { wholeCtx: true } : {};
+  const [, n, unit = ''] = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(value) || [];
+  const ctx = Math.floor(Number(n ?? 0) * ({ k: 1000, K: 1024, m: 1e6, M: 1024 ** 2 }[unit] || 1));
+  return ctx ? { ctx } : n && !vllm ? { wholeCtx: true } : {};
 }
-const OLLAMA_PAGE = /^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i;
+// 캐시의 정밀도 — llama.cpp는 K와 V를 따로 정한다(말하지 않은 쪽은 16비트라 큰 쪽으로 센다). 우리가 세지 않는 형식은 uncountedOption이 거른다
+const CACHE_BITS = { f16: 16, bf16: 16, q8_0: 8, q4_0: 4, 16: 16, 8: 8, 4: 4 };
+function commandCache(command) {
+  const one = valueOf(command, /^--kv-bits$/); // mlx-lm
+  const bits = one ? CACHE_BITS[one] : Math.max(...[/^(?:-ctk|--cache-type-k)$/, /^(?:-ctv|--cache-type-v)$/].map((o) => CACHE_BITS[valueOf(command, o) ?? 'f16']));
+  return bits < 16 ? { kvBits: bits } : {};
+}
+// 대화 슬롯 → { count, shared }, 슬롯이 없는 프로그램이면 undefined. llama-server와 LM Studio는 정하지 않으면 넷을 열고 문맥 칸을 나눠 쓴다(kv_unified).
+//   https://github.com/ggml-org/llama.cpp/blob/v1.2.0/tools/server/server.cpp#L153 · https://lmstudio.ai/docs/app/advanced/parallel-requests
+function commandSlots(command) {
+  const count = Number(valueOf(command, /^(?:-np|--parallel)$/) ?? -1);
+  const has = (option) => command.words.some((w) => option.test(w));
+  if (command.program === 'lms') return { count: count > 0 ? count : 4, shared: true };
+  if (count > 0) return { count, shared: has(/^(?:-kvu|--kv-unified)$/) };
+  return command.program === 'llama-server' ? { count: 4, shared: !has(/^(?:-no-kvu|--no-kv-unified)$/) } : undefined;
+}
+// 메모리를 바꾸는데 우리가 세지 않는 옵션 → '--dtype float32', 없으면 undefined. 말없이 버리면 다른 실행의 답이 된다. 2026-12-31에 세 프로그램의 옵션을 모두 읽고 골랐다:
+//   llama.cpp v1.2.0 tools/server/README.md · vLLM v0.36.0 engine/arg_utils.py · mlx-lm bd0c171 generate.py · server.py. [옵션, 메모리를 바꾸는 값(없으면 어떤 값이든)]
+const UNCOUNTED_OPTIONS = [
+  [/^(?:-md|--model-draft|--spec-draft-model|--draft-model|-hfd|-hfrd|--hf-repo-draft|--spec-draft-hf|-sc|--speculative-config|--speculative-model|--spec-model)$/], // 초안 모델을 하나 더
+  [/^--spec-type$/, (v) => /draft/.test(v)],
+  [/^(?:-mm|--mmproj|-mmu|--mmproj-url|-mv|--model-vocoder|-hfv|-hfrv|--hf-repo-v|--lora|--lora-scaled|--lora-modules|--adapter-path)$/], // 크기를 모르는 파일
+  [/^(?:-q|--quantization|--quantization-config|--hf-overrides)$/], // 올리면서 바꾼다
+  [/^(?:--kv-cache-dtype|--kv-cache-memory-bytes|--num-gpu-blocks-override|--kv-unified-per-slot)$/],
+  [/^(?:-fa|--flash-attn)$/, (v) => OFF.test(v)], // 어텐션 점수를 통째로 든다
+  [/^(?:-ub|--ubatch-size)$/, (v) => !(v <= 512)],
+  [/^(?:-ctk|-ctv|--cache-type-[kv]|--kv-bits)$/, (v) => !CACHE_BITS[v]],
+  [/^--dtype$/, (v) => /^float(?:32)?$/.test(v)],
+  [/^--(?:gpu|device)-memory-utilization$/, (v) => !(v >= 0.9)], // 카드의 일부만 쓴다(기본값 0.92 이상)
+  [/^(?:-dp|--data-parallel-size|--nnodes)$/, (v) => v !== '1'],
+];
+const UNCOUNTED_SWITCHES = /^(?:--swa-full|--disable-sliding-window|--enable-lora)$/; // 값이 없는 옵션
+// 모델의 일부를 카드 밖에 두는 옵션 — 카드에 전부 올리는 답을 주지 않는다. -ngl은 층 수를 알아야 하므로 assertCounted가 본다
+const OFF_CARD_OPTIONS = [
+  [/^(?:-ncmoe|--n-cpu-moe|-ncffn|--n-cpu-ffn|--cpu-offload-gb)$/, (v) => !(v <= 0)], [/^(?:-ot|--override-tensor|--cpu-offload-params|--rpc)$/], [/^(?:-dev|--device)$/, (v) => /^(?:none|cpu)$/.test(v)],
+  [/^--gpu$/, (v) => !(v >= 1 || /^(?:max|auto)$/.test(v))], // LM Studio: 카드에 올리는 비율
+];
+const OFF_CARD_SWITCHES = /^(?:-cmoe|--cpu-moe|-nkvo|--no-kv-offload)$/;
+function findOption({ words }, options, switches) {
+  const at = words.findIndex((w, i) => switches.test(w) || (i + 1 < words.length && options.some(([option, changes]) => option.test(w) && (!changes || changes(words[i + 1])))));
+  return at < 0 ? undefined : switches.test(words[at]) ? words[at] : `${words[at]} ${words[at + 1]}`;
+}
+const OLLAMA_PAGE = /^(?:(?:https:\/\/)?(?:www\.)?ollama\.com\/|registry\.ollama\.ai\/)?(?:library\/)?/i;
 // 모델 카드에서 복사한 실행 명령(ollama run … · llama-server -hf … · vllm serve …)이면 모델을 가리키는 낱말만, 아니면 입력 그대로.
 export function modelArgument(input) {
-  const text = String(input ?? '').trim();
-  const [program, ...words] = commandWords(text);
-  const name = words.length && RUN_COMMAND.test(program) ? commandModel(program, words) ?? '' : text;
-  return name.replace(OLLAMA_PAGE, '');
+  const command = readCommand(input);
+  return (command ? commandModel(command) ?? '' : String(input ?? '').trim()).replace(OLLAMA_PAGE, '');
 }
 
 // 주소·명령·'org/model:Q4_K_M' → { id, tier, file }. Hugging Face 모델 저장소가 아니면 null.
@@ -4591,21 +4678,58 @@ export const standardTier = (tier) => (/^B?F16$/i.test(tier) ? 'FP16' : String(t
 
 // 사용자가 모델 칸에 넣은 것 → { name, tier, ref }. 저장소 링크면 ref가 있고, 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-instruct-q4_K_M)에서는
 // 우리가 계산하는 단계일 때만 떼어 낸다 — 모르는 형식(…-FP8)은 이름에 남겨 다른 크기로 답하지 않는다.
-// ctx = 명령에 적힌 문맥 길이. released = 원본 가중치를 그대로 쓰는 질문(vllm serve … · mlx_lm.… · 원본의 safetensors 파일 링크) — 단계를 말하지 않아도 Q4_K_M이 아니다.
-// ollama = Ollama의 이름(ollama run … · ollama.com 주소 · x:꼬리표) — 가장 많이 받는 파일이 아니라 Ollama가 내려받는 파일의 이야기다(ollamaFile). 이때 '이름/모델'은 Hugging Face 저장소가 아니다.
+// released = 원본 가중치를 그대로 쓰는 질문(vllm serve … · mlx_lm.… · 원본의 safetensors 파일 링크) — 단계를 말하지 않아도 Q4_K_M이 아니다.
+// ollama = Ollama의 이름(ollama run … · ollama.com 주소 · x:꼬리표) — 가장 많이 받는 파일이 아니라 Ollama가 내려받는 파일의 이야기다(ollamaFile). 이때 '이름/모델'은 Hugging Face 저장소가 아니다. dockerHub = Docker Hub의 모델(docker model run ai/…).
+// 명령이면 그 명령의 조건도 온다: ctx | wholeCtx 문맥 길이 · kvBits 캐시의 정밀도 · slots 대화 슬롯(model.chatSlots로 넘긴다) · prefillStep MLX가 프롬프트를 읽는 묶음 ·
+//   cards vLLM이 쓰는 카드 수 · encoder 저장소의 이미지 인코더도 올린다 · ggufOnly GGUF만 연다 · uncounted 우리가 세지 않는 옵션 · offCard | cardLayers 카드 밖에 두는 몫.
+//   답하기 전에 assertCounted로 확인한다.
 export function readModelInput(input) {
   const text = String(input ?? '').trim();
-  const [program, ...words] = commandWords(text);
-  const isCommand = words.length > 0 && RUN_COMMAND.test(program);
-  const ctx = isCommand ? commandContext(program, words) : null;
-  const name = modelArgument(input);
-  const ollama = ((isCommand && program === 'ollama') || OLLAMA_PAGE.test(text) || /^[a-z0-9][\w.-]*:[\w.-]+$/i.test(name)) && !/^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\//i.test(name);
-  const extra = { ...(ctx && { ctx }), ...(ollama && name && { ollama }) };
-  const ref = ollama ? null : parseHfRef(input);
-  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref, ...extra, ...((ref.released || (isCommand && /^(?:vllm|mlx_)/.test(program))) && !ref.tier && { released: true }) }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
+  const command = readCommand(text);
+  const program = command?.program ?? '';
+  const name = modelArgument(text);
+  const ollama = (program === 'ollama' || /^(?:https:\/\/)?(?:www\.)?ollama\.com\//i.test(text) || /^[a-z0-9][\w.-]*:[\w.-]+$/i.test(name)) && !/^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\//i.test(name);
+  const dockerHub = program === 'docker' && !/^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\//i.test(name);
+  const ref = ollama || dockerHub ? null : parseHfRef(text);
+  const runsGguf = Boolean(ref) && /^(?:ollama|docker|llama-)/.test(program);
+  const withEncoder = runsGguf && !/^llama-(?!server$|cli$|mtmd-cli$)/.test(program) && !command.words.some((w) => /^--no-mmproj/.test(w));
+  const options = program === 'ollama' ? null : command;
+  const only = (values) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+  const count = (option) => { const n = Number(valueOf(command, option)); return Number.isInteger(n) && n >= 0 ? n : undefined; };
+  const parallel = (option) => count(option) ?? 1;
+  const extra = {
+    ...(options && { ...commandContext(options), ...commandCache(options), ...only({
+      slots: commandSlots(options), prefillStep: count(/^--prefill-step-size$/) || undefined, cardLayers: count(/^(?:-ngl|--gpu-layers|--n-gpu-layers)$/),
+      uncounted: findOption(options, UNCOUNTED_OPTIONS, UNCOUNTED_SWITCHES), offCard: findOption(options, OFF_CARD_OPTIONS, OFF_CARD_SWITCHES),
+    }) }), ...(ollama && name && { ollama }), ...(dockerHub && name && { dockerHub }),
+    ...(program === 'vllm' && { cards: parallel(/^(?:-tp|--tensor-parallel-size)$/) * parallel(/^(?:-pp|--pipeline-parallel-size)$/) }),
+    ...(runsGguf && { ggufOnly: true }), ...(withEncoder && { encoder: true }),
+  };
+  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref, ...extra, ...((ref.released || /^(?:vllm|mlx_)/.test(program)) && !ref.tier && { released: true }) }; // 보조 파일의 주소는 이름으로도 찾지 않는다
   const { stem, tier } = ggufNameParts(/\.gguf$/i.test(name) ? name : name.replaceAll('/', ' '));
   const known = stem && tier && GPU_QUANTS.some((q) => q.tier === standardTier(tier));
   return { ...(known ? { name: stem, tier: standardTier(tier) } : { name, tier: null }), ref: null, ...extra };
+}
+// 그 질문을 이 장비에서 셀 수 있나 — 없으면 까닭을 던진다. model = 답할 모델(목록의 행 또는 modelFromHfRepo). 저장소를 읽기 전이면 없이 부르고, 읽은 뒤 한 번 더 부른다.
+export function assertCounted(asked, deviceOrRam, model = null) {
+  const device = toDevice(deviceOrRam);
+  if (asked.uncounted) throw hfError('uncounted_option', `${asked.uncounted} changes how much memory this command needs, and that is not calculated here — leave it out to get the answer for the rest`);
+  const elsewhere = asked.ollama && asked.name.includes('/') ? "on Ollama is somebody's own upload" : asked.dockerHub ? 'on Docker Hub is a build of its own' : null;
+  if (elsewhere) throw hfError('unknown_file', `"${asked.name}" ${elsewhere}, and we do not know which file it holds — name the model itself, a tag of Ollama's library ("ollama run gpt-oss:20b") or a Hugging Face repository`);
+  const off = asked.offCard ?? (model && asked.cardLayers < fileLayers(model) ? `-ngl ${asked.cardLayers}` : undefined);
+  if (off && device.type === 'gpu' && !device.unifiedMemory) { // 통합 메모리는 어디에 두든 같은 메모리다
+    throw hfError('off_card', `${off} keeps part of the model off the card, and an answer for a command is for the whole model on the card — leave it out; for a mixture-of-experts model, --system-ram <GB> then answers for card and RAM together`);
+  }
+  if (asked.ggufOnly && model && !model.builds) {
+    const file = model.ggufFiles?.Q4_K_M?.counted[0];
+    throw hfError('no_gguf', `${asked.ref.id} holds the original weights, and this command only opens GGUF files: name a repository that has them${file ? `, e.g. hf.co/${file}` : ''}`);
+  }
+  const have = device.type === 'gpu' ? device.gpuCount || 1 : 1;
+  if (asked.cards && asked.cards !== have) {
+    const cards = (n) => `${n} card${n === 1 ? '' : 's'}`;
+    throw hfError('other_cards', `this vLLM command uses ${cards(asked.cards)}, not ${have}: ${asked.cards > have ? `ask about ${asked.cards} of them` : `add --tensor-parallel-size ${have} to the command, or ask about ${cards(asked.cards)}`}`);
+  }
+  if (asked.cards > 1 && device.mixedCards) throw hfError('mixed_cards', 'vLLM gives every card the same share, so different cards together are not calculated — ask about identical cards');
 }
 
 // 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' → 줄기 · 단계 · 조각 번호
@@ -4698,6 +4822,17 @@ function ggufFilesOf(repo, list, file) {
   return files;
 }
 
+// 저장소의 이미지 인코더(mmproj) — llama.cpp의 -hf와 Ollama가 본체와 함께 받는다. 본체와 같은 폴더(또는 그 위)에 있고 이름의 비트 수가 가장 가까운 것, 같으면 앞에 있는 것:
+//   https://github.com/ggml-org/llama.cpp/blob/v1.2.0/common/download.cpp#L637 (find_best_sibling)
+const encodersOf = (list) => list.filter((f) => /\.gguf$/.test(f.rfilename) && f.rfilename.includes('mmproj')).map((f) => ({ name: f.rfilename, bytes: f.size }));
+function encoderFor(encoders, modelFile) {
+  const folder = (path) => path.slice(0, path.lastIndexOf('/') + 1);
+  const bits = (path) => Number(/\d+/.exec(ggufNameParts(path).tier ?? '')?.[0] ?? 0);
+  const distance = (e) => Math.abs(bits(e.name) - bits(modelFile));
+  return encoders.filter((e) => folder(modelFile).startsWith(folder(e.name)))
+    .reduce((best, e) => (!best || folder(e.name).length > folder(best.name).length || (folder(e.name) === folder(best.name) && distance(e) < distance(best)) ? e : best), undefined);
+}
+
 // 양자화한 safetensors 저장소의 단계 이름 — 저장소 이름에 적힌 것, 없으면 config의 비트 수·방식
 function safetensorsTier(repo, q) {
   const named = [...repo.matchAll(/(?:^|[-_.])(MXFP4(?:-Q\d)?|NVFP4|FP8|INT[48]|AWQ|GPTQ|\d(?:\.\d+)?-?bit)(?=$|[-_.])/gi)].pop()?.[1];
@@ -4716,7 +4851,8 @@ export function hfBuilds(metadata, config, { gguf = false, file = null } = {}) {
   const weights = list.some((f) => /^[^/]+\.safetensors$/i.test(f.rfilename));
   if (list.some((f) => /\.gguf$/i.test(f.rfilename)) && (gguf || !weights || wordsOf(repo).includes('gguf'))) {
     const files = ggufFilesOf(repo, list, file);
-    if (Object.keys(files).length || !weights) return { kind: 'gguf', baseId: only(relation('quantized|finetune|adapter')), tagged, files, paramCount: metadata?.gguf?.total ?? null };
+    const encoders = encodersOf(list);
+    if (Object.keys(files).length || !weights) return { kind: 'gguf', baseId: only(relation('quantized|finetune|adapter')), tagged, files, paramCount: metadata?.gguf?.total ?? null, ...(encoders.length && { encoders }) };
   }
   const text = config?.text_config || config;
   const q = config?.quantization || config?.quantization_config || text?.quantization_config;
@@ -4762,36 +4898,45 @@ function buildOf(model, bits) {
   return tier ? files[tier] : null;
 }
 
-// 'ollama run <이름>'이 받는 파일로 센 같은 모델 → { model, tier, label, encoderGB }. tier = 말한 단계(없으면 null = 그 이름의 기본 파일).
-// 그 단계로 받는 파일의 크기를 모르면 null — 이름으로 물은 답(가장 많이 받는 파일)을 쓰되 그렇게 밝힌다.
+// 'ollama run <이름>'이 받는 파일로 센 같은 모델 → { model, tier, label }. tier = 말한 단계(없으면 null = 그 이름의 기본 파일).
+// 이미지 인코더와 초안 모델은 사진을 주지 않아도 본체와 함께 카드에 올라간다(--mmproj · --spec-draft-model) → model.alsoLoaded
+//   https://github.com/ollama/ollama/blob/v0.40.26/llm/llama_server.go#L824 (appendMMProjArgs · appendDraftArgs)
+// 그 단계로 받는 파일의 크기를 모르면 tier가 null — 이름으로 물은 답(가장 많이 받는 파일)을 쓰되 그렇게 밝힌다. Ollama 목록에 없는 모델이면 null.
 export function ollamaFile(model, tier = null) {
   const own = model.ollama;
-  if (!own || (tier && tier !== own.tier && tier !== own.format && !(model.nativeFp4Params && tier !== 'FP16'))) return null; // 4비트로 출시된 모델은 어느 단계로 불러도 그 파일이다
+  if (!own) return null;
+  const also = [['image encoder', own.encoder], ['draft model', own.draft]].flatMap(([what, bytes]) => (bytes ? [{ what, bytes }] : []));
+  const loaded = (m) => (also.length ? { ...m, alsoLoaded: also } : m);
+  const same = (t) => t === own.tier || t === own.format || (model.nativeFp4Params && t !== 'FP16' && GPU_QUANTS.some((q) => q.tier === t)); // 4비트로 출시된 모델은 어느 단계로 불러도 그 파일이다
+  if (tier && !same(tier)) return { model: loaded(model), tier: null, label: null };
   const { counted, smallest } = model.ggufFiles?.[own.tier] || {};
   const less = [smallest, counted].find((f) => f && f[0] !== own.file[0] && f[1] < own.file[1] * 0.99);
   const only = countedAs(model, own.tier, own.file, own.split);
   if (less) only.ggufFiles[own.tier].smallest = less;
-  return { model: only, tier: own.tier, label: own.format ?? own.tier, encoderGB: (own.encoder || 0) / 1024 ** 3 };
+  return { model: loaded(only), tier: own.tier, label: own.format ?? own.tier };
 }
-// 원본 가중치를 그대로 올리는 실행(vLLM · SGLang)으로 센 같은 모델 — 출시 파일의 크기 그대로이고, llama.cpp처럼 카드 밖에 두는 표가 없다.
+// 원본 가중치를 그대로 올리는 실행으로 센 같은 모델 — 출시 파일의 크기 그대로이고, llama.cpp처럼 카드 밖에 두는 표가 없다.
 // totalSize = 저장소에서 읽은 크기. 없으면 행의 releasedBytes · fp4ReleaseBytes, 그것도 없으면 출시 형식별 파라미터 수에서 센다(공식 저장소 52개와 0.5% 안에서 같다, 2026-12-31).
+// mac: mlx-lm은 4비트 출시본(MXFP4 · NVFP4)만 그대로 올리고 나머지는 16비트로 푼다 → 4비트가 아니면 null(16비트로 센다).
+//   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/utils.py
 const RELEASED_BYTES = { F32: 4, F8_E4M3: 1, I64: 8 }; // 그 밖은 BF16
-export function releasedWeights(model, totalSize = null) {
+export function releasedWeights(model, { totalSize = null, mac = false } = {}) {
   const params = model.totalParams * 1e9;
   const fp4 = (model.nativeFp4Params || 0) * 1e9;
   const counts = Object.entries(model.ggufFileSource?.parameters || {});
   const bytes = totalSize || model.releasedBytes || model.fp4ReleaseBytes || Math.round(fp4 ? (fp4 * FP4_STORAGE_BPW) / 8 + (params - fp4) * 2
     : counts.length ? counts.reduce((sum, [type, n]) => sum + n * (RELEASED_BYTES[type] || 2), 0) : params * 2);
   const tier = bytes < params * 0.85 ? 'FP4' : bytes < params * 1.5 ? 'FP8' : 'FP16';
-  return { ...model, pleOffloadVerified: false, builds: { kind: 'safetensors', baseId: model.sourceId ?? model.aliases?.[0], files: { [tier]: { bytes, names: [] } } } };
+  if (mac && tier !== 'FP4') return null;
+  return { ...model, pleOffloadVerified: false, builds: { kind: mac ? 'mlx' : 'safetensors', baseId: model.sourceId ?? model.aliases?.[0], files: { [tier]: { bytes, names: [] } } } };
 }
 // 이 컴퓨터에 받아 둔 파일로 센 같은 모델(fitllm scan). 그 모델의 그 단계일 수 없는 크기면 null — 클라우드에서 도는 모델의 빈 껍데기, 이름만 같은 다른 모델.
-// Ollama가 알려 주는 크기에는 이미지 인코더가 들어 있다 — 함께 올라가므로 그대로 센다.
+// Ollama가 알려 주는 크기에는 이미지 인코더와 초안 모델이 들어 있다 — 함께 올라가므로 그대로 센다.
 export function installedFile(model, tier, bytes, kind = 'gguf') {
   if (!(bytes > 0) || !plausibleFile(tier, bytes, model.totalParams * 1e9, (model.pleParams || 0) * 1e9, nativeFp4ParamsB(model) > 0)) return null;
   const own = model.ollama;
-  const facts = listedFacts(model, bytes) ?? (own && Math.abs(bytes - own.file[1] - (own.encoder || 0)) < 1e6 ? listedFacts(model, own.file[1]) : undefined);
-  return { ...model, builds: { kind, baseId: model.aliases?.[0], files: { [tier]: { bytes, names: [], ...(kind === 'gguf' && facts) } } } };
+  const facts = listedFacts(model, bytes) ?? (own && Math.abs(bytes - own.file[1] - (own.encoder || 0) - (own.draft || 0)) < 1e6 ? listedFacts(model, own.file[1]) : undefined);
+  return { ...model, ...(kind !== 'gguf' && { pleOffloadVerified: false }), builds: { kind, baseId: model.aliases?.[0], files: { [tier]: { bytes, names: [], ...(kind === 'gguf' && facts) } } } }; // 카드 밖에 두는 표는 llama.cpp의 것이다
 }
 
 // 이 장비에서 카드 밖(호스트 메모리)에 놓이는 표의 텐서 이름. 없으면 null — 있으면 그 크기를 읽어 files[단계].tableBytes에 넣어 준다(fetchTableBytes).
@@ -4799,7 +4944,7 @@ export function hostTableTensor(model, device) {
   return pleDeductionApplies(toDevice(device)) && guardedPleParamsB(model) ? 'per_layer_token_embd.weight' : null;
 }
 
-// 저장소에서 이 장비로 돌릴 파일 하나 → { tier, bytes, weightBpw }. weightBpw를 simulate에 그대로 넘긴다.
+// 저장소에서 이 장비로 돌릴 파일 하나 → { tier, bytes, weightBpw, encoder }. weightBpw를 simulate에 그대로 넘긴다. encoder { name, bytes } = 그 파일과 함께 받는 이미지 인코더(없으면 undefined) — 세려면 withEncoder.
 export function hfBuildFor(model, want, deviceOrRam) {
   const { kind, files, baseId } = model.builds;
   const device = toDevice(deviceOrRam);
@@ -4815,7 +4960,7 @@ export function hfBuildFor(model, want, deviceOrRam) {
   if (hostTableTensor(model, device) && !(files[tier].tableBytes < files[tier].bytes) && !standard) {
     throw hfError('table_size_unknown', `${tier} of ${model.sourceId} holds a lookup table that stays outside the card, and its size could not be read from the file`);
   }
-  return { tier, bytes: files[tier].bytes, weightBpw: standard ? standard.bpw : fileBpw(model, tier) };
+  return { tier, bytes: files[tier].bytes, weightBpw: standard ? standard.bpw : fileBpw(model, tier), encoder: model.builds.encoders && encoderFor(model.builds.encoders, files[tier].names[0] ?? '') };
 }
 
 // 원본과 맞는 파일인가 — 단계 이름의 비트 수로 본 크기. 이름만 같은 다른 모델(가지치기·초안)을 원본 구조로 계산하지 않는다.
@@ -4875,7 +5020,7 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
     ...rowAs(origin, id),
     ...(builds.kind === 'gguf' ? {} : { pleOffloadVerified: false }), // 표를 카드 밖에 두는 것은 llama.cpp 경로다
     ...(own?.context > 0 ? { maxContext: own.context } : {}), // llama.cpp는 파일에 적힌 한도를 쓴다
-    builds: { kind: builds.kind, baseId: builds.baseId, files, ...((own === null || own?.unread || (own && !own.layers.length && !own.hidden)) && { headUnread: true }) },
+    builds: { kind: builds.kind, baseId: builds.baseId, files, ...(builds.encoders && { encoders: builds.encoders }), ...((own === null || own?.unread || (own && !own.layers.length && !own.hidden)) && { headUnread: true }) },
   };
 }
 

@@ -78,11 +78,11 @@ export function ramSplits({ files }, table) {
   return result;
 }
 
-// { 모델: { tier, format?, file: [저장소, 바이트, 입력 단어표, 낱말 표], encoder?, split? } } — 'ollama run <이름>'이 받는 파일.
+// { 모델: { tier, format?, file: [저장소, 바이트, 입력 단어표, 낱말 표], encoder?, draft?, split? } } — 'ollama run <이름>'이 받는 파일.
 //   tier 이 파일로 답할 단계: 크기가 같은 파일이 목록에 있으면 그 단계, 아니면 Ollama가 적은 형식, 그것도 우리 단계가 아니면(NVFP4 · IQ4_NL) Q4_K_M 자리.
-//   format 우리 단계가 아닌 형식의 이름. encoder 따로 받는 이미지 인코더의 바이트(세지 않는다). split 전문가가 있는 모델의 층별 크기
+//   format 우리 단계가 아닌 형식의 이름. encoder · draft 따로 받아 함께 올리는 이미지 인코더 · 초안 모델의 바이트. split 전문가가 있는 모델의 층별 크기
 export function ollamaFiles({ files, ollama }, { files: headers }) {
-  return Object.fromEntries(Object.entries(ollama).map(([model, [tag, type, bytes, inputTable, lookupTable, encoder]]) => {
+  return Object.fromEntries(Object.entries(ollama).map(([model, [tag, type, bytes, inputTable, lookupTable, encoder, draft]]) => {
     const m = LOCAL_MODELS.find((x) => x.name === model);
     const listed = TIERS.find((tier) => files[model][tier]?.some((f) => f[1] === bytes));
     const repo = `ollama.com/library/${tag}`;
@@ -90,7 +90,7 @@ export function ollamaFiles({ files, ollama }, { files: headers }) {
     if (m.experts && !f) throw new Error(`${model}: the layer sizes of ${repo} are not in ${LAYERS.pathname}`);
     return [model, {
       tier: listed ?? (TIERS.includes(type) ? type : 'Q4_K_M'), ...(TIERS.includes(type) ? {} : { format: type }), file: short([repo, bytes, inputTable, lookupTable]),
-      ...(encoder ? { encoder } : {}), ...(f ? { split: splitOf(m, f) } : {}),
+      ...(encoder ? { encoder } : {}), ...(draft ? { draft } : {}), ...(f ? { split: splitOf(m, f) } : {}),
     }];
   }));
 }

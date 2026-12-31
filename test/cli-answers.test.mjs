@@ -99,6 +99,8 @@ test('an option without its value, or a value that looks like an option, never e
     [['DeepSeek-V4-Pro', '--gpu', '--version'], /--gpu needs a value/],
     [['--version', '--gpu', 'RTX 4090', '--json'], /--version stands alone/],
     [['--help', '--gpu', 'RTX 4090', '--json'], /--help stands alone/],
+    [['DeepSeek-V4-Pro', '--version'], /--version stands alone/], // 모델을 버리고 버전만 찍은 뒤 0으로 끝났다
+    [['DeepSeek-V4-Pro', '--help'], /--help stands alone/], [['DeepSeek-V4-Pro', '--list'], /--list stands alone/], [['--version', '--', 'DeepSeek-V4-Pro'], /--version stands alone/],
     [[...card, '--ctx'], /--ctx needs a value/],
     [[...card, '--quant='], /--quant needs a value/],
     [[...card, '-cxt', '262144'], /unknown option -cxt/],
@@ -121,6 +123,10 @@ test('no part of the question is dropped silently', () => {
     [['Qwen 3.8 27B', '--json=yes', '--gpu', 'RTX 4090'], /--json takes no value/],
     [['scan', 'Qwen 3.8 27B'], /leave "Qwen 3\.8 27B" out/],
     [['scan', '--quant', 'Q8_0'], /--quant is not used here/],
+    [['measure', 'DeepSeek-V4-Pro', '--from-ollama', '--gpu=4090', '--quant=garbage'], /leave "DeepSeek-V4-Pro" out/], // 모델도 정밀도도 버리고 0으로 끝났다
+    [['measure', '--from-ollama', '--gpu=4090', '--quant=garbage'], /--quant is not used here/],
+    [['Qwen 3.8 27B', '--gpu', 'RTX 4090', '--from-ollama'], /--from-ollama is not used here/],
+    [['Qwen 3.8 27B', '--gpu', 'RTX 4090', '--measured', '15.3'], /--measured is not used here/],
     [['Llama-3.1-8B-Instruct', 'FP8', '--gpu', 'RTX 4090'], /unknown model: "Llama-3\.1-8B-Instruct FP8"/],
     [['--gpu', 'RTX 4090', '--', '--version'], /unknown model: "--version"/],
   ]) {
@@ -189,10 +195,9 @@ test('an Ollama command is answered for the file Ollama downloads', () => {
     const own = json(input, '--gpu', 'RTX 4090');
     assert.deepEqual([own.quant, own.publicFiles.counted.repo], [format, `ollama.com/library/${repo}`]);
   }
-  // 맥의 Ollama도 GGUF를 연다 — 8비트 MLX의 답을 주지 않는다. 함께 받는 이미지 인코더는 세지 않았다고 말한다
+  // 맥의 Ollama도 GGUF를 연다 — 8비트 MLX의 답을 주지 않는다
   const mac = json('ollama run gemma4:31b', '--mac', '64');
   assert.deepEqual([mac.quant, mac.publicFiles.counted.repo], ['Q4_K_M', 'ollama.com/library/gemma4:31b']);
-  assert.match(cli('ollama run gemma4:31b', '--mac', '64').stdout, /not counted: its image encoder, 1\.1 GB more/);
   // hf.co 주소는 Hugging Face의 파일이고, 다른 사람이 Ollama에 올린 모델은 우리가 모르는 파일이다
   const other = cli('ollama run someone/qwen3.8:27b', '--gpu', 'RTX 4090');
   assert.deepEqual([other.status, other.stdout], [2, '']);

@@ -1,0 +1,47 @@
+{
+  "model": "Gemma 4 31b",
+  "hardware": "RTX 4090 (24GB)",
+  "env": "linux-headless",
+  "quant": "Q4_K_M",
+  "kvBits": 16,
+  "ctx": 8192,
+  "verdict": "yes",
+  "usedGB": 20.05,
+  "memoryGB": 24,
+  "freeGB": 3.95,
+  "breakdown": {
+    "paramGB": 17.07,
+    "kvGB": 1.41,
+    "linearStateGB": 0,
+    "overheadGB": 0.98,
+    "reserveGB": 0.6
+  },
+  "maxContext": 43520,
+  "maxContextTight": 59136,
+  "engine": "fitllm-engine",
+  "publicFiles": {
+    "tier": "Q4_K_M",
+    "counted": {
+      "repo": "unsloth/gemma-4-31B-it-GGUF",
+      "sizeGB": 17.07
+    },
+    "largest": {
+      "repo": "bartowski/google_gemma-4-31B-it-GGUF",
+      "sizeGB": 18.25,
+      "usedGB": 21.24,
+      "fits": true
+    }
+  },
+  "notCounted": [
+    {
+      "what": "image encoder",
+      "sizeGB": 1.12
+    }
+  ],
+  "structuralAssumptions": [
+    {
+      "id": "llamacpp-one-chat-slot",
+      "statement": "Memory that llama.cpp keeps for each chat (the sliding window, or the recurrent state of a hybrid model) is counted for one chat slot, which is what -np 1 allocates and what Ollama uses by default. llama-server and LM Studio open four slots by default and then keep four of them: about 2.3 GiB more for Gemma 4 31B at 16-bit, about 0.4 GiB more for Qwen 3.6 27B. If memory is short, start llama-server with -np 1 or set Max Concurrent Predictions to 1 in LM Studio."
+    }
+  ]
+}

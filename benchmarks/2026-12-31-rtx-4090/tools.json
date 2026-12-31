@@ -1,0 +1,39 @@
+[
+  {
+    "id": "gguf-parser", "name": "gguf-parser", "version": "v0.32.1", "url": "https://github.com/gpustack/gguf-parser-go", "given": "file",
+    "command": "gguf-parser --url <file> --ctx-size <context> --flash-attention --gpu-layers -2 --cache-type-k f16 --cache-type-v f16 --batch-size 2048 --ubatch-size 512 --parallel 1 --json",
+    "value": "estimate.items[0].vrams[0].nonuma, in bytes", "note": "q8_0 for the 8-bit cache",
+    "sha256": "92db1a77ff92480286a359efd9916f0216ce7dbf6fc5685232dd687efd26952d"
+  },
+  {
+    "id": "oobabooga", "name": "oobabooga's Space", "version": "cad3b82", "url": "https://huggingface.co/spaces/oobabooga/accurate-gguf-vram-calculator", "given": "file",
+    "command": "load_metadata(<file>), then estimate_memory_wrapper(gpu_layers=256, ctx_size=<context>, cache_type=fp16)",
+    "value": "the MiB in \"Estimated memory usage\"", "note": "q8_0 for the 8-bit cache; asked through the Space's own API"
+  },
+  {
+    "id": "fitllm-file", "name": "FitLLM, with the link of the file", "version": "2.26.0", "url": "https://github.com/click6067-ship-it/fitllm-engine", "given": "file",
+    "command": "npx fitllm <file> --gpu \"RTX 4090\" --env linux-headless --ctx <context> --json",
+    "value": "usedGB", "note": "--kv 8 for the 8-bit cache"
+  },
+  {
+    "id": "canirun", "name": "canirun.ai", "version": "41edda6", "url": "https://github.com/midudev/canirun.ai", "given": "name", "cache": 16,
+    "command": "POST https://canirun.ai/api/compatibility {\"hardware\":{\"ramGb\":64,\"gpu\":{\"name\":\"NVIDIA RTX 4090\"}},\"modelId\":\"qwen3.8-27b\",\"quantization\":\"Q4_K_M\",\"contextTokens\":<context>}",
+    "value": "estimated.vramRequiredGb", "note": "the version is the newest commit of its repository on that day; it has no setting for an 8-bit cache"
+  },
+  {
+    "id": "llmfit", "name": "llmfit", "version": "v1.1.28", "url": "https://github.com/AlexsJones/llmfit", "given": "name",
+    "command": "llmfit plan <original model> --context <context> --quant Q4_K_M --kv-quant fp16 --json",
+    "value": "minimum.vram_gb", "note": "q8_0 for the 8-bit cache",
+    "sha256": "5ce71afbbfba06007a5186f7e069ee6633349b2b5095c48f6cdce2a5033ae1d0"
+  },
+  {
+    "id": "whichllm", "name": "whichllm", "version": "0.6.12", "url": "https://github.com/Andyyyy64/whichllm", "given": "name", "cache": 16,
+    "command": "whichllm plan <original model> -c <context> -q Q4_K_M --json",
+    "value": "vram_by_quant.Q4_K_M.vram_bytes", "note": "it has no setting for an 8-bit cache"
+  },
+  {
+    "id": "fitllm-name", "name": "FitLLM, with the model's name", "version": "2.26.0", "url": "https://github.com/click6067-ship-it/fitllm-engine", "given": "name",
+    "command": "npx fitllm \"Qwen 3.8 27B\" --gpu \"RTX 4090\" --env linux-headless --ctx <context> --json",
+    "value": "usedGB", "note": "--kv 8 for the 8-bit cache"
+  }
+]

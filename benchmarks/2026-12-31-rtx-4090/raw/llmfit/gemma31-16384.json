@@ -1,0 +1,136 @@
+{
+  "estimate_notice": "Estimate-based output using current llmfit fit/speed heuristics; not an exact benchmark.",
+  "model_name": "google/gemma-4-31B-it",
+  "provider": "Google",
+  "context": 16384,
+  "quantization": "Q4_K_M",
+  "disk_size_gb": 18.138391548079998,
+  "kv_quant": "fp16",
+  "target_tps": null,
+  "minimum": {
+    "vram_gb": 32.3926935159415,
+    "ram_gb": 8.0,
+    "cpu_cores": 4
+  },
+  "recommended": {
+    "vram_gb": 38.8712322191298,
+    "ram_gb": 12.0,
+    "cpu_cores": 8
+  },
+  "run_paths": [
+    {
+      "path": "gpu",
+      "feasible": true,
+      "minimum": {
+        "vram_gb": 32.3926935159415,
+        "ram_gb": 8.0,
+        "cpu_cores": 4
+      },
+      "recommended": {
+        "vram_gb": 38.8712322191298,
+        "ram_gb": 12.0,
+        "cpu_cores": 8
+      },
+      "estimated_tps": 3.677283061356142,
+      "fit_level": "TooTight",
+      "notes": [
+        "Estimated from quant/context memory and fit headroom thresholds"
+      ]
+    },
+    {
+      "path": "cpu_offload",
+      "feasible": false,
+      "minimum": null,
+      "recommended": null,
+      "estimated_tps": null,
+      "fit_level": null,
+      "notes": [
+        "CPU offload is skipped on unified-memory systems"
+      ]
+    },
+    {
+      "path": "cpu_only",
+      "feasible": true,
+      "minimum": {
+        "vram_gb": null,
+        "ram_gb": 32.3926935159415,
+        "cpu_cores": 4
+      },
+      "recommended": {
+        "vram_gb": null,
+        "ram_gb": 38.8712322191298,
+        "cpu_cores": 8
+      },
+      "estimated_tps": 0.7722294428847899,
+      "fit_level": "TooTight",
+      "notes": [
+        "CPU-only fit is always capped at Marginal in current heuristics"
+      ]
+    }
+  ],
+  "current": {
+    "fit_level": "TooTight",
+    "run_mode": "Gpu",
+    "estimated_tps": 3.677283061356142
+  },
+  "upgrade_deltas": [
+    {
+      "resource": "vram_gb",
+      "add_gb": 22.709640947422564,
+      "add_cores": null,
+      "target_fit": "Good",
+      "path": "gpu",
+      "description": "+22.7 GB VRAM -> Good"
+    },
+    {
+      "resource": "vram_gb",
+      "add_gb": 38.58841227876644,
+      "add_cores": null,
+      "target_fit": "Perfect",
+      "path": "gpu",
+      "description": "+38.6 GB VRAM -> Perfect"
+    }
+  ],
+  "kv_alternatives": [
+    {
+      "kv_quant": "fp16",
+      "memory_required_gb": 32.3926935159415,
+      "kv_cache_gb": 15.0,
+      "savings_fraction": 0.0,
+      "note": null,
+      "supported": true
+    },
+    {
+      "kv_quant": "fp8",
+      "memory_required_gb": 24.8926935159415,
+      "kv_cache_gb": 7.5,
+      "savings_fraction": 0.5,
+      "note": "vLLM and llama.cpp builds with fp8 KV support",
+      "supported": true
+    },
+    {
+      "kv_quant": "q8_0",
+      "memory_required_gb": 25.3614435159415,
+      "kv_cache_gb": 7.96875,
+      "savings_fraction": 0.46875,
+      "note": "llama.cpp --cache-type-k q8_0 --cache-type-v q8_0",
+      "supported": true
+    },
+    {
+      "kv_quant": "q4_0",
+      "memory_required_gb": 21.6114435159415,
+      "kv_cache_gb": 4.21875,
+      "savings_fraction": 0.71875,
+      "note": "llama.cpp --cache-type-k q4_0 --cache-type-v q4_0 (quality drop)",
+      "supported": true
+    },
+    {
+      "kv_quant": "tq",
+      "memory_required_gb": 19.9426935159415,
+      "kv_cache_gb": 2.5500000000000003,
+      "savings_fraction": 0.83,
+      "note": "Experimental: not in upstream vLLM, see 0xSero/turboquant; requires vLLM + CUDA",
+      "supported": false
+    }
+  ]
+}

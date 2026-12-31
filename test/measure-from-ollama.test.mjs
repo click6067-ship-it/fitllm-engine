@@ -27,8 +27,9 @@ const psEntry = (over = {}) => ({
   ...over,
 });
 
-const stubFetch = (ps, version = '0.12.3') => async (url) => {
+const stubFetch = (ps, version = '0.12.3', tags = null) => async (url) => {
   if (url.endsWith('/api/ps')) return { ok: true, json: async () => ps };
+  if (url.endsWith('/api/tags')) return tags ? { ok: true, json: async () => ({ models: tags }) } : { ok: false, json: async () => ({}) };
   if (url.endsWith('/api/version')) return version === null
     ? { ok: false, json: async () => ({}) }
     : { ok: true, json: async () => ({ version }) };
@@ -238,8 +239,8 @@ test('a report names the precision and context that were really loaded', async (
 
 test('the prediction beside a measurement is for the file Ollama loaded', async () => {
   // glm-4.7-flash: Ollama의 파일은 이름으로 물을 때 세는 파일보다 0.7 GiB 크다 — 남의 파일 크기와 견주면 원장이 틀린다
-  const run = async (name, level) => (await buildRuntimeMeasurements({
-    fetchImpl: stubFetch({ models: [psEntry({ name, model: name, size: 18 * GiB, size_vram: 18 * GiB, details: { quantization_level: level } })] }), env: {}, device: device(),
+  const run = async (name, level, over = {}) => (await buildRuntimeMeasurements({
+    fetchImpl: stubFetch({ models: [psEntry({ name, model: name, size: 18 * GiB, size_vram: 18 * GiB, details: { quantization_level: level } })] }, '0.12.3', over.tags), env: {}, device: over.device ?? device(),
   })).candidates[0].report.candidate;
   for (const [name, level, catalog] of [['glm-4.7-flash:latest', 'Q4_K_M', 'GLM-4.7-Flash'], ['gpt-oss:20b', 'MXFP4', 'gpt-oss-20b']]) {
     const { model, label } = ollamaFile(LOCAL_MODELS.find((m) => m.name === catalog));
@@ -250,6 +251,11 @@ test('the prediction beside a measurement is for the file Ollama loaded', async 
   // Hugging Face에서 받은 파일은 Ollama의 파일이 아니다
   const [hub, library] = [await run('hf.co/unsloth/GLM-4.7-Flash-GGUF:Q4_K_M', 'Q4_K_M'), await run('glm-4.7-flash:latest', 'Q4_K_M')];
   assert.ok(library.predictedGB - hub.predictedGB > 0.5, `${library.predictedGB} ${hub.predictedGB}`);
+  // 설치된 파일의 크기를 알면 그 파일이다. 두 이름이 가리키는 파일은 같은 96,031,829,760바이트인데 116.6과 67.1이라고 했다
+  const big = gpuDevice(GPUS.find((g) => g.name === 'RTX PRO 6000 Blackwell'));
+  const installed = [['laguna-s-2.1:latest', 'Q8_0'], ['hf.co/poolside/Laguna-S-2.1-GGUF:Q4_K_M', 'Q4_K_M']];
+  const tags = installed.map(([model, quantization_level]) => ({ model, size: 96_031_829_760 + 1500, details: { format: 'gguf', quantization_level } }));
+  for (const [name, level] of installed) assert.equal((await run(name, level, { tags, device: big })).predictedGB.toFixed(2), '89.58', name);
 });
 
 test('the context comes from the runtime, never from a guess', async () => {

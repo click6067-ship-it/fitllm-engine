@@ -1,0 +1,115 @@
+{
+  "model": {
+    "id": "google/gemma-4-31B-it",
+    "parameter_count": 31273088876,
+    "architecture": "gemma",
+    "context_length": null,
+    "license": "apache-2.0"
+  },
+  "target_quant": "Q4_K_M",
+  "context_length": 8192,
+  "vram_by_quant": {
+    "Q2_K": {
+      "vram_bytes": 15001915878,
+      "quality_loss": 0.25
+    },
+    "Q3_K_M": {
+      "vram_bytes": 18129224766,
+      "quality_loss": 0.08
+    },
+    "Q4_K_M": {
+      "vram_bytes": 21881995431,
+      "quality_loss": 0.05
+    },
+    "Q5_K_M": {
+      "vram_bytes": 25009304318,
+      "quality_loss": 0.03
+    },
+    "Q6_K": {
+      "vram_bytes": 28136613206,
+      "quality_loss": 0.02
+    },
+    "Q8_0": {
+      "vram_bytes": 35720337258,
+      "quality_loss": 0.01
+    },
+    "F16": {
+      "vram_bytes": 65038858080,
+      "quality_loss": 0.0
+    }
+  },
+  "gpu_compatibility": [
+    {
+      "name": "RTX 4060",
+      "vram_gb": 8,
+      "fit_type": "too_small",
+      "estimated_tok_per_sec": null
+    },
+    {
+      "name": "RTX 3060",
+      "vram_gb": 12,
+      "fit_type": "partial_offload",
+      "estimated_tok_per_sec": 7.9
+    },
+    {
+      "name": "RTX 4070",
+      "vram_gb": 12,
+      "fit_type": "partial_offload",
+      "estimated_tok_per_sec": 10.9
+    },
+    {
+      "name": "RTX 4080",
+      "vram_gb": 16,
+      "fit_type": "partial_offload",
+      "estimated_tok_per_sec": 15.4
+    },
+    {
+      "name": "RTX 4090",
+      "vram_gb": 24,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 44.6
+    },
+    {
+      "name": "RX 7900 XTX",
+      "vram_gb": 24,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 42.7
+    },
+    {
+      "name": "RTX 5090",
+      "vram_gb": 32,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 73.1
+    },
+    {
+      "name": "A100 40GB",
+      "vram_gb": 40,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 48.2
+    },
+    {
+      "name": "L40S",
+      "vram_gb": 48,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 38.8
+    },
+    {
+      "name": "A100 80GB",
+      "vram_gb": 80,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 48.2
+    },
+    {
+      "name": "H100",
+      "vram_gb": 80,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 48.2
+    },
+    {
+      "name": "H200",
+      "vram_gb": 141,
+      "fit_type": "full_gpu",
+      "estimated_tok_per_sec": 48.2
+    }
+  ]
+}

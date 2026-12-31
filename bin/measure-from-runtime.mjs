@@ -11,11 +11,11 @@
 //
 // 제출은 사람이 한다. 이 명령은 이슈를 열지 않고 네트워크로 아무것도 보내지 않는다.
 // 제보는 주장이고, 검증 없이 census 에 들어가면 그 오류는 우리 책임이 된다.
-import { listRunningOllama } from './scan-providers.mjs';
-import { resolveInstalled, detectDevice, tierName } from './scan.mjs';
+import { listOllama, listRunningOllama } from './scan-providers.mjs';
+import { countInstalled, resolveInstalled, detectDevice, noVerdict, tierName } from './scan.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { readMacFlag } from './mac-flag.mjs';
-import { GPU_QUANTS, simulate, fmtGB, gpuDevice, combineGpus, ollamaFile, resolveGpuByName } from '../engine.js';
+import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName } from '../engine.js';
 
 const BYTES_PER_GIB = 1073741824;
 
@@ -59,6 +59,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
     return { ok: false, note: 'could not read the Ollama version; nothing submitted', candidates: [], skipped: [] };
   }
   const device = deps.device !== undefined ? deps.device : detectDevice(deps);
+  const installed = new Map((await listOllama(deps)).models.map((m) => [m.id, m])); // 올라간 파일의 크기 — 예측도 그 파일로 한다
   const candidates = [];
   const skipped = [];
 
@@ -77,11 +78,11 @@ export async function buildRuntimeMeasurements(deps = {}) {
       skipped.push({ id: entry.id, reason: 'hardware not detected, so the report would not identify the machine' });
       continue;
     }
-    const quant = tierName(entry.quant ?? '');
-    const own = quant && !entry.id.includes('/') ? ollamaFile(resolution.model, quant) : null; // Ollama가 올린 파일이면 그 파일의 크기로 예측한다
-    const tier = GPU_QUANTS.find((q) => q.tier === (own?.tier ?? quant));
-    if (!tier) {
-      skipped.push({ id: entry.id, reason: `loaded as ${entry.quant || 'an unknown quantization'}, which this engine has no size for` });
+    const file = { ...installed.get(entry.id), id: entry.id };
+    let counted;
+    try { counted = countInstalled(resolution.model, file, tierName(entry.quant ?? ''), device, { ollama: true }); } catch { counted = null; } // 표의 크기를 모르는 파일
+    if (!counted) {
+      skipped.push({ id: entry.id, reason: `no prediction to compare against: ${noVerdict(file, entry.quant)}` });
       continue;
     }
     const ctx = entry.ctx ?? deps.ctx; // 실제로 올라간 문맥이 --ctx를 이긴다. 둘 다 없으면 지어내지 않는다 — 예측이 다른 문맥의 것이 된다
@@ -91,7 +92,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
     }
     const measuredGiB = entry.residentBytes / BYTES_PER_GIB;
     let sim;
-    try { sim = simulate(own?.model ?? resolution.model, device, ctx, { weightBpw: tier.bpw, kvBits: 16 }); } catch {
+    try { sim = simulate(counted.model, device, ctx, { weightBpw: counted.weightBpw, kvBits: 16 }); } catch {
       skipped.push({ id: entry.id, reason: 'engine could not produce a prediction for this configuration' });
       continue;
     }
@@ -99,7 +100,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
       const report = buildMeasurementReport({
         model: resolution.model.name,
         hardware: device.type === 'gpu' ? device.gpu.name : `${device.chip ? `${device.chip} ` : ''}Mac ${device.memoryGB}GB unified`,
-        quant: own?.label ?? tier.tier,
+        quant: counted.quant,
         ctx,
         kvBits: 16,
         measured: Number(measuredGiB.toFixed(3)),

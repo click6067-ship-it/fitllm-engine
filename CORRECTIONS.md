@@ -6,7 +6,8 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 - **DeepSeek-V4 models on a Mac still use a flat allowance for long prompts.** We have not measured what MLX needs for their compressed cache, so answers at a long context may be too low.
 - **Several graphics cards still use the old percentages** (12% of the weights, 15% of the KV cache). They are probably too high there as well, but the public logs for such rigs vary too much to calibrate on yet.
-- **The image encoder of vision models is not counted.** With `-hf`, llama.cpp also downloads a model's `mmproj` file and puts it on the card: 1.1 GiB for Gemma 4 31B and 0.9 GiB for Qwen3.6-27B and Qwen3.8-27B at 16-bit, plus its own buffer. If you do not send images, add `--no-mmproj`.
+- **Ask by model name and the image encoder of a vision model is not counted.** The answer says so and gives its size: 1.1 GiB for Gemma 4 31B, 0.9 GiB for Qwen3.6-27B and Qwen3.8-27B. llama.cpp loads it with `-hf` unless you add `--no-mmproj`, and Ollama always loads it. Paste the command and it is counted, without its work buffer (0.24 GiB in the one log we have). For Ollama the draft model counts too, without the cache it keeps for itself.
+- **A draft layer that an ordinary run leaves out is counted.** Some public files hold one more layer, for speculative decoding. llama.cpp loads it only when you ask for that, so our answers for these files are too high: by 0.4 to 1.5 GiB for Qwen 3.6 35B-A3B and Qwen4-35B-A3B from Q5_K_M to 16-bit, by 7 to 18 GiB for GLM-5.2 and GLM-5.3.
 - **A model name stands for one file, and yours may be another.** Files with the same tier name differ between publishers (Qwen 3.8 27B Q4_K_M: 15.4 to 18.1 GiB). We count the one people download most and name it in the answer; paste the link of yours to count its real size. The download counts are from 2026-12-31 and are not renewed automatically.
 - **The 2.0 GiB kept for Windows with a display is an estimate**, not a measurement.
 
@@ -30,7 +31,7 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 ### Graphics cards: we counted a different file than the one most people download
 
-**What was wrong.** Files with the same tier name differ between publishers, and for each model and tier we counted the largest one. Most people use a smaller one. We also counted the token table (0.1 to 1.1 GiB at Q4_K_M) on the card, although llama.cpp always keeps it in system RAM. And our list of files had holes: names that start with `UD-`, which is how Unsloth names most of its mixture-of-experts files, Ollama's own files, and publishers we had not looked at.
+**What was wrong.** Files with the same tier name differ between publishers, and for each model and tier we counted the largest one. Most people use a smaller one. We also counted the token table (0.1 to 1.3 GiB in the Q4_K_M files) on the card, although llama.cpp always keeps it in system RAM. And our list of files had holes: names that start with `UD-`, which is how Unsloth names most of its mixture-of-experts files, Ollama's own files, and publishers we had not looked at.
 
 **What it did.**
 

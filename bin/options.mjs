@@ -28,7 +28,8 @@ export function readOptions(args) {
     } else if (value !== undefined) throw new Error(`${name} takes no value`);
     given.set(name, value);
   }
-  const alone = ['--help', '--version', '--list'].find((name) => given.has(name) && given.size > 1);
+  const others = given.size > 1 || end >= 0 || words.length > (given.has('--help') && /^(?:scan|measure)$/.test(words[0]) ? 1 : 0); // scan --help는 도움말이다
+  const alone = ['--help', '--version', '--list'].find((name) => given.has(name) && others);
   if (alone) throw new Error(`${alone} stands alone, so nothing was calculated`);
   const devices = ['--gpu', '--mac', '--detect'].filter((name) => given.has(name));
   if (devices.length > 1) throw new Error(`${devices.join(' and ')} name different hardware — keep one of them`);
