@@ -135,15 +135,16 @@ test('카드 전체: llama.cpp가 스스로 계산한 72개 배치보다 작게 
   }
 });
 
-test('실행: 전문가를 RAM에 두고 실제로 끝까지 돈 51건을 "안 돌아감"이라고 하지 않는다', () => {
+test('실행: 전문가를 RAM에 두고 실제로 끝까지 돈 51건을 "안 돌아감"이라고 하지 않는다 (RAM 크기는 보고에 없어 64 GB로 묻는다)', () => {
   assert.equal(runs.length, 51);
+  let onCard = 0;
   for (const [gpu, name, tier, ctx] of runs) {
     const device = card(gpu);
     const q = { weightBpw: bpwOf(tier), kvBits: 16 };
     const s = simulateOffload(byName(name), device, ctx, q, { systemRamGB: 64 });
-    if (s === null) assert.notEqual(simulate(byName(name), device, ctx, q).verdict, 'no', `${gpu} ${name} ${ctx}`);
-    else assert.equal(s.verdict, 'yes', `${gpu} ${name} ${ctx}: ${JSON.stringify(s)}`);
+    if (s === null) { assert.notEqual(simulate(byName(name), device, ctx, q).verdict, 'no', `${gpu} ${name} ${ctx}`); onCard++; } else assert.equal(s.verdict, 'yes', `${gpu} ${name} ${ctx}: ${JSON.stringify(s)}`);
   }
+  assert.equal(onCard, 3); // 카드만으로 들어가는 것 — README가 나눠 적는다
 });
 
 test('llama.cpp 저자의 gpt-oss 안내와 어긋나지 않는다', () => {

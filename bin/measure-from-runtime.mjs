@@ -14,10 +14,10 @@
 import { listRunningOllama } from './scan-providers.mjs';
 import { resolveInstalled, detectDevice, tierOf } from './scan.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
-import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName, appleDevice } from '../engine.js';
+import { readMacFlag } from './mac-flag.mjs';
+import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName } from '../engine.js';
 
 const BYTES_PER_GIB = 1073741824;
-const DEFAULT_CTX = 8192;
 
 // size_vram 은 **상주량**이지 생성 중 최대가 아니다. 우리 판정은 system_total_peak 계열이라
 // 이 실측은 그 일부만 검증한다. 후보에 그 사실을 같이 싣지 않으면, 읽는 사람이 전체 검증으로
@@ -31,11 +31,7 @@ export const PARTIAL_VERIFICATION_NOTE =
 // 쓰는 경우가 많다. 기존 measure 경로가 이미 --gpu/--mac 을 받으므로 같은 표기를 허용한다.
 // 사용자가 스스로 밝힌 기기는 추측이 아니라 진술이고, 보고서에 그대로 기록된다.
 export function deviceFromFlags({ gpu, mac, count } = {}) {
-  if (mac != null && mac !== '') {
-    const ram = Number(mac);
-    if (!Number.isFinite(ram) || ram <= 0) throw new Error(`--mac must be a positive number of GB, got: ${mac}`);
-    return appleDevice(ram);
-  }
+  if (mac != null && mac !== '') return readMacFlag(String(mac));
   if (gpu != null && gpu !== '') {
     const resolved = resolveGpuByName(String(gpu));
     if (!resolved || resolved.status !== 'resolved') {
@@ -86,7 +82,11 @@ export async function buildRuntimeMeasurements(deps = {}) {
       skipped.push({ id: entry.id, reason: `loaded as ${entry.quant || 'an unknown quantization'}, which this engine has no size for` });
       continue;
     }
-    const ctx = Number.isFinite(deps.ctx) ? deps.ctx : entry.ctx ?? DEFAULT_CTX;
+    const ctx = entry.ctx ?? deps.ctx; // 실제로 올라간 문맥이 --ctx를 이긴다. 둘 다 없으면 지어내지 않는다 — 예측이 다른 문맥의 것이 된다
+    if (!Number.isInteger(ctx)) {
+      skipped.push({ id: entry.id, reason: 'this Ollama version does not report the context it loaded; add --ctx <tokens> with the value you set' });
+      continue;
+    }
     const measuredGiB = entry.residentBytes / BYTES_PER_GIB;
     let sim;
     try { sim = simulate(resolution.model, device, ctx, { weightBpw: tier.bpw, kvBits: 16 }); } catch {

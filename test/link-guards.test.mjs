@@ -1,0 +1,274 @@
+// 붙여넣은 링크·명령·이름이 다른 모델이나 다른 파일의 답으로 바뀌지 않는다 — 2.26.0 출시 전 교차 검토가 재현한 것들.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  GPUS, LOCAL_MODELS, fileLayers, ggufStructure, gpuDevice, hfBuildFor, hfBuilds, modelArgument, modelFromHfRepo, parseHfRef, readModelInput, resolveGpuByName, resolveLocalModel, simulate,
+  structuralAssumptions,
+} from '../engine.js';
+import { fetchFileFacts, fetchHfModel } from '../bin/hf-model.mjs';
+import { ggufHead } from './fixtures/gguf-head.mjs';
+
+const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
+const { repos } = read('hf-repo-listings-2026-12-31.json');
+const { files: described } = read('gguf-self-description-2026-12-31.json');
+const GIB = 1024 ** 3;
+const card = (name, env) => gpuDevice(GPUS.find((g) => g.name === name), env);
+const row = (name) => LOCAL_MODELS.find((m) => m.name === name);
+const code = (want) => (error) => error.code === want;
+const valuesOf = ({ block_count, nextn_predict_layers, embedding_length, context_length, ...rest }) => ({
+  block_count, ...(nextn_predict_layers && { nextn_predict_layers }), embedding_length, context_length,
+  ...(rest['attention.kv_source_layers'] && { 'attention.kv_source_layers': rest['attention.kv_source_layers'] }),
+});
+const headOf = (model) => { const d = described.find((x) => x.model === model); return ggufHead({ arch: d.arch, values: valuesOf(d) }); };
+
+// 고정한 목록과 머리글만 답하는 가짜 HF. heads: { 저장소: 머리글 } — 없으면 503(파일 서버만 막힌 망)
+const fakeHf = ({ extra = {}, heads = {}, index = {} } = {}) => {
+  const seen = [];
+  const all = { ...repos, ...extra };
+  return { seen, fetchImpl: async (url, { headers } = {}) => {
+    const path = decodeURIComponent(new URL(url).pathname);
+    seen.push(path);
+    const [, id, revision] = path.match(/^\/api\/models\/([^/]+\/[^/]+)(?:\/revision\/(.+))?$/) || [];
+    if (id) return all[id] && (!revision || revision === all[id].sha) ? Response.json(all[id]) : Response.json({}, { status: revision ? 404 : 401 });
+    const [, repo, sha, file] = path.match(/^\/([^/]+\/[^/]+)\/resolve\/([a-f0-9]{40})\/(.+)$/) || [];
+    if (!all[repo] || all[repo].sha !== sha) return new Response('', { status: 404 });
+    if (file === 'config.json' && all[repo].config) return Response.json(all[repo].config);
+    if (file === 'model.safetensors.index.json' && index[repo]) return Response.json(index[repo]);
+    if (!/\.gguf$/.test(file)) return new Response('', { status: 404 });
+    if (!heads[repo]) return new Response('', { status: 503 });
+    const { head, size } = typeof heads[repo] === 'function' ? heads[repo](file) : heads[repo];
+    const [from, to] = /^bytes=(\d+)-(\d+)$/.exec(headers.Range).slice(1).map(Number);
+    return new Response(head.slice(from, to + 1), { status: 206, headers: { 'content-range': `bytes ${from}-${Math.min(to, size - 1)}/${size}` } });
+  } };
+};
+const load = async (input, hf, opts) => modelFromHfRepo(await fetchHfModel(input, { ...opts, fetchImpl: hf.fetchImpl }));
+
+test("the official FP8 and INT4 repositories answer with their own size, not the original's default file", async () => {
+  for (const [id, base, tier, bytes, gpu] of [
+    ['zai-org/GLM-5.4-FP8', 'GLM-5.4', 'FP8', 756_945_709_348, 'H200 141GB'], ['tencent/Hy4.1-flash-INT4', 'Hy4.1-flash', 'INT4', 215_391_813_524, 'H200 141GB'],
+  ]) {
+    assert.notEqual(resolveLocalModel(id).status, 'resolved', id); // 목록의 별칭이 파일 조회보다 먼저 답하지 않는다
+    const model = await load(`https://huggingface.co/${id}`, fakeHf());
+    assert.deepEqual([model.builds.kind, model.builds.baseId, model.layerCount, Object.entries(model.builds.files).map(([t, f]) => [t, f.bytes])],
+      ['safetensors', row(base).aliases[0], row(base).layerCount, [[tier, bytes]]], id);
+    const { weightBpw } = hfBuildFor(model, null, card(gpu));
+    assert.ok(Math.abs(simulate(model, card(gpu), 8192, { weightBpw, kvBits: 16 }).param - bytes / GIB) < 1e-6, id);
+    assert.throws(() => hfBuildFor(model, null, 64), code('card_only'));
+  }
+  // 원본의 공식 주소와 16비트 판은 모델 자체다 — 네트워크 없이 목록에서 답한다
+  for (const id of ['zai-org/GLM-5.4', 'zai-org/GLM-5.4-BF16', 'tencent/Hy4.1-flash']) assert.equal(resolveLocalModel(id).status, 'resolved', id);
+  // 목록에 원본이 없는 조직의 양자화 출시본은 종전처럼 보통 모델로 읽는다
+  assert.equal(hfBuilds({ id: 'someone/New-30B-FP8', tags: [], siblings: [{ rfilename: 'model.safetensors', size: 30e9 }] }, { quantization_config: { quant_method: 'fp8' }, num_hidden_layers: 2, hidden_size: 2 }), null);
+});
+
+test('an earlier release with the same layers keeps its own name', async () => {
+  const id = 'tencent/Hy4-flash';
+  assert.notEqual(resolveLocalModel(id).status, 'resolved');
+  const model = await load(id, fakeHf());
+  assert.deepEqual([model.name, model.sourceId, model.layerCount, model.maxContext], ['Hy4-flash', id, row('Hy4.1-flash').layerCount, 1048576]);
+  const q = { weightBpw: 4.8944, kvBits: 16 };
+  assert.equal(simulate(model, card('H200 141GB'), 8192, q).used, simulate(row('Hy4.1-flash'), card('H200 141GB'), 8192, q).used);
+  // 그 출시본에서 만든 GGUF도 구조를 안다
+  const gguf = { sha: 'd'.repeat(40), tags: [`base_model:quantized:${id}`], siblings: [{ rfilename: 'Hy4-flash-Q4_K_M.gguf', size: 118e9 }] };
+  assert.equal((await load('x/Hy4-flash-GGUF', fakeHf({ extra: { 'x/Hy4-flash-GGUF': gguf } }))).layerCount, row('Hy4.1-flash').layerCount);
+});
+
+test('a pasted command: the model that runs, never its draft, tokenizer or adapter', () => {
+  const main = 'Qwen/Qwen3.8-27B';
+  const small = 'Qwen/Qwen3-0.6B';
+  for (const command of [
+    `llama-server --hf-repo-draft ${small} -hf ${main}`, `llama-server -hfd ${small} --hf-repo ${main}`, `llama-server --hf-repo-draft=${small} --hf-repo=${main}`,
+    `vllm serve --tokenizer ${small} ${main}`, `vllm serve --speculative-model ${small} --model ${main}`, `mlx_lm.server --draft-model ${small} --model ${main}`,
+    `vllm serve --enable-prefix-caching ${main}`, `llama-cli -hf ${main} --lora ${small}`, `mlx_lm.generate --adapter-path ${small} --model=${main}`,
+  ]) assert.equal(parseHfRef(command)?.id, main, command);
+  assert.equal(parseHfRef(`llama-server --hf-repo-draft ${small}`), null); // 본체를 적지 않은 명령
+  // 파일을 따로 적은 명령은 그 파일의 단계다
+  const ref = parseHfRef('llama-server --hf-repo unsloth/Qwen3.8-27B-GGUF --hf-file Qwen3.8-27B-UD-Q6_K_XL.gguf');
+  assert.deepEqual([ref.id, ref.tier, ref.file], ['unsloth/Qwen3.8-27B-GGUF', 'UD-Q6_K_XL', 'Qwen3.8-27B-UD-Q6_K_XL.gguf']);
+  // 내려받은 파일을 여는 명령은 파일 이름으로 찾는다
+  assert.equal(modelArgument('llama-server -m ./models/Qwen3.8-27B-Q4_K_M.gguf -c 8192'), 'Qwen3.8-27B-Q4_K_M.gguf');
+  assert.deepEqual([readModelInput('llama-server -m /srv/Qwen3.8-27B-Q4_K_M.gguf').name, readModelInput('llama-server -m /srv/Qwen3.8-27B-Q4_K_M.gguf').tier], ['Qwen3.8-27B', 'Q4_K_M']);
+});
+
+test('a link to a helper file or to another revision is not answered with the main files', async () => {
+  const G = 'unsloth/Qwen3.8-27B-GGUF';
+  for (const url of ['thinkingmachines/Inkling-2-Mini/blob/main/mtp.safetensors', 'google/gemma-4-31B-it/resolve/main/assistant/model.safetensors', 'x/y/blob/main/adapter_model.safetensors']) {
+    const input = readModelInput(`https://huggingface.co/${url}`);
+    assert.notEqual(resolveLocalModel(input.name).status, 'resolved', url);
+    await assert.rejects(fetchHfModel(`https://huggingface.co/${url}`, fakeHf()), code('not_main_file'), url);
+  }
+  assert.equal(resolveLocalModel(readModelInput('https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/model-00001-of-00012.safetensors').name).status, 'resolved'); // 본체의 조각
+  // 커밋을 적은 링크는 그 커밋의 파일로 답한다
+  const sha = repos[G].sha;
+  const hf = fakeHf({ heads: { [G]: headOf('Qwen 3.8 27B') } });
+  assert.equal(parseHfRef(`https://huggingface.co/${G}/tree/${sha}`).revision, sha);
+  await load(`https://huggingface.co/${G}/blob/${sha}/Qwen3.8-27B-UD-Q4_K_M.gguf`, hf);
+  assert.equal(hf.seen[0], `/api/models/${G}/revision/${sha}`);
+  await assert.rejects(fetchHfModel(`https://huggingface.co/${G}/blob/${'0'.repeat(40)}/Qwen3.8-27B-UD-Q4_K_M.gguf`, fakeHf()), /not found/);
+  assert.equal(parseHfRef(`https://huggingface.co/${G}/tree/refs%2Fpr%2F3`).revision, 'refs/pr/3');
+  assert.equal('revision' in parseHfRef(`https://huggingface.co/${G}/tree/main`), false);
+  // 단계 이름의 폴더를 연 링크는 그 단계다
+  assert.equal(parseHfRef('https://huggingface.co/unsloth/GLM-5.2-GGUF/tree/main/UD-Q2_K_XL').tier, 'UD-Q2_K_XL');
+});
+
+test('a repository that lacks some of its files is refused, not counted smaller', async () => {
+  const id = 'Qwen/Qwen3.8-27B-FP8';
+  const names = repos[id].siblings.filter((s) => s.rfilename.endsWith('.safetensors')).map((s) => s.rfilename);
+  const index = { [id]: { weight_map: Object.fromEntries(names.map((n, i) => [`t${i}`, n])) } };
+  const siblings = [...repos[id].siblings.filter((s) => s.rfilename !== 'model.safetensors.index.json'), { rfilename: 'model.safetensors.index.json', size: 90000 }];
+  const whole = await load(id, fakeHf({ index, extra: { [id]: { ...repos[id], siblings } } }));
+  assert.equal(whole.builds.files.FP8.bytes, repos[id].siblings.filter((s) => s.rfilename.endsWith('.safetensors')).reduce((a, s) => a + s.size, 0));
+  const missing = { ...repos[id], siblings: siblings.filter((s) => s.rfilename !== names[0]) };
+  await assert.rejects(fetchHfModel(id, fakeHf({ index, extra: { [id]: missing } })), code('incomplete'));
+  // 다른 폴더의 조각을 한 벌로 세지 않는다
+  const part = (rfilename, size) => ({ rfilename, size });
+  const of = (list) => hfBuilds({ id: 'x/Qwen3.8-27B-GGUF', tags: ['base_model:quantized:Qwen/Qwen3.8-27B'], siblings: list }, null).files;
+  assert.deepEqual(of([part('v1/Qwen3.8-27B-Q4_K_M-00001-of-00002.gguf', 8e9), part('v2/Qwen3.8-27B-Q4_K_M-00002-of-00002.gguf', 8e9)]), {});
+  assert.deepEqual(Object.values(of([1, 2].flatMap((v) => [1, 2].map((n) => part(`v${v}/Qwen3.8-27B-Q4_K_M-0000${n}-of-00002.gguf`, 8e9 + v))))).map((f) => [f.bytes, f.names.map((n) => n.slice(0, 2))]), [[2 * (8e9 + 2), ['v2', 'v2']]]);
+});
+
+test("every public file read describes the same layers as the catalog row it was made from", () => {
+  assert.ok(described.length >= 50);
+  for (const d of described) {
+    const m = row(d.model) || row('Hy4.1-flash'); // Hy4-flash = 같은 구조의 앞 출시본
+    const { head } = ggufHead({ arch: d.arch, values: valuesOf(d) });
+    const own = ggufStructure(head.subarray(0, 65536));
+    assert.deepEqual([own.arch, own.hidden, own.context], [d.arch, d.embedding_length, d.context_length], d.repo);
+    assert.ok(own.layers.includes(fileLayers(m)), `${d.repo} ${own.layers}`); // 초안 층(MTP)을 넣어 세는 파일과 빼고 세는 파일이 있다
+    assert.equal(own.hidden, m.hiddenSize ?? m.ggufFileSource.config.hidden_size, d.repo);
+    assert.ok(d.scalarsEnd < 16384, d.repo); // 앞 64 KiB면 넉넉하다
+  }
+  assert.equal(ggufStructure(new TextEncoder().encode('<!doctype html><title>Sign in</title>')), null);
+  // 긴 배열이 토크나이저보다 먼저 오는 파일(AngelSlim/Hy4-flash-GGUF: 낱말 번호표 483 KB)도 앞부분만으로 읽는다
+  const d = described.find((x) => x.model === 'Hy4-flash');
+  const { head } = ggufHead({ arch: d.arch, values: { ...valuesOf(d), token_map: Array(120832).fill(1) } });
+  assert.deepEqual(ggufStructure(head.subarray(0, 65536)), { arch: d.arch, layers: [42], hidden: 3072, context: 1048576, lacks: [], complete: false });
+  assert.equal(ggufStructure(head.subarray(0, 40)), null); // 구조 이름까지 못 읽었으면 못 읽은 것이다
+});
+
+test('values that a publisher moved behind the tokenizer, or left out, do not refuse a good file', async () => {
+  // ISTA-DASLab(내려받기 838만): 층 수를 고쳐 적어 토크나이저 뒤로 갔다 · Tiel-Coder(243만): 초안 층을 넣어 41층이라고 적고 몇 층이 초안인지는 뒤에 적었다
+  const id = 'unsloth/Qwen4-35B-A3B-GGUF';
+  const { block_count: _, ...rest } = valuesOf(described.find((x) => x.model === 'Qwen4-35B-A3B'));
+  const from = (values, tokens = 9000) => fakeHf({ heads: { [id]: ggufHead({ arch: 'qwen4exp', values, tokens }) } });
+  assert.equal((await load(id, from({ context_length: 1048576, embedding_length: 2048 }))).layerCount, 40);
+  assert.equal((await load(id, from({ ...rest, block_count: 41, nextn_predict_layers: undefined }))).layerCount, 40);
+  await assert.rejects(load(id, from({ context_length: 1048576, embedding_length: 4096 })), code('base_mismatch'));
+  await assert.rejects(load(id, from({ ...rest, block_count: 39 })), code('base_mismatch'));
+});
+
+test('a draft model kept in the same repository is not picked as the model', () => {
+  // peasantsmith/GLM-5.3-Flash-Maya-GGUF(내려받기 249만): 본체 옆에 DFlash2/ 폴더의 1.2B 초안이 Q4_K_M 이름으로 있다
+  const file = (rfilename, size) => ({ rfilename, size });
+  const { files } = hfBuilds({ id: 'peasantsmith/GLM-5.3-Flash-Maya-GGUF', tags: ['base_model:quantized:zai-org/GLM-5.3-Flash'], siblings: [
+    file('DFlash2/GLM-5.3-Flash-DFlash2-Q4_K_M.gguf', 1.1e9), file('GLM-5.3-Flash-Maya-Q3_K_M-00001-of-00002.gguf', 9e10), file('GLM-5.3-Flash-Maya-Q3_K_M-00002-of-00002.gguf', 6e10),
+  ] }, null);
+  assert.deepEqual(Object.keys(files), ['Q3_K_M']);
+});
+
+test("a wrong base_model label is caught by the file's own header", async () => {
+  const id = 'unsloth/Qwen3.8-27B-GGUF';
+  const heads = { [id]: headOf('Qwen 3.8 27B') };
+  const right = await load(id, fakeHf({ heads }));
+  assert.equal(right.layerCount, 64);
+  const premises = (m) => structuralAssumptions(m, card('RTX 4000 Ada')).map((p) => p.id);
+  assert.ok(!premises(right).includes('file-header-unread'));
+  const relabeled = { ...repos[id], tags: ['base_model:quantized:zai-org/GLM-4.7-Flash'] };
+  await assert.rejects(load(id, fakeHf({ heads, extra: { [id]: relabeled } })), code('base_mismatch'));
+  // 머리글을 못 읽으면 답은 하되, 맞춰 보지 못했다고 적는다
+  const blind = await load(id, fakeHf());
+  assert.ok(premises(blind).includes('file-header-unread'));
+  assert.equal(simulate(blind, card('RTX 4090'), 8192, { weightBpw: 4.8944, kvBits: 16 }).used, simulate(right, card('RTX 4090'), 8192, { weightBpw: 4.8944, kvBits: 16 }).used);
+});
+
+test("the file's own context limit is used", async () => {
+  const id = 'unsloth/Qwen3.8-27B-GGUF';
+  const d = described.find((x) => x.model === 'Qwen 3.8 27B');
+  const model = await load(id, fakeHf({ heads: { [id]: ggufHead({ arch: d.arch, values: { ...valuesOf(d), context_length: 32768 } }) } }));
+  assert.equal(model.maxContext, 32768);
+});
+
+test('files made for another program are refused: llama.cpp stops at a missing key, and a custom container has no layer list', async () => {
+  // Solstice-AI/DeepSeek-V4.1-Flash-GGUF: llama.cpp b13845 "array key not found in model: deepseek41.attention.kv_source_layers"
+  const id = 'Solstice-AI/DeepSeek-V4.1-Flash-GGUF';
+  const listing = { sha: 'e'.repeat(40), tags: ['base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1017'], siblings: [{ rfilename: 'DeepSeek-V4.1-Flash-Q4_K_M.gguf', size: 444_737_572_416 }] };
+  const [old, official] = ['Solstice-AI/', 'unsloth/'].map((who) => described.find((x) => x.arch === 'deepseek41' && x.repo.startsWith(who)));
+  const from = (d) => fakeHf({ extra: { [id]: listing }, heads: { [id]: ggufHead({ arch: d.arch, values: valuesOf(d), tokens: 60000 }) } }); // 토크나이저 뒤까지 읽어 봐야 없다고 말할 수 있다
+  await assert.rejects(load(id, from(old)), (error) => error.code === 'other_runtime' && /deepseek41\.attention\.kv_source_layers/.test(error.message));
+  assert.equal((await load(id, from(official))).layerCount, 40);
+  // Baekpica/GLM-5.4-VQ-GGUF: 자기 프로그램용 — 층 수도 폭도 llama.cpp의 자리에 없다
+  const vq = 'Baekpica/GLM-5.4-VQ-GGUF';
+  const custom = { sha: 'f'.repeat(40), tags: ['base_model:quantized:zai-org/GLM-5.4'], siblings: [{ rfilename: 'GLM-5.4-VQ-Q4_K_M.gguf', size: 440e9 }] };
+  await assert.rejects(load(vq, fakeHf({ extra: { [vq]: custom }, heads: { [vq]: ggufHead({ arch: 'glm54_vq', values: { version: 1 } }) } })), code('other_runtime'));
+});
+
+test('sizes read from the file: the lookup table, and the split between card and RAM; a failed read is said', async () => {
+  const id = 'unsloth/Qwen4-35B-A3B-GGUF';
+  const revision = repos[id].sha;
+  const tier = 'UD-Q4_K_XL';
+  const table = 11_520_258_048;
+  const total = repos[id].siblings.filter((s) => s.rfilename.includes(tier)).reduce((a, s) => a + s.size, 0);
+  const experts = 16e9;
+  const layer = experts / 40 / 3;
+  const second = ggufHead({ tensors: [['per_layer_token_embd.weight', [128, 160003584], 20, table], ['token_embd.weight', [2048, 248320], 8, 540344320], ['output.weight', [2048, 248320], 8, 540344320],
+    ...Array.from({ length: 40 }, (_, i) => ['up', 'gate', 'down'].map((n) => [`blk.${i}.ffn_${n}_exps.weight`, [512, 2048, 256], 12, layer])).flat(),
+    ...Array.from({ length: 40 }, (_, i) => [`blk.${i}.attn_q.weight`, [2048, 4096], 8, 8912896])] });
+  const first = headOf('Qwen4-35B-A3B');
+  const heads = { [id]: (file) => (/00002-of/.test(file) ? { ...second, size: total - first.size } : first) };
+  const facts = async (hf, want) => { const model = await load(id, hf); await fetchFileFacts(model, tier, card('RTX 4060'), { revision, fetchImpl: hf.fetchImpl, ...want }); return model; };
+  const model = await facts(fakeHf({ heads }), { split: true });
+  assert.equal(model.builds.files[tier].tableBytes, table);
+  const [others, , inRam] = model.builds.files[tier].ramSplit;
+  assert.ok(Math.abs(inRam - experts - 540344320) < 32 * 121 && others >= 540344320 + 40 * 8912896, JSON.stringify(model.builds.files[tier]));
+  const unread = (m, device, weightBpw) => (simulate(m, device, 8192, { weightBpw, kvBits: 16 }).structuralAssumptions || []).some((p) => p.id === 'table-size-unread');
+  assert.equal(unread(model, card('RTX 4060'), hfBuildFor(model, tier, card('RTX 4060')).weightBpw), false);
+  // 파일 서버가 막힌 망: 표준 이름의 단계는 목록에 있는 다른 배포자의 표 크기로 답하고 그렇게 적는다
+  const e2b = 'unsloth/gemma-4-E2B-it-GGUF';
+  const blind = fakeHf();
+  const small = await load(e2b, blind);
+  const { tier: q4, weightBpw } = hfBuildFor(small, null, card('RTX 4090'));
+  await fetchFileFacts(small, q4, card('RTX 4090'), { revision: repos[e2b].sha, fetchImpl: blind.fetchImpl });
+  assert.equal(unread(small, card('RTX 4090'), weightBpw), true);
+});
+
+test('laptop cards in other languages, unknown words, and names sold with more than one memory size', () => {
+  const name = (q) => { const r = resolveGpuByName(q); return r.status === 'resolved' ? r.canonicalName : r.status; };
+  for (const q of ['RTX 4090 노트북', 'RTX4090노트북', 'RTX 4090 랩탑', 'RTX 4090 랩톱', 'RTX 4090 ノートPC', 'RTX 4090 モバイル', 'RTX 4090 笔记本', 'RTX 4090 筆電', 'ноутбук RTX 4090']) assert.equal(name(q), 'RTX 4090 Laptop', q);
+  for (const q of ['지포스 RTX 4090', '엔비디아 지포스 RTX 4090 그래픽카드', 'RTX 4090 데스크탑', '라데온 RX 7900 XTX']) assert.match(name(q), /^(RTX 4090|RX 7900 XTX)$/, q);
+  for (const q of ['RTX 4090 중고', 'RTX 4090 개조', 'RTX 4090 移动工作站', 'RTX 4090 ®노트']) assert.notEqual(name(q), 'RTX 4090', q); // 모르는 말은 버리지 않는다
+  assert.equal(name('RTX™ 4090'), 'RTX 4090');
+  for (const [q, full] of [['RX 580', 'RX 580 8GB'], ['Tesla P100-PCIE', 'Tesla P100 16GB']]) {
+    assert.notEqual(resolveGpuByName(q).status, 'resolved', q); // 4GB · 12GB짜리도 같은 이름으로 팔렸다
+    assert.ok(resolveGpuByName(q).candidates.some((c) => c.name === full), q);
+    assert.equal(name(full), full);
+  }
+  assert.equal(name('Tesla P100-PCIE-16GB'), 'Tesla P100 16GB');
+});
+
+test('CLI: what the reviewers ran', () => {
+  const fixture = (name) => JSON.stringify(new URL(`./fixtures/${name}`, import.meta.url).pathname);
+  const stub = `data:text/javascript,${encodeURIComponent(`
+    import { readFileSync } from 'node:fs';
+    const { repos } = JSON.parse(readFileSync(${fixture('hf-repo-listings-2026-12-31.json')}, 'utf8'));
+    globalThis.fetch = async (url) => {
+      const path = decodeURIComponent(new URL(url).pathname);
+      if (path.startsWith('/api/models/')) { const repo = repos[path.slice(12)]; return new Response(JSON.stringify(repo || {}), { status: repo ? 200 : 404 }); }
+      const [, id, name] = path.match(/^\\/([^/]+\\/[^/]+)\\/resolve\\/[a-f0-9]{40}\\/(.+)$/) || [];
+      return name === 'config.json' && repos[id]?.config ? new Response(JSON.stringify(repos[id].config)) : new Response('', { status: 503 });
+    };`)}`;
+  const run = (...args) => spawnSync(process.execPath, ['--import', stub, new URL('../bin/fitllm.mjs', import.meta.url).pathname, ...args], { encoding: 'utf8' });
+  const fp8 = run('https://huggingface.co/zai-org/GLM-5.4-FP8', '--gpu', 'H200 141GB', '--count', '4');
+  assert.equal(fp8.status, 1, fp8.stderr);
+  assert.match(fp8.stdout, /WON'T FIT — GLM-5\.4-FP8 .*@ FP8/);
+  const helper = run('https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/mtp.safetensors', '--gpu', 'RTX 5090');
+  assert.deepEqual([helper.status, /mtp\.safetensors is not the model itself/.test(helper.stderr)], [2, true], helper.stderr);
+  const laptop = run('Gemma 4 26b A4B', '--gpu', 'RTX 4090 노트북');
+  assert.deepEqual([laptop.status, /RTX 4090 Laptop \(16GB\)/.test(laptop.stdout)], [1, true]);
+  assert.equal(run('Llama-3.1-8B-Instruct', '--gpu', 'RX 580').status, 2);
+  const blind = run('unsloth/gemma-4-E2B-it-GGUF', '--gpu', 'RTX 4090');
+  assert.equal(blind.status, 0, blind.stderr);
+  assert.match(blind.stdout, /premise \[table-size-unread\]/);
+  assert.match(blind.stdout, /premise \[file-header-unread\]/);
+});

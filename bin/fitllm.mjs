@@ -2,14 +2,15 @@
 // fitllm — "will it run?" in one line. Zero deps. MIT. https://fitllm.run
 import { canonicalReceiptSlug, receiptRepresentable } from './receipt-slug.mjs';
 import { detectHardware, deviceFromDetection } from './detect-hardware.mjs';
-import { fetchHfModel, fetchTableBytes } from './hf-model.mjs';
+import { fetchFileFacts, fetchHfModel } from './hf-model.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { buildExplanation } from './explain.mjs';
+import { readMacFlag } from './mac-flag.mjs';
 import { totalmem } from 'node:os';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
-  appleChipName, appleDevice, combineGpus, simulate, simulateOffload, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
-  resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, hostTableTensor,
+  appleDevice, combineGpus, simulate, simulateOffload, suggestFix, suggestFixGpu, formatTokens, fmtGB,
+  resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor,
 } from '../engine.js';
 
 // 종료 코드 1은 "안 돌아감"이라는 답이다. 프로그램이 스스로 죽을 때 Node가 내는 코드도 1이라, 답이 아니라는 뜻의 2로 바꾼다.
@@ -64,6 +65,15 @@ if (has('--list')) {
   process.exit(0);
 }
 
+// --ctx 지정 시 16 이상의 정수만 — 음수/0/비수치는 KV를 0으로 만들어 거짓 FITS와 파싱 불가 영수증을 낸다.
+// (v2 API는 하한 16으로 클램프; CLI는 스크립트 가드 용도라 조용한 보정 대신 명시 오류 exit 2)
+const ctxFlagRaw = flag('--ctx');
+if (ctxFlagRaw != null && (!/^\d+$/.test(String(ctxFlagRaw)) || parseInt(ctxFlagRaw, 10) < 16)) {
+  console.error(`--ctx must be an integer >= 16 (got "${ctxFlagRaw}")`);
+  process.exit(2);
+}
+const ctxRequested = ctxFlagRaw != null ? parseInt(ctxFlagRaw, 10) : 8192;
+
 const TOP = has('--top'); // --top 모드는 모델 인자 불필요 (전 카탈로그 스캔)
 const MEASURE = positional[0] === 'measure';
 
@@ -72,11 +82,10 @@ const MEASURE = positional[0] === 'measure';
 if (MEASURE && has('--from-ollama')) {
   const { buildRuntimeMeasurements, renderRuntimeMeasurements, deviceFromFlags } = await import('./measure-from-runtime.mjs');
   try {
-    const ctxFlag = Number(flag('--ctx'));
     // 자동감지가 안 되는 기기에서도 실측을 기여할 수 있게 기존 measure 와 같은 표기를 받는다.
     const override = deviceFromFlags({ gpu: flag('--gpu'), mac: flag('--mac'), count: flag('--count') });
     const result = await buildRuntimeMeasurements({
-      ctx: Number.isFinite(ctxFlag) ? ctxFlag : undefined,
+      ctx: ctxFlagRaw != null ? ctxRequested : undefined,
       ...(override ? { device: override } : {}),
     });
     console.log(has('--json') ? JSON.stringify(result, null, 2) : renderRuntimeMeasurements(result));
@@ -92,8 +101,7 @@ if (MEASURE && has('--from-ollama')) {
 if (positional[0] === 'scan') {
   const { buildScan, renderScan } = await import('./scan.mjs');
   try {
-    const ctxFlag = Number(flag('--ctx'));
-    const scan = await buildScan({ ctx: Number.isFinite(ctxFlag) ? ctxFlag : undefined });
+    const scan = await buildScan({ ctx: ctxRequested });
     console.log(has('--json') ? JSON.stringify(scan, null, 2) : renderScan(scan));
     process.exit(0); // 조회는 판정이 아니다 — fit 여부로 exit 코드를 흔들지 않는다.
   } catch (error) {
@@ -122,7 +130,7 @@ if (!TOP) {
   model = mr.status === 'resolved' ? mr.match : null;
   if (!model && asked.ref) {
     try {
-      const remote = await fetchHfModel(modelInput);
+      const remote = await fetchHfModel(modelInput, { want: flag('--quant') });
       model = modelFromHfRepo(remote);
       asked.tier = remote.tier;
       receiptCatalogModel = false;
@@ -181,16 +189,8 @@ if (gpuName) {
   receiptCards = list.reduce((s, g) => s + (g.count || 1), 0);
   hwLabel = `${device.gpu.name} (${device.memoryGB}GB${device.unifiedMemory ? ' unified memory' : list.length > 1 ? ' pooled' : ''})`;
 } else if (macRam) {
-  // '64' · '64GB' · 'M5 Pro 48' — 칩을 주면 긴 프롬프트에 드는 메모리를 그 칩으로 센다
-  const [, chipText, ramText] = /^\s*(?:(?:apple\s+)?(m\d+(?:\s+[a-z]+)?)\s+)?(\d+)\s*(?:gb)?\s*$/i.exec(macRam) || [];
-  const ram = Number(ramText);
-  if (!(ram >= 8)) { console.error(`--mac needs RAM in GB, with or without the chip (e.g. --mac 64 or --mac "M5 Pro 48")${ramText ? '' : ` (got "${macRam}")`}`); process.exit(2); }
-  const chip = chipText ? appleChipName(chipText) : null;
-  if (chipText && chip?.toLowerCase() !== chipText.toLowerCase().replace(/\s+/g, ' ')) {
-    console.error(`unknown Apple chip: "${chipText}" — one of: ${Object.keys(MACBOOK_RAM_GROUPS).join(', ')}`);
-    process.exit(2);
-  }
-  device = appleDevice(ram, { chip }); isGpu = false; hwLabel = `${chip ? `${chip} ` : ''}Mac ${ram}GB unified memory`;
+  try { device = readMacFlag(macRam); } catch (error) { console.error(error.message); process.exit(2); }
+  isGpu = false; hwLabel = `${device.chip ? `${device.chip} ` : ''}Mac ${device.memoryGB}GB unified memory`;
 } else if (has('--detect')) {
   try {
     detection = detectHardware({ catalog: GPUS });
@@ -236,14 +236,21 @@ function askedQuant(value) {
   process.exit(2);
 }
 
-// --ctx 지정 시 16 이상의 정수만 — 음수/0/비수치는 KV를 0으로 만들어 거짓 FITS와 파싱 불가 영수증을 낸다.
-// (v2 API는 하한 16으로 클램프; CLI는 스크립트 가드 용도라 조용한 보정 대신 명시 오류 exit 2)
-const ctxFlagRaw = flag('--ctx');
-if (ctxFlagRaw != null && (!/^\d+$/.test(String(ctxFlagRaw)) || parseInt(ctxFlagRaw, 10) < 16)) {
-  console.error(`--ctx must be an integer >= 16 (got "${ctxFlagRaw}")`);
-  process.exit(2);
+const EN = (ko, en) => en; // CLI output is English
+// 최대 문맥 — 여유를 남기는 값과, 빠듯해도 들어가는 값. 빠듯한 판정이면 앞의 값은 방금 답한 문맥보다 작다. 둘 다 1K가 안 되면 null.
+function contextReach({ verdict, maxContext, maxContextTight }, { brief = false } = {}) {
+  const [roomy, most] = [maxContext, maxContextTight].map((n) => formatTokens(n, EN));
+  if (maxContextTight < 1024) return null;
+  if (roomy === most) return `~${most}`;
+  if (maxContext < 1024 || (brief && verdict === 'tight')) return `~${most} at most`;
+  return brief ? `~${roomy}` : `~${roomy} with room to spare, ~${most.replace(' tokens', '')} at most`;
 }
-const ctxRequested = ctxFlagRaw != null ? parseInt(ctxFlagRaw, 10) : 8192;
+const offloadJson = (o) => ({
+  verdict: o.verdict, ...(o.reason ? { reason: o.reason } : {}), cpuMoe: o.cpuMoe, layersInRam: o.layers, expertLayers: o.expertLayers,
+  cardUsedGB: +o.cardUsedGB.toFixed(2), ramWeightsGB: +o.ramWeightsGB.toFixed(2), ramReserveGB: o.ramReserveGB, ramNeededGB: +o.ramNeededGB.toFixed(2), systemRamGB: o.systemRamGB,
+  ...(o.tableOnDiskGB ? { tableOnDiskGB: +o.tableOnDiskGB.toFixed(2) } : {}), // llama.cpp가 파일에서 바로 읽는 표 — RAM에 넣지 않은 몫
+  ...(o.upperBound ? { upperBound: true } : {}), // 이 파일의 층별 크기를 읽지 않은 답
+});
 
 // ── --top: "이 하드웨어에서 뭘 돌릴 수 있나" — 모델별 최고 quant 티어로 fit 스캔 ──
 if (TOP) {
@@ -258,41 +265,45 @@ if (TOP) {
   const fits = [];
   for (const m of LOCAL_MODELS) {
     if (!m.totalParams) continue;
-    for (const t of tiers) {
-      const c = Math.min(ctxReq, m.maxContext);
-      const s = simulate(m, device, c, { weightBpw: t.bpw, kvBits });
-      if (s.verdict !== 'no') {
-        fits.push({ m, t, s, ctx: c, maxCtx: calcMaxContext(m, device, { weightBpw: t.bpw, kvBits }) });
-        break; // 최고 티어에서 멈춤 — 이 모델의 대표
-      }
-    }
+    const c = Math.min(ctxReq, m.maxContext);
+    const quantOf = (t) => ({ weightBpw: t.bpw, kvBits });
+    // 최고 단계부터 보고 처음 맞는 것을 그 모델의 대표로 삼는다. 카드만으로 들어가는 단계가 있으면 그것이 먼저다 — RAM을 쓰면 더 느리다
+    const own = tiers.find((t) => simulate(m, device, c, quantOf(t)).verdict !== 'no');
+    const shared = !own && systemRamGB ? tiers.find((t) => simulateOffload(m, device, c, quantOf(t), { systemRamGB })?.verdict === 'yes') : null;
+    const t = own || shared;
+    if (t) fits.push({ m, t, s: simulate(m, device, c, quantOf(t)), offload: shared ? simulateOffload(m, device, c, quantOf(t), { systemRamGB }) : null });
   }
   fits.sort((a, b) => b.m.totalParams - a.m.totalParams); // 파라미터 수 내림차순 — 크기 순일 뿐 품질 순위 아님
   const top = Number.isFinite(n) ? fits.slice(0, n) : fits;
   if (has('--json')) {
     console.log(JSON.stringify({
-      hardware: hwLabel, ctx: ctxReq, kvBits, rankedBy: 'total parameter count (size only — not a quality ranking)',
-      fits: top.map(({ m, t, s, maxCtx }) => ({
+      hardware: hwLabel, ...(systemRamGB ? { systemRamGB } : {}), ctx: ctxReq, kvBits, rankedBy: 'total parameter count (size only — not a quality ranking)',
+      fits: top.map(({ m, t, s, offload }) => ({
         model: m.name, params_b: m.totalParams, quant: t.label, verdict: s.verdict,
-        usedGB: +s.used.toFixed(2), freeGB: +s.free.toFixed(2), maxContext: maxCtx,
+        usedGB: +s.used.toFixed(2), freeGB: +s.free.toFixed(2), maxContext: s.maxContext, maxContextTight: s.maxContextTight,
+        ...(offload ? { runsWithSystemRam: true, offload: offloadJson(offload) } : {}), // verdict는 카드만의 답이다
+        ...(s.kvBits === kvBits ? {} : { kvBits: s.kvBits }), // 그 모델의 캐시를 줄이지 못하면 16비트로 센다
         ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
       })),
       engine: 'fitllm-engine', detection, modelSource,
     }, null, 2));
   } else {
-    const EN = (ko, en) => en;
+    const where = `${hwLabel}${systemRamGB ? ` + ${systemRamGB} GB of RAM` : ''}`;
     if (!top.length) {
-      console.log(`✗ nothing in the built-in catalog fits ${hwLabel} at ${formatTokens(ctxReq, EN)} — try --kv 8 or a smaller --ctx`);
+      console.log(`✗ nothing in the built-in catalog fits ${where} at ${formatTokens(ctxReq, EN)} — try --kv 8 or a smaller --ctx`);
     } else {
-      console.log(`What fits ${hwLabel} @ ${formatTokens(ctxReq, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''} — best quant per model, largest first (size ≠ quality):`);
+      console.log(`What fits ${where} @ ${formatTokens(ctxReq, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''} — best quant per model, largest first (size ≠ quality):`);
       const W = Math.max(...top.map(({ m }) => m.name.length));
-      top.forEach(({ m, t, s, maxCtx }, i) => {
+      top.forEach(({ m, t, s, offload }, i) => {
         const mark = s.verdict === 'tight' ? '△' : '✓';
-        console.log(`  ${String(i + 1).padStart(2)}. ${m.name.padEnd(W)}  ${String(m.totalParams).padStart(6)}B  ${t.label.padEnd(6)}  ${mark} ${fmtGB(s.used)}/${s.memoryGB} GB${maxCtx >= 1024 ? `  max ctx ~${formatTokens(maxCtx, EN)}` : ''}`);
+        const memory = offload ? `${fmtGB(offload.cardUsedGB)}/${s.memoryGB} GB + ${fmtGB(offload.ramNeededGB)}/${systemRamGB} GB of RAM` : `${fmtGB(s.used)}/${s.memoryGB} GB`;
+        const reach = !offload && contextReach(s, { brief: true });
+        console.log(`  ${String(i + 1).padStart(2)}. ${m.name.padEnd(W)}  ${String(+m.totalParams.toFixed(1)).padStart(6)}B  ${t.label.padEnd(6)}  ${mark} ${memory}${reach ? `  max ctx ${reach}` : ''}`);
         for (const { id, statement } of s.structuralAssumptions || []) {
           console.log(`      premise [${id}]: ${statement}`);
         }
       });
+      if (top.some(({ offload }) => offload)) console.log('  "GB of RAM" rows keep part of the experts in system RAM (llama.cpp --n-cpu-moe; 10 GB counted for the system and other programs): slower than a model that fits on the card');
       console.log('  architecture inputs pinned to official configs; runtime/OS reserves are estimates — audit: github.com/click6067-ship-it/fitllm-engine');
     }
   }
@@ -307,9 +318,7 @@ if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로
   const want = rawQ || asked.tier;
   try {
     const tier = pickHfBuild(model.builds.files, want);
-    if (tier && hostTableTensor(model, device)) {
-      model.builds.files[tier].tableBytes = await fetchTableBytes(model, tier, { revision: modelSource.revision }) ?? undefined;
-    }
+    if (tier) await fetchFileFacts(model, tier, device, { revision: modelSource.revision, split: Boolean(systemRamGB) });
     const build = hfBuildFor(model, want, device);
     weightBpw = build.weightBpw; quantLabel = build.tier;
     modelSource.file = { tier: build.tier, bytes: build.bytes };
@@ -325,15 +334,16 @@ const macGguf = !isGpu && (model.builds ? model.builds.kind === 'gguf' : !/-bit$
 const ctx = Math.min(ctxRequested, model.maxContext);
 
 // ── verdict ──
-const EN = (ko, en) => en; // CLI output is English
 const s = simulate(model, device, ctx, { weightBpw, kvBits });
-if (s.kvBits !== kvBits) { // llama.cpp가 시작하지 않는 캐시 — 16비트로 센 답에 exit 0을 주지 않는다
+if (s.kvBits !== kvBits) { // 프로그램이 만들지 않는 캐시 — 16비트로 센 답에 exit 0을 주지 않는다
+  const why = isGpu || macGguf
+    ? 'its attention head width is not a multiple of 32, so llama.cpp refuses to start with an 8-bit or 4-bit cache.'
+    : 'mlx-lm cannot quantize the cache of a model with a sliding window or a compressed cache.';
   const word = { yes: 'fits', tight: 'is tight', no: "won't fit" }[s.verdict];
-  console.error(`--kv ${kvBits} does not work for ${modelSource?.id || model.name}: its attention head width is not a multiple of 32, so llama.cpp refuses to start with an 8-bit or 4-bit cache.`);
+  console.error(`--kv ${kvBits} does not work for ${modelSource?.id || model.name}: ${why}`);
   console.error(`with --kv 16 it ${word}: ${fmtGB(s.used)} of ${s.memoryGB} GB`);
   process.exit(2);
 }
-const maxCtx = calcMaxContext(model, device, { weightBpw, kvBits });
 const offload = isGpu ? simulateOffload(model, s.device, ctx, { weightBpw, kvBits }, { systemRamGB }) : null; // 카드만으로 들어가면 null
 const runsWithRam = Boolean(systemRamGB && offload?.verdict === 'yes');
 const basis = has('--why') ? buildExplanation({
@@ -386,12 +396,9 @@ if (has('--json')) {
     verdict: s.verdict, usedGB: +s.used.toFixed(2), memoryGB: s.memoryGB, freeGB: +s.free.toFixed(2),
     breakdown: { paramGB: +s.param.toFixed(2), kvGB: +s.kv.toFixed(2), linearStateGB: +s.linearState.toFixed(2), overheadGB: +s.rtDyn.toFixed(2), reserveGB: +s.reserve.toFixed(2) }, // reserve 병기 분해는 rtDyn(s.rt는 Apple 고정 2GB 중복). linearState=선형어텐션 고정상태(표준 어텐션은 0)
     ...(isGpu || macGguf ? {} : { promptTableGB: +s.promptTableGB.toFixed(2) }), // overheadGB 가운데 MLX가 긴 프롬프트를 읽을 때 잡는 점수 표
-    maxContext: maxCtx, engine: 'fitllm-engine', detection, modelSource,
-    ...(offload ? { offload: {
-      verdict: offload.verdict, ...(offload.reason ? { reason: offload.reason } : {}), cpuMoe: offload.cpuMoe, layersInRam: offload.layers, expertLayers: offload.expertLayers,
-      cardUsedGB: +offload.cardUsedGB.toFixed(2), ramWeightsGB: +offload.ramWeightsGB.toFixed(2), ramReserveGB: offload.ramReserveGB, ramNeededGB: +offload.ramNeededGB.toFixed(2), systemRamGB,
-      ...(offload.tableOnDiskGB ? { tableOnDiskGB: +offload.tableOnDiskGB.toFixed(2) } : {}), // llama.cpp가 파일에서 바로 읽는 표 — RAM에 넣지 않은 몫
-    } } : {}),
+    maxContext: s.maxContext, maxContextTight: s.maxContextTight, engine: 'fitllm-engine', detection, modelSource,
+    ...(systemRamGB ? { runsWithSystemRam: runsWithRam } : {}), // verdict는 카드만의 답 — 종료 코드는 둘을 함께 본다
+    ...(offload ? { offload: offloadJson(offload) } : {}),
     ...(s.structuralAssumptions ? { structuralAssumptions: s.structuralAssumptions } : {}),
     ...(basis ? { basis } : {}),
   }, null, 2));
@@ -399,16 +406,21 @@ if (has('--json')) {
   const WORD = { yes: 'FITS', tight: 'TIGHT', no: "WON'T FIT" };
   const mark = s.verdict === 'no' ? '✗' : s.verdict === 'tight' ? '△' : '✓';
   const split = offload && `the experts of ${offload.layers} of ${offload.expertLayers} layers`;
+  const unread = offload?.upperBound && model.builds; // 붙여넣은 파일의 층별 크기는 --system-ram을 줄 때만 읽는다(머리글 11~17 MB)
   if (runsWithRam) {
     console.log(`✓ RUNS WITH SYSTEM RAM — ${model.name} on ${hwLabel} + ${systemRamGB} GB of RAM @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
     console.log(`  card ${fmtGB(offload.cardUsedGB)} / ${s.memoryGB} GB · RAM ${fmtGB(offload.ramWeightsGB)} of weights + ${offload.ramReserveGB} for the system and other programs = ${fmtGB(offload.ramNeededGB)} / ${systemRamGB} GB`);
     console.log(`  ${split} stay in RAM (llama.cpp picks this by itself; to set it: --n-cpu-moe ${offload.cpuMoe}). Slower than a model that fits on the card.`);
     if (offload.tableOnDiskGB) console.log(`  ${fmtGB(offload.tableOnDiskGB)} GB of the file (a lookup table) is read from disk while it runs, so keep it on a fast SSD.`);
+    if (unread) console.log('  the header of this file could not be read, so the card and RAM numbers are an upper bound.');
     console.log('  on the card alone:');
   }
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
   const lsPart = s.linearState > 0 ? ` + linear-state ${fmtGB(s.linearState)}` : ''; // 하이브리드 선형 어텐션만 표시(표준 어텐션은 0이라 생략)
   console.log(`  weights ${fmtGB(s.param)} + KV ${fmtGB(s.kv)}${lsPart} + overhead ${fmtGB(s.rtDyn)}${s.promptTableGB > 0.25 ? ` (${fmtGB(s.promptTableGB)} of it to read the prompt)` : ''} + reserve ${fmtGB(s.reserve)} = ${fmtGB(s.used)} / ${s.memoryGB} GB  (${s.verdict === 'no' ? 'short by ' + fmtGB(-s.free) : 'free ' + fmtGB(s.free)} GB)`);
+  // 칩을 대면 새 MLX로 센다 — 옛 버전은 M5에서도 표를 통째로 만든다
+  const olderMlx = s.device.type === 'apple' && s.device.chip ? simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used : 0;
+  if (olderMlx > s.used + 1) console.log(`  (for macOS 26.2 and MLX 0.32.5 or later; older versions need ${fmtGB(olderMlx)} GB)`);
   if (modelSource?.file) console.log(`  weights are the real size of the ${modelSource.file.tier} ${model.builds.kind === 'gguf' ? 'file' : 'build'} in ${modelSource.id}; structure from ${modelSource.baseModel}`);
   for (const { id, statement } of s.structuralAssumptions || []) {
     console.log(`  premise [${id}]: ${statement}`);
@@ -418,14 +430,17 @@ if (has('--json')) {
     console.log(`  detected adapters: ${adapters}`);
     console.log('  pooling assumption: layers are split across cards; each single layer must fit on one card');
   }
-  if (maxCtx >= 1024) console.log(`  max context at this quant: ~${formatTokens(maxCtx, EN)}`);
+  if (contextReach(s)) console.log(`  max context at this quant: ${contextReach(s)}`);
   if (s.verdict === 'no') {
     const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, { weightBpw, kvBits }, EN);
     if (offload && !runsWithRam) {
       const sizes = [16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048];
       const need = sizes.find((gb) => gb >= offload.ramNeededGB);
       const here = detection ? totalmem() / 1024 ** 3 : null;
-      if (offload.reason === 'card') console.log(`  → system RAM does not help: with every expert layer in RAM the card still needs ${fmtGB(offload.cardUsedGB)} GB`);
+      if (unread && systemRamGB) console.log('  → the header of this file could not be read, so the numbers for card + RAM are an upper bound');
+      if (offload.reason === 'card' && unread && !systemRamGB) console.log("  → it may run with part of it in the PC's own memory: add --system-ram <GB> to count that (reads the first 11–17 MB of the file)");
+      else if (offload.reason === 'card' && offload.upperBound) console.log(`  → system RAM may not be enough: with every expert layer in RAM the card needs up to ${fmtGB(offload.cardUsedGB)} GB`);
+      else if (offload.reason === 'card') console.log(`  → system RAM does not help: with every expert layer in RAM the card still needs ${fmtGB(offload.cardUsedGB)} GB`);
       else if (offload.reason === 'ram') console.log(`  → with ${systemRamGB} GB of system RAM it does not run either: ${split} would have to stay there, which needs ${fmtGB(offload.ramNeededGB)} GB`);
       else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM${offload.tableOnDiskGB ? ' and a fast SSD' : ''}: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
     }
@@ -441,7 +456,8 @@ if (has('--json')) {
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
   // fitllm.run 영수증은 맥의 GGUF 단계와 칩 이름을 아직 읽지 못한다 — 다른 조건의 답을 여는 주소는 내지 않는다.
-  if (receiptCatalogModel && !macGguf && !(s.device.chip && s.promptTableGB === 0 && simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).promptTableGB > 0) && receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu })) {
+  if (runsWithRam) console.log('  receipt: n/a — fitllm.run receipts answer for the card alone, which this model does not fit');
+  else if (receiptCatalogModel && !macGguf && !(s.device.chip && s.used !== simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).used) && receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu })) {
     const slug = canonicalReceiptSlug({
       modelName: model.name, quantLabel, isGpu,
       hwLabel: hwLabel.split(' (')[0], ramGB: isGpu ? 0 : s.memoryGB,

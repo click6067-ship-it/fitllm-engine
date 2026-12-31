@@ -86,7 +86,7 @@ export function listLmStudio({ execImpl = execFileSync } = {}) {
     return {
       id,
       sizeBytes: Number.isFinite(entry.sizeBytes) ? entry.sizeBytes : (Number.isFinite(entry.size) ? entry.size : null),
-      quant: typeof entry.quantization === 'string' ? entry.quantization : null,
+      quant: [entry.quantization?.name, entry.quantization].find((v) => typeof v === 'string' && v) ?? null, // { name: 'Q4_K_M', bits: 4 }
       paramSizeLabel: typeof entry.paramsString === 'string' ? entry.paramsString : null,
       family: typeof entry.architecture === 'string' ? entry.architecture : null,
       format: typeof entry.format === 'string' ? entry.format : null,

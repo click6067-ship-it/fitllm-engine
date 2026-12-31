@@ -33,7 +33,7 @@ test('without --why preserves the legacy JSON shape exactly', () => {
   const result = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(result), [
     'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB', 'freeGB',
-    'breakdown', 'maxContext', 'engine',
+    'breakdown', 'maxContext', 'maxContextTight', 'engine',
   ]);
   assert.equal('basis' in result, false);
 });
@@ -129,7 +129,7 @@ test('default text and JSON expose only active structural assumptions', () => {
   const plain = JSON.parse(run(['Llama-3.1-8B-Instruct', '--gpu', 'RTX 4090', '--json']).out);
   assert.deepEqual(Object.keys(plain), [
     'model', 'hardware', 'quant', 'kvBits', 'ctx', 'verdict', 'usedGB', 'memoryGB',
-    'freeGB', 'breakdown', 'maxContext', 'engine',
+    'freeGB', 'breakdown', 'maxContext', 'maxContextTight', 'engine',
   ]);
   assert.equal('structuralAssumptions' in plain, false);
 });

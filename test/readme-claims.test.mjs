@@ -11,6 +11,7 @@ const CONTRIB = readFileSync(new URL('../CONTRIBUTING.md', import.meta.url), 'ut
 const SERVER = readFileSync(new URL('../server.json', import.meta.url), 'utf8');
 const CENSUS_GENERATOR = readFileSync(new URL('../census/generate.mjs', import.meta.url), 'utf8');
 const CENSUS_MANIFEST = JSON.parse(readFileSync(new URL('../census/manifest.json', import.meta.url), 'utf8'));
+const VECTORS = JSON.parse(readFileSync(new URL('../vectors/fit-vectors-v1.json', import.meta.url), 'utf8')).vectors.length;
 const CENSUS_VERDICTS = `${CENSUS_MANIFEST.rows.toLocaleString('en-US')} verdicts`; // 산출물에서 유도 — 이전 릴리스 수치 복사 금지
 
 test('README: 낡은/과장 문구 금지', () => {
@@ -37,7 +38,7 @@ test('Quick start 첫 예시는 실제로 성공(FITS) 데모 — Gemma 4 12b ×
 
 test('README: 현행 사실 필수 표기', () => {
   for (const required of [
-    '84 language-neutral', `${GPUS.length} graphics cards`, `× ${CENSUS_MANIFEST.devices} GPUs/Macs`, 'M1–M6', '84%2F84', CENSUS_VERDICTS,
+    `${VECTORS} language-neutral`, `${GPUS.length} graphics cards`, `× ${CENSUS_MANIFEST.devices} GPUs/Macs`, 'M1–M6', `${VECTORS}%2F${VECTORS}`, CENSUS_VERDICTS,
     'npm install fitllm-engine', '?template=measurement.yml',
     "from 'fitllm-engine'",
     'The CLI, API, and MCP use a curated catalog pinned to official configs.', // 문법 파손 정정문(감사 제안) 고정

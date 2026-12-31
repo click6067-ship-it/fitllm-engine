@@ -4958,6 +4958,1209 @@
      "sliding_window": 2048
     }
    }
+  },
+  "zai-org/GLM-5.4-FP8": {
+   "id": "zai-org/GLM-5.4-FP8",
+   "sha": "71be587564e3239426c8e2aa674a4aae3b70006b",
+   "tags": [],
+   "safetensors": {
+    "parameters": {
+     "BF16": 2759649282,
+     "F8_E4M3": 751226191872,
+     "F32": 19456
+    },
+    "total": 753985860610
+   },
+   "siblings": [
+    {
+     "rfilename": "model-00001-of-00142.safetensors",
+     "size": 5363968572
+    },
+    {
+     "rfilename": "model-00002-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00003-of-00142.safetensors",
+     "size": 5363351824
+    },
+    {
+     "rfilename": "model-00004-of-00142.safetensors",
+     "size": 5361749416
+    },
+    {
+     "rfilename": "model-00005-of-00142.safetensors",
+     "size": 5366366192
+    },
+    {
+     "rfilename": "model-00006-of-00142.safetensors",
+     "size": 5361749280
+    },
+    {
+     "rfilename": "model-00007-of-00142.safetensors",
+     "size": 5366366328
+    },
+    {
+     "rfilename": "model-00008-of-00142.safetensors",
+     "size": 5361749144
+    },
+    {
+     "rfilename": "model-00009-of-00142.safetensors",
+     "size": 5366366464
+    },
+    {
+     "rfilename": "model-00010-of-00142.safetensors",
+     "size": 5361749008
+    },
+    {
+     "rfilename": "model-00011-of-00142.safetensors",
+     "size": 5363352304
+    },
+    {
+     "rfilename": "model-00012-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00013-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00014-of-00142.safetensors",
+     "size": 5366366128
+    },
+    {
+     "rfilename": "model-00015-of-00142.safetensors",
+     "size": 5361749464
+    },
+    {
+     "rfilename": "model-00016-of-00142.safetensors",
+     "size": 5366366152
+    },
+    {
+     "rfilename": "model-00017-of-00142.safetensors",
+     "size": 5361749328
+    },
+    {
+     "rfilename": "model-00018-of-00142.safetensors",
+     "size": 5363351968
+    },
+    {
+     "rfilename": "model-00019-of-00142.safetensors",
+     "size": 5361749192
+    },
+    {
+     "rfilename": "model-00020-of-00142.safetensors",
+     "size": 5364817912
+    },
+    {
+     "rfilename": "model-00021-of-00142.safetensors",
+     "size": 5361749112
+    },
+    {
+     "rfilename": "model-00022-of-00142.safetensors",
+     "size": 5366366504
+    },
+    {
+     "rfilename": "model-00023-of-00142.safetensors",
+     "size": 5357961168
+    },
+    {
+     "rfilename": "model-00024-of-00142.safetensors",
+     "size": 5357568232
+    },
+    {
+     "rfilename": "model-00025-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00026-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00027-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00028-of-00142.safetensors",
+     "size": 5361749424
+    },
+    {
+     "rfilename": "model-00029-of-00142.safetensors",
+     "size": 5366366184
+    },
+    {
+     "rfilename": "model-00030-of-00142.safetensors",
+     "size": 5361749288
+    },
+    {
+     "rfilename": "model-00031-of-00142.safetensors",
+     "size": 5366366320
+    },
+    {
+     "rfilename": "model-00032-of-00142.safetensors",
+     "size": 5361749152
+    },
+    {
+     "rfilename": "model-00033-of-00142.safetensors",
+     "size": 5363352144
+    },
+    {
+     "rfilename": "model-00034-of-00142.safetensors",
+     "size": 5361749016
+    },
+    {
+     "rfilename": "model-00035-of-00142.safetensors",
+     "size": 5366366608
+    },
+    {
+     "rfilename": "model-00036-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00037-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00038-of-00142.safetensors",
+     "size": 5366365928
+    },
+    {
+     "rfilename": "model-00039-of-00142.safetensors",
+     "size": 5361748608
+    },
+    {
+     "rfilename": "model-00040-of-00142.safetensors",
+     "size": 5366365648
+    },
+    {
+     "rfilename": "model-00041-of-00142.safetensors",
+     "size": 5361749328
+    },
+    {
+     "rfilename": "model-00042-of-00142.safetensors",
+     "size": 5363351968
+    },
+    {
+     "rfilename": "model-00043-of-00142.safetensors",
+     "size": 5361749200
+    },
+    {
+     "rfilename": "model-00044-of-00142.safetensors",
+     "size": 5366366408
+    },
+    {
+     "rfilename": "model-00045-of-00142.safetensors",
+     "size": 5361749064
+    },
+    {
+     "rfilename": "model-00046-of-00142.safetensors",
+     "size": 5366366552
+    },
+    {
+     "rfilename": "model-00047-of-00142.safetensors",
+     "size": 5366366128
+    },
+    {
+     "rfilename": "model-00048-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00049-of-00142.safetensors",
+     "size": 5363351808
+    },
+    {
+     "rfilename": "model-00050-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00051-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00052-of-00142.safetensors",
+     "size": 5361749368
+    },
+    {
+     "rfilename": "model-00053-of-00142.safetensors",
+     "size": 5366366240
+    },
+    {
+     "rfilename": "model-00054-of-00142.safetensors",
+     "size": 5361749232
+    },
+    {
+     "rfilename": "model-00055-of-00142.safetensors",
+     "size": 5366366376
+    },
+    {
+     "rfilename": "model-00056-of-00142.safetensors",
+     "size": 5361749096
+    },
+    {
+     "rfilename": "model-00057-of-00142.safetensors",
+     "size": 5363352208
+    },
+    {
+     "rfilename": "model-00058-of-00142.safetensors",
+     "size": 5357963392
+    },
+    {
+     "rfilename": "model-00059-of-00142.safetensors",
+     "size": 5357565112
+    },
+    {
+     "rfilename": "model-00060-of-00142.safetensors",
+     "size": 5366365408
+    },
+    {
+     "rfilename": "model-00061-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00062-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00063-of-00142.safetensors",
+     "size": 5361749408
+    },
+    {
+     "rfilename": "model-00064-of-00142.safetensors",
+     "size": 5366366208
+    },
+    {
+     "rfilename": "model-00065-of-00142.safetensors",
+     "size": 5361749272
+    },
+    {
+     "rfilename": "model-00066-of-00142.safetensors",
+     "size": 5363352024
+    },
+    {
+     "rfilename": "model-00067-of-00142.safetensors",
+     "size": 5361749136
+    },
+    {
+     "rfilename": "model-00068-of-00142.safetensors",
+     "size": 5366366472
+    },
+    {
+     "rfilename": "model-00069-of-00142.safetensors",
+     "size": 5361749000
+    },
+    {
+     "rfilename": "model-00070-of-00142.safetensors",
+     "size": 5366366624
+    },
+    {
+     "rfilename": "model-00071-of-00142.safetensors",
+     "size": 5366366112
+    },
+    {
+     "rfilename": "model-00072-of-00142.safetensors",
+     "size": 5361749480
+    },
+    {
+     "rfilename": "model-00073-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00074-of-00142.safetensors",
+     "size": 5361749448
+    },
+    {
+     "rfilename": "model-00075-of-00142.safetensors",
+     "size": 5366366160
+    },
+    {
+     "rfilename": "model-00076-of-00142.safetensors",
+     "size": 5361749312
+    },
+    {
+     "rfilename": "model-00077-of-00142.safetensors",
+     "size": 5366366304
+    },
+    {
+     "rfilename": "model-00078-of-00142.safetensors",
+     "size": 5361749176
+    },
+    {
+     "rfilename": "model-00079-of-00142.safetensors",
+     "size": 5366365800
+    },
+    {
+     "rfilename": "model-00080-of-00142.safetensors",
+     "size": 5361748184
+    },
+    {
+     "rfilename": "model-00081-of-00142.safetensors",
+     "size": 5366366504
+    },
+    {
+     "rfilename": "model-00082-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00083-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00084-of-00142.safetensors",
+     "size": 5366366128
+    },
+    {
+     "rfilename": "model-00085-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00086-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00087-of-00142.safetensors",
+     "size": 5361749352
+    },
+    {
+     "rfilename": "model-00088-of-00142.safetensors",
+     "size": 5366366256
+    },
+    {
+     "rfilename": "model-00089-of-00142.safetensors",
+     "size": 5361749216
+    },
+    {
+     "rfilename": "model-00090-of-00142.safetensors",
+     "size": 5363352088
+    },
+    {
+     "rfilename": "model-00091-of-00142.safetensors",
+     "size": 5361749080
+    },
+    {
+     "rfilename": "model-00092-of-00142.safetensors",
+     "size": 5366366536
+    },
+    {
+     "rfilename": "model-00093-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00094-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00095-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00096-of-00142.safetensors",
+     "size": 5361749480
+    },
+    {
+     "rfilename": "model-00097-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00098-of-00142.safetensors",
+     "size": 5361749392
+    },
+    {
+     "rfilename": "model-00099-of-00142.safetensors",
+     "size": 5366365800
+    },
+    {
+     "rfilename": "model-00100-of-00142.safetensors",
+     "size": 5361748408
+    },
+    {
+     "rfilename": "model-00101-of-00142.safetensors",
+     "size": 5363351744
+    },
+    {
+     "rfilename": "model-00102-of-00142.safetensors",
+     "size": 5361749128
+    },
+    {
+     "rfilename": "model-00103-of-00142.safetensors",
+     "size": 5366366488
+    },
+    {
+     "rfilename": "model-00104-of-00142.safetensors",
+     "size": 5364896016
+    },
+    {
+     "rfilename": "model-00105-of-00142.safetensors",
+     "size": 5363219632
+    },
+    {
+     "rfilename": "model-00106-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00107-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00108-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00109-of-00142.safetensors",
+     "size": 5361749432
+    },
+    {
+     "rfilename": "model-00110-of-00142.safetensors",
+     "size": 5366366176
+    },
+    {
+     "rfilename": "model-00111-of-00142.safetensors",
+     "size": 5361749296
+    },
+    {
+     "rfilename": "model-00112-of-00142.safetensors",
+     "size": 5366366320
+    },
+    {
+     "rfilename": "model-00113-of-00142.safetensors",
+     "size": 5361749160
+    },
+    {
+     "rfilename": "model-00114-of-00142.safetensors",
+     "size": 5363352136
+    },
+    {
+     "rfilename": "model-00115-of-00142.safetensors",
+     "size": 5361749024
+    },
+    {
+     "rfilename": "model-00116-of-00142.safetensors",
+     "size": 5366366608
+    },
+    {
+     "rfilename": "model-00117-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00118-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00119-of-00142.safetensors",
+     "size": 5366365928
+    },
+    {
+     "rfilename": "model-00120-of-00142.safetensors",
+     "size": 5361748616
+    },
+    {
+     "rfilename": "model-00121-of-00142.safetensors",
+     "size": 5366365648
+    },
+    {
+     "rfilename": "model-00122-of-00142.safetensors",
+     "size": 5361749328
+    },
+    {
+     "rfilename": "model-00123-of-00142.safetensors",
+     "size": 5363351960
+    },
+    {
+     "rfilename": "model-00124-of-00142.safetensors",
+     "size": 5361749200
+    },
+    {
+     "rfilename": "model-00125-of-00142.safetensors",
+     "size": 5366366408
+    },
+    {
+     "rfilename": "model-00126-of-00142.safetensors",
+     "size": 5361749064
+    },
+    {
+     "rfilename": "model-00127-of-00142.safetensors",
+     "size": 5366366552
+    },
+    {
+     "rfilename": "model-00128-of-00142.safetensors",
+     "size": 5366366120
+    },
+    {
+     "rfilename": "model-00129-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00130-of-00142.safetensors",
+     "size": 5363351816
+    },
+    {
+     "rfilename": "model-00131-of-00142.safetensors",
+     "size": 5361749472
+    },
+    {
+     "rfilename": "model-00132-of-00142.safetensors",
+     "size": 5366366136
+    },
+    {
+     "rfilename": "model-00133-of-00142.safetensors",
+     "size": 5361749368
+    },
+    {
+     "rfilename": "model-00134-of-00142.safetensors",
+     "size": 5366366240
+    },
+    {
+     "rfilename": "model-00135-of-00142.safetensors",
+     "size": 5361749232
+    },
+    {
+     "rfilename": "model-00136-of-00142.safetensors",
+     "size": 5366351064
+    },
+    {
+     "rfilename": "model-00137-of-00142.safetensors",
+     "size": 5361749128
+    },
+    {
+     "rfilename": "model-00138-of-00142.safetensors",
+     "size": 5363363896
+    },
+    {
+     "rfilename": "model-00139-of-00142.safetensors",
+     "size": 5361748152
+    },
+    {
+     "rfilename": "model-00140-of-00142.safetensors",
+     "size": 5366365792
+    },
+    {
+     "rfilename": "model-00141-of-00142.safetensors",
+     "size": 5364724560
+    },
+    {
+     "rfilename": "model-00142-of-00142.safetensors",
+     "size": 671595752
+    },
+    {
+     "rfilename": "model.safetensors.index.json",
+     "size": 13167670
+    }
+   ],
+   "config": {
+    "model_type": "glm_loop",
+    "architectures": [
+     "GlmLoopForConditionalGeneration"
+    ],
+    "text_config": {
+     "model_type": "glm_loop_text",
+     "num_hidden_layers": 78,
+     "hidden_size": 6144
+    },
+    "quantization_config": {
+     "quant_method": "fp8"
+    }
+   }
+  },
+  "tencent/Hy4.1-flash-INT4": {
+   "id": "tencent/Hy4.1-flash-INT4",
+   "sha": "511b3709fccd1889fbc2f5abb8b957fbdbaf1872",
+   "tags": [],
+   "safetensors": {
+    "parameters": {
+     "BF16": 66728369688,
+     "F8_E4M3": 5258608640,
+     "I32": 148633116616,
+     "F32": 8731725
+    },
+    "total": 220628826669
+   },
+   "siblings": [
+    {
+     "rfilename": "model-00001-of-00132.safetensors",
+     "size": 31681717016
+    },
+    {
+     "rfilename": "model-00002-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00003-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00004-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00005-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00006-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00007-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00008-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00009-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00010-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00011-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00012-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00013-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00014-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00015-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00016-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00017-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00018-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00019-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00020-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00021-of-00132.safetensors",
+     "size": 700566088
+    },
+    {
+     "rfilename": "model-00022-of-00132.safetensors",
+     "size": 695040164
+    },
+    {
+     "rfilename": "model-00023-of-00132.safetensors",
+     "size": 948617296
+    },
+    {
+     "rfilename": "model-00024-of-00132.safetensors",
+     "size": 747351120
+    },
+    {
+     "rfilename": "model-00025-of-00132.safetensors",
+     "size": 151014072
+    },
+    {
+     "rfilename": "model-00026-of-00132.safetensors",
+     "size": 269946760
+    },
+    {
+     "rfilename": "model-00027-of-00132.safetensors",
+     "size": 50338032
+    },
+    {
+     "rfilename": "model-00028-of-00132.safetensors",
+     "size": 29971120
+    },
+    {
+     "rfilename": "model-00029-of-00132.safetensors",
+     "size": 14680184
+    },
+    {
+     "rfilename": "model-00030-of-00132.safetensors",
+     "size": 3145944
+    },
+    {
+     "rfilename": "model-00031-of-00132.safetensors",
+     "size": 1182064
+    },
+    {
+     "rfilename": "model-00032-of-00132.safetensors",
+     "size": 561936
+    },
+    {
+     "rfilename": "model-00033-of-00132.safetensors",
+     "size": 16824
+    },
+    {
+     "rfilename": "model-00034-of-00132.safetensors",
+     "size": 6624
+    },
+    {
+     "rfilename": "model-00035-of-00132.safetensors",
+     "size": 490424
+    },
+    {
+     "rfilename": "model-00036-of-00132.safetensors",
+     "size": 6256
+    },
+    {
+     "rfilename": "model-00037-of-00132.safetensors",
+     "size": 3296
+    },
+    {
+     "rfilename": "model-00038-of-00132.safetensors",
+     "size": 2168
+    },
+    {
+     "rfilename": "model-00039-of-00132.safetensors",
+     "size": 112
+    },
+    {
+     "rfilename": "model-00040-of-00132.safetensors",
+     "size": 31680784664
+    },
+    {
+     "rfilename": "model-00041-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00042-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00043-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00044-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00045-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00046-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00047-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00048-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00049-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00050-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00051-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00052-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00053-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00054-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00055-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00056-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00057-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00058-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00059-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00060-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00061-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00062-of-00132.safetensors",
+     "size": 630237960
+    },
+    {
+     "rfilename": "model-00063-of-00132.safetensors",
+     "size": 737386880
+    },
+    {
+     "rfilename": "model-00064-of-00132.safetensors",
+     "size": 656679816
+    },
+    {
+     "rfilename": "model-00065-of-00132.safetensors",
+     "size": 947927024
+    },
+    {
+     "rfilename": "model-00066-of-00132.safetensors",
+     "size": 350065992
+    },
+    {
+     "rfilename": "model-00067-of-00132.safetensors",
+     "size": 116251624
+    },
+    {
+     "rfilename": "model-00068-of-00132.safetensors",
+     "size": 35664568
+    },
+    {
+     "rfilename": "model-00069-of-00132.safetensors",
+     "size": 18877008
+    },
+    {
+     "rfilename": "model-00070-of-00132.safetensors",
+     "size": 9934512
+    },
+    {
+     "rfilename": "model-00071-of-00132.safetensors",
+     "size": 9437312
+    },
+    {
+     "rfilename": "model-00072-of-00132.safetensors",
+     "size": 31679809688
+    },
+    {
+     "rfilename": "model-00073-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00074-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00075-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00076-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00077-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00078-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00079-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00080-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00081-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00082-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00083-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00084-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00085-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00086-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00087-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00088-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00089-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00090-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00091-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00092-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00093-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00094-of-00132.safetensors",
+     "size": 720184280
+    },
+    {
+     "rfilename": "model-00095-of-00132.safetensors",
+     "size": 696538216
+    },
+    {
+     "rfilename": "model-00096-of-00132.safetensors",
+     "size": 146610512
+    },
+    {
+     "rfilename": "model-00097-of-00132.safetensors",
+     "size": 92806760
+    },
+    {
+     "rfilename": "model-00098-of-00132.safetensors",
+     "size": 38797560
+    },
+    {
+     "rfilename": "model-00099-of-00132.safetensors",
+     "size": 33554800
+    },
+    {
+     "rfilename": "model-00100-of-00132.safetensors",
+     "size": 9999160
+    },
+    {
+     "rfilename": "model-00101-of-00132.safetensors",
+     "size": 9933888
+    },
+    {
+     "rfilename": "model-00102-of-00132.safetensors",
+     "size": 31678921112
+    },
+    {
+     "rfilename": "model-00103-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00104-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00105-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00106-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00107-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00108-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00109-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00110-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00111-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00112-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00113-of-00132.safetensors",
+     "size": 1245708544
+    },
+    {
+     "rfilename": "model-00114-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00115-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00116-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00117-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00118-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00119-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00120-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00121-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00122-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00123-of-00132.safetensors",
+     "size": 622854392
+    },
+    {
+     "rfilename": "model-00124-of-00132.safetensors",
+     "size": 981677248
+    },
+    {
+     "rfilename": "model-00125-of-00132.safetensors",
+     "size": 425756800
+    },
+    {
+     "rfilename": "model-00126-of-00132.safetensors",
+     "size": 294977432
+    },
+    {
+     "rfilename": "model-00127-of-00132.safetensors",
+     "size": 117975456
+    },
+    {
+     "rfilename": "model-00128-of-00132.safetensors",
+     "size": 35654120
+    },
+    {
+     "rfilename": "model-00129-of-00132.safetensors",
+     "size": 23593656
+    },
+    {
+     "rfilename": "model-00130-of-00132.safetensors",
+     "size": 18874624
+    },
+    {
+     "rfilename": "model-00131-of-00132.safetensors",
+     "size": 9437312
+    },
+    {
+     "rfilename": "model-00132-of-00132.safetensors",
+     "size": 1277725664
+    },
+    {
+     "rfilename": "model.safetensors.index.json",
+     "size": 196377
+    }
+   ],
+   "config": {
+    "model_type": "hy_v4_flash",
+    "architectures": [
+     "HYV4FlashForConditionalGeneration"
+    ],
+    "text_config": {
+     "model_type": "hy_v4_flash",
+     "num_hidden_layers": 42,
+     "hidden_size": 3072
+    },
+    "quantization_config": {
+     "quant_method": "compressed-tensors",
+     "format": "mixed-precision"
+    }
+   }
+  },
+  "tencent/Hy4-flash": {
+   "id": "tencent/Hy4-flash",
+   "sha": "2c4299ecfbd53930f020d0ce4068d6682bf6e41d",
+   "tags": [],
+   "safetensors": {
+    "parameters": {
+     "BF16": 220241986961,
+     "F32": 8731725,
+     "I32": 483272
+    },
+    "total": 220251201958
+   },
+   "siblings": [
+    {
+     "rfilename": "model-00001-of-00148.safetensors",
+     "size": 31681717016
+    },
+    {
+     "rfilename": "model-00148-of-00148.safetensors",
+     "size": 1691383434
+    },
+    {
+     "rfilename": "model.safetensors.index.json",
+     "size": 173265
+    }
+   ],
+   "config": {
+    "model_type": "hy_v4_flash",
+    "architectures": [
+     "HYV4FlashForConditionalGeneration"
+    ],
+    "text_config": {
+     "model_type": "hy_v4_flash",
+     "num_hidden_layers": 42,
+     "hidden_size": 3072,
+     "max_position_embeddings": 1048576
+    }
+   }
   }
  },
  "gemma4_31b_finetune_config": {

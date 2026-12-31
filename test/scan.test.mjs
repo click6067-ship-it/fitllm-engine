@@ -11,7 +11,7 @@ import {
   buildScan, renderScan, catalogQueryFor, resolveInstalled, detectDevice,
 } from '../bin/scan.mjs';
 import { detectHardware } from '../bin/detect-hardware.mjs';
-import { GPUS, gpuDevice } from '../engine.js';
+import { GPUS, appleDevice, gpuDevice } from '../engine.js';
 
 // 공식 GET /api/tags 스키마 그대로(ollama/docs/api.md).
 const OLLAMA_TAGS = {
@@ -198,7 +198,7 @@ test('scan recognises the machine that --detect recognises: one card, two cards,
   assert.equal(m.providers[0].models[0].fit.verdict, 'yes');
 });
 
-test('an installed model is judged at its own quantization, and at Q4_K_M only when that is unknown', async () => {
+test('an installed model is judged at its own quantization, and at Q4_K_M only when the runtime does not know it', async () => {
   const tags = (level) => ({ models: [{ name: 'gemma4:31b', size: 33e9, details: { quantization_level: level } }] });
   const run = async (level) => (await buildScan({ fetchImpl: async () => okResponse(tags(level)), execImpl: () => { throw new Error('ENOENT'); }, device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }) })).providers[0].models[0].fit;
   const q8 = await run('Q8_0');
@@ -206,4 +206,32 @@ test('an installed model is judged at its own quantization, and at Q4_K_M only w
   assert.equal(q8.verdict, 'no'); // 24GB 카드에 33GB 파일
   assert.equal((await run('Q4_K_M')).quant, 'Q4_K_M');
   assert.equal((await run('unknown')).quant, 'Q4_K_M');
+  assert.equal(await run('IQ2_XXS'), null); // 이름은 아는데 크기를 모르는 정밀도 — Q4_K_M의 크기로 답하지 않는다
+});
+
+test('a precision without a known size gets no verdict and says why', async () => {
+  const scan = await buildScan({
+    fetchImpl: async () => okResponse({ models: [{ name: 'gemma4:31b', size: 9e9, details: { quantization_level: 'IQ2_XXS' } }] }), execImpl: () => { throw new Error('ENOENT'); },
+    device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }),
+  });
+  const text = renderScan(scan);
+  assert.match(text, /gemma4:31b +→ +Gemma 4 31b +\(installed as IQ2_XXS, which this engine has no size for\)/);
+  assert.doesNotMatch(text, /no hardware detected|FITS|TIGHT|WON'T/);
+});
+
+test('LM Studio reports the precision as { name, bits }', async () => {
+  // https://github.com/lmstudio-ai/lmstudio-js/blob/main/packages/lms-shared-types/src/Quantization.ts (2026-12-31에 읽음)
+  const lms = (quantization) => buildScan({
+    fetchImpl: async () => { throw new Error('off'); }, execImpl: () => JSON.stringify([{ type: 'llm', modelKey: 'google/gemma-4-31b', format: 'gguf', sizeBytes: 33e9, quantization }]),
+    device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }),
+  });
+  const fit = async (q) => (await lms(q)).providers.flatMap((p) => p.models)[0];
+  assert.deepEqual([(await fit({ name: 'Q8_0', bits: 8 })).fit.quant, (await fit({ name: 'Q8_0', bits: 8 })).reported.quant], ['Q8_0', 'Q8_0']);
+  assert.equal((await fit(undefined)).fit.quant, 'Q4_K_M');
+  // 맥의 MLX 모델은 비트 수로 적혀 온다
+  const onMac = await buildScan({
+    fetchImpl: async () => { throw new Error('off'); }, execImpl: () => JSON.stringify([{ modelKey: 'mlx-community/gemma-4-31b', format: 'safetensors', sizeBytes: 33e9, quantization: { name: '8bit', bits: 8 } }]),
+    device: appleDevice(64), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }),
+  });
+  assert.equal(onMac.providers.flatMap((p) => p.models)[0].fit.quant, '8-bit');
 });

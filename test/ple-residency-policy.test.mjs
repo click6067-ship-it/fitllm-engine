@@ -61,8 +61,9 @@ test('PLE premise statement names pinned host placement and a runtime conditiona
   assert.ok(PLE_PREMISE.statement.includes('invalidates this estimate'));
   // Apple 통합 메모리: 전제도 차감도 없다 — 전체 가중치 상주(fail-closed 보존)
   assert.deepEqual(structuralAssumptions(e2b(), 64), []);
-  const apple = simulate(e2b(), 64, 8192, 8);
-  const appleNoPle = simulate({ ...e2b(), pleOffloadVerified: false }, 64, 8192, 8);
+  const q8 = { weightBpw: 8, kvBits: 16 };
+  const apple = simulate(e2b(), 64, 8192, q8);
+  const appleNoPle = simulate({ ...e2b(), pleOffloadVerified: false }, 64, 8192, q8);
   close(apple.param, appleNoPle.param, 6, 'apple param');
   assert.equal('structuralAssumptions' in apple, false);
   assert.equal(apple.pleOffloadGB, 0);

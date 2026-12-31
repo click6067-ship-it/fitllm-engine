@@ -1059,7 +1059,7 @@ export const MODELS = [
   // https://huggingface.co/zai-org/GLM-5.4/blob/e123c583d8cea643b7fec941d9b4b925a4ca4c2b/config.json (indexer_types: full 21 · shared 57)
   // officialParams·활성 = 공식 GitHub 표 "744B-A40B" — https://github.com/zai-org/GLM-5/blob/main/README.md
   {
-    name: 'GLM-5.4', group: 'GLM', added: '2026-12-31', tags: ['moe', 'mla'], aliases: ['zai-org/GLM-5.4', 'zai-org/GLM-5.4-BF16', 'zai-org/GLM-5.4-FP8'], officialParams: 744,
+    name: 'GLM-5.4', group: 'GLM', added: '2026-12-31', tags: ['moe', 'mla'], aliases: ['zai-org/GLM-5.4', 'zai-org/GLM-5.4-BF16'], officialParams: 744,
     totalParams: 753.98586061, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 128, indexerLayers: 21, globalAttnLayers: 78, slidingAttnLayers: 28, slidingWindow: 128,
     promptBuffer: { baseMiB: 266, bytesPerCell: 5248 }, numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1,
@@ -1073,7 +1073,8 @@ export const MODELS = [
   //   https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/src/llama-kv-cache-dsa.cpp#L47-L56
   // 전문가는 폭을 반으로 줄인 자리에서 계산한다(ffn_routed_down 3,072 → 1,536): 텐서 1,536 × 1,536 × 512 셋 = hiddenSize 3,072 × 폭 768 셋과 같은 수다.
   {
-    name: 'Hy4.1-flash', group: 'Hunyuan', added: '2026-12-31', tags: ['moe', 'mla', 'vlm'], aliases: ['tencent/Hy4.1-flash', 'tencent/Hy4.1-flash-INT4', 'tencent/Hy4-flash'], officialParams: 155.5, // Hy4-flash = 하루 먼저 나온 판: 구조 값이 같고 총 파라미터 220.251B(@2c4299ec)
+    name: 'Hy4.1-flash', group: 'Hunyuan', added: '2026-12-31', tags: ['moe', 'mla', 'vlm'], aliases: ['tencent/Hy4.1-flash'], officialParams: 155.5,
+    sameStructure: ['tencent/Hy4-flash'], // 앞 출시본: config에서 다른 것은 초안 층(dfly_*)뿐이고 총 파라미터는 220.251B(@2c4299ec)
     totalParams: 220.257630765, activeParams: 12, layerCount: 42, kvHeads: 32, kvHeadDim: 256, attnHeads: 32, hiddenSize: 3072, vocabSize: 120832,
     mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 256, indexerLayers: 12, globalAttnLayers: 12, slidingAttnLayers: 30, slidingWindow: 512,
     promptBuffer: { baseMiB: 145, bytesPerCell: 3384 }, pleParams: 63.360615936, pleKind: 'ngram', pleOffloadVerified: true, numExperts: 512, expertsPerToken: 16,
@@ -1279,6 +1280,9 @@ const WIKI = 'https://en.wikipedia.org/wiki/';
 const TC = 'https://technical.city/en/';
 const NBC = 'https://www.notebookcheck.net/';
 const TOMS = 'https://www.tomshardware.com/';
+// 같은 이름으로 더 작은 용량도 팔린 카드 — 용량을 적어야 확정한다: RX 580(4·8GB) https://www.sapphiretech.com/en/consumer/pulse-rx-580-4g-g5
+// Tesla P100 PCIe(12·16GB) https://www.nvidia.com/en-au/data-center/tesla-p100/
+const ALSO_SOLD_SMALLER = new Set(['RX 580 8GB', 'Tesla P100 16GB']);
 const CARDS_2026_12 = [
   ['RTX 4070 SUPER', '40', 12, 504, [NV_COMPARE, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4070-SUPER-Desktop-GPU-Benchmarks-and-Specs.793708.0.html']],
   ['RTX 4060', '40', 8, 272, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual', WIKI + 'GeForce_RTX_40_series']],
@@ -1330,8 +1334,8 @@ const CARDS_2026_12 = [
   ['RTX 3050 Laptop 6GB', 'laptop', 6, 144, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-6GB-Laptop-GPU-GPU-Benchmarks-and-Specs.692276.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-6GB-Laptop-GPU-GPU-Benchmarks-and-Specs.692276.0.html']],
   ['RTX 2050', 'laptop', 4, 112, [WIKI + 'GeForce_RTX_20_series', NBC + 'NVIDIA-GeForce-RTX-2050-Mobile-GPU-Benchmarks-and-Specs.586930.0.html'], [WIKI + 'GeForce_RTX_20_series', NBC + 'NVIDIA-GeForce-RTX-2050-Mobile-GPU-Benchmarks-and-Specs.586930.0.html'], ['RTX 2050 Laptop']],
   ['RX 9070 GRE', 'amd', 12, 432, [AMD_SPECS, TC + 'gpu/Radeon-RX-9070-GRE'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9070-GRE']],
-  ['RX 9060 XT 16GB', 'amd', 16, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-16-GB'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-16-GB']],
-  ['RX 9060 XT 8GB', 'amd', 8, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-8-GB'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-8-GB']],
+  ['RX 9060 XT 16GB', 'amd', 16, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-16-GB'], [AMD_SPECS, WIKI + 'Radeon_RX_9000_series']],
+  ['RX 9060 XT 8GB', 'amd', 8, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-8-GB'], [AMD_SPECS, WIKI + 'Radeon_RX_9000_series']],
   ['RX 7900 GRE', 'amd', 16, 576, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
   ['RX 7700 XT', 'amd', 12, 432, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
   ['RX 7600 XT', 'amd', 16, 288, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
@@ -1347,7 +1351,7 @@ const CARDS_2026_12 = [
   ['RX 6600', 'amd', 8, 224, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
   ['RX 5700 XT', 'amd', 8, 448, [AMD_SPECS, WIKI + 'Radeon_RX_5000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_5000_series']],
   ['RX 580 8GB', 'amd', 8, 256, [AMD_SPECS, TC + 'gpu/Radeon-RX-580'], [AMD_SPECS, TC + 'gpu/Radeon-RX-580']],
-  ['Radeon AI PRO R9700', 'amd', 32, 640, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-AI-PRO-R9700'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-AI-PRO-R9700']],
+  ['Radeon AI PRO R9700', 'amd', 32, 640, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-AI-PRO-R9700'], [WIKI + 'Radeon_Pro', 'https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html']],
   ['Radeon PRO W7800', 'amd', 32, 576, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-PRO-W7800'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-PRO-W7800']],
   ['Radeon PRO W6800', 'amd', 32, 512, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-Pro-W6800'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-Pro-W6800']],
   ['Arc B580', 'intel', 12, 456, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B580'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B580']],
@@ -1381,6 +1385,7 @@ const CARDS_2026_12 = [
   ['Tesla T4', 'datacenter', 16, 320, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-T4'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-T4']],
 ].map(([name, series, vramGB, bandwidthGBs, vram, bandwidth, aliases]) => ({
   name, series, vramGB, bandwidthGBs, status: 'VERIFIED', verifiedAt: '2026-12-31', ...(aliases ? { aliases } : {}),
+  ...(ALSO_SOLD_SMALLER.has(name) ? { matchRequires: [`${vramGB}gb`] } : {}),
   sources: { vramGB: vram, bandwidthGBs: bandwidth },
 }));
 
@@ -1882,8 +1887,9 @@ const quantAdjust = {
   'Hy4.1-flash': { 4: 1.2 },                         // 실측 1.196
 };
 // 텐서 목록이 카탈로그 행과 같은 체크포인트(이름만 다른 미러·파인튜닝)는 파서가 적어 둔 그 행의 보정을 쓴다.
-function quantAdjustOf(model, bits) {
-  if (buildOf(model, bits)) return 1; // 저장소 링크: 실제 파일 크기에는 보정할 것이 없다
+// 장비를 주지 않은 호출(calcParamMemory(model, 4))은 종래대로 맥으로 본다.
+function quantAdjustOf(model, bits, device) {
+  if (buildOf(model, bits) || device?.type === 'gpu') return 1; // 저장소 링크: 실제 파일 크기에는 보정할 것이 없다 · 그래픽카드: MLX 파일이 아니다
   return quantAdjust[model.quantAdjustRow ?? model.name]?.[bits] || 1.0;
 }
 
@@ -1963,21 +1969,33 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'safetensors-build-runtime',
     statement: 'Weights are the real size of the safetensors files in this repository. Such a build runs on vLLM, SGLang or Transformers, not on llama.cpp, while the cache and buffers here follow llama.cpp; vLLM also claims most of the card in advance (--gpu-memory-utilization).',
   }),
+  fileHeaderUnread: Object.freeze({
+    id: 'file-header-unread',
+    statement: 'The first bytes of this file could not be read, so its layer structure comes from the base_model label of the repository and was not checked against the file itself.',
+  }),
+  tableSizeUnread: Object.freeze({
+    id: 'table-size-unread',
+    statement: "The size of the lookup table could not be read from this file, so the part on the card is taken from other publishers' files of the same level.",
+  }),
+  mlxUnquantizableKv: Object.freeze({
+    id: 'mlx-unquantizable-kv-cache',
+    statement: "The KV cache is counted at 16-bit, not at the precision you chose: mlx-lm cannot quantize the cache of a model with a sliding window or a compressed cache. Its --kv-bits option stops with an error or leaves the cache at 16-bit.",
+  }),
   unquantizableKv: Object.freeze({
     id: 'llamacpp-unquantizable-kv-cache',
     statement: "The KV cache is counted at 16-bit, not at the precision you chose: llama.cpp stores 8-bit and 4-bit caches in blocks of 32 values, this model's attention head width is not a multiple of 32, and llama.cpp refuses to start with such a cache. Leave the cache type at its default (f16).",
   }),
   mlxTable: Object.freeze({
     id: 'mlx-prompt-score-table',
-    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context for this model's attention width, and that memory is counted here (mlx-lm and Ollama's MLX runner read 2,048 tokens at a time). M5 and newer chips do not need it with macOS 26.2 and MLX 0.32.5 or later; without a chip name the count is for M1 to M4. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context for this model's attention width, and that memory is counted here (mlx-lm and Ollama's MLX runner read 2,048 tokens at a time). M5 and newer chips need a quarter to half of it with macOS 26.2 and MLX 0.32.5 or later; without a chip name the count is for M1 to M4. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
   }),
   mlxTableAnyChip: Object.freeze({
     id: 'mlx-prompt-score-table',
-    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context, and that memory is counted here. It is needed on every Apple chip for this model's compressed attention and for any model with an 8-bit or 4-bit cache. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context, and that memory is counted here. With this model and cache precision it is needed on every Apple chip. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
   }),
-  mlxTableSkipped: Object.freeze({
-    id: 'mlx-no-prompt-score-table',
-    statement: "Counted without the score table that MLX keeps while it reads a long prompt on M1 to M4: this chip does not need it with macOS 26.2 and MLX 0.32.5 or later. Older versions do.",
+  mlxTableShortSteps: Object.freeze({
+    id: 'mlx-short-step-score-table',
+    statement: "MLX reads a prompt 2,048 tokens at a time. On this chip, with macOS 26.2 and MLX 0.32.5 or later, it needs a score table only for a step that is too short for its fast path, such as the last one of a prompt; the largest such table is counted here. Older versions need it for every step, which is two to four times as much.",
   }),
   mlxUnmeasured: Object.freeze({
     id: 'mlx-long-prompt-not-measured',
@@ -2037,9 +2055,11 @@ const MLX_TABLE_PREMISE_MIN_GB = 1;
 function mlxPremise(model, device, kvBits, bits, ctx) {
   if (device?.type !== 'apple' || !ctx || isMacGguf(model, bits, device)) return null;
   if (model.compressedKv) return STRUCTURAL_ASSUMPTIONS.mlxUnmeasured;
-  const table = (chip) => mlxPromptMemory(model, ctx, kvBits, { ...device, chip }).tableGB > MLX_TABLE_PREMISE_MIN_GB;
-  if (table(device.chip)) return table('M5') ? STRUCTURAL_ASSUMPTIONS.mlxTableAnyChip : STRUCTURAL_ASSUMPTIONS.mlxTable;
-  return table(null) ? STRUCTURAL_ASSUMPTIONS.mlxTableSkipped : null;
+  const table = (chip) => mlxPromptMemory(model, ctx, kvBits, { ...device, chip }).tableGB;
+  const full = table(null);
+  if (full <= MLX_TABLE_PREMISE_MIN_GB) return null;
+  if (table('M5') > full * 0.9) return STRUCTURAL_ASSUMPTIONS.mlxTableAnyChip;
+  return chipGeneration(device.chip) >= 5 ? STRUCTURAL_ASSUMPTIONS.mlxTableShortSteps : STRUCTURAL_ASSUMPTIONS.mlxTable;
 }
 
 // kvBits·bits·ctx(선택) = 사용자가 고른 캐시·가중치 정밀도와 문맥 — 그 조건에서만 성립하는 전제를 붙이는 데 쓴다.
@@ -2053,9 +2073,11 @@ export function structuralAssumptions(model, device, kvBits, bits, ctx) {
   }
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
   if (model.builds?.kind === 'safetensors') result.push(STRUCTURAL_ASSUMPTIONS.safetensorsBuild);
-  if (cacheStaysF16(model, kvBits, device, bits)) result.push(STRUCTURAL_ASSUMPTIONS.unquantizableKv);
+  if (model.builds?.headUnread) result.push(STRUCTURAL_ASSUMPTIONS.fileHeaderUnread);
+  if (pleDeductionApplies(device) && guardedPleParamsB(model) && buildOf(model, bits)?.tableUnread) result.push(STRUCTURAL_ASSUMPTIONS.tableSizeUnread);
+  if (cacheStaysF16(model, kvBits, device, bits)) result.push(device.type === 'apple' && !isMacGguf(model, bits, device) ? STRUCTURAL_ASSUMPTIONS.mlxUnquantizableKv : STRUCTURAL_ASSUMPTIONS.unquantizableKv);
   if (model.metalBiasTableBytes && isMacGguf(model, bits, device)) result.push(STRUCTURAL_ASSUMPTIONS.metalBiasTable);
-  const mlx = mlxPremise(model, device, kvBits ?? 16, bits, ctx);
+  const mlx = mlxPremise(model, device, cacheBitsOf(model, kvBits ?? 16, device, bits), bits, ctx);
   if (mlx) result.push(mlx);
   if (slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.oneChatSlot);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
@@ -2131,8 +2153,8 @@ function ggufFileFloorBytes(model, bits, device) {
 function pleHostBytes(model, bits, device) {
   if (!pleDeductionApplies(device)) return 0;
   const ple = guardedPleParamsB(model);
-  const table = ple && buildOf(model, bits)?.tableBytes;
-  if (table) return table;
+  const build = ple && buildOf(model, bits);
+  if (build?.tableBytes < build?.bytes) return build.tableBytes;
   const file = ggufTierBytes(model, bits, 'ggufFileBytes');
   const resident = ggufTierBytes(model, bits, 'ggufGpuResidentBytes');
   return ple && file > resident && resident ? file - resident : ple * 1e9 * (bits / 8);
@@ -2157,7 +2179,7 @@ function weightBytes(model, bits, device) {
   const build = buildOf(model, bits); // 붙여넣은 저장소의 파일 — 공식 대신 실제 바이트
   if (build) {
     if (!hostTableTensor(model, device)) return build.bytes;
-    if (build.tableBytes) return build.bytes - build.tableBytes;
+    if (build.tableBytes < build.bytes) return build.bytes - build.tableBytes;
     // 표의 크기를 모르는 비표준 단계는 전부 카드에 올린 것으로 센다(거짓 "들어간다" 방지). 표준 단계는 아래 목록 행의 값으로 간다.
     if (!GPU_QUANTS.some((x) => x.bpw === bits)) return build.bytes;
   }
@@ -2179,7 +2201,7 @@ export function calcParamMemory(model, bits, device) {
   // 매치 안 돼 multiplier=1.0 — 이는 *의도*다: GGUF bpw는 블록 스케일 등 실측 오버헤드를 이미 포함하므로
   // Apple 보정을 또 곱하면 이중계상. ⚠️ 단 기준 bpw는 Llama-3.1-8B 실측이라 소형모델은 임베딩 비중↑로
   // 약간 과소추정될 수 있음(v1 근사 — 모델별 .gguf 실크기 보정은 v2, spec §6).
-  const multiplier = quantAdjustOf(model, bits);
+  const multiplier = quantAdjustOf(model, bits, device);
   return { totalGB: baseTotalGB * multiplier, activeGB: baseActiveGB ? baseActiveGB * multiplier : null };
 }
 
@@ -2243,7 +2265,13 @@ function isMacGguf(model, bits, device) {
 const countsLlamaCpp = (model, bits, device) => isSingleDiscreteCard(device) || isMacGguf(model, bits, device);
 // 실제로 만들어지는 캐시의 비트 — llama.cpp는 32원소 블록이 헤드 폭을 나누지 못하면 8·4비트 캐시로 시작하기를 거부하므로(llama-context.cpp
 // "does not divide n_embd_head_k"), GGUF 경로(한 장·여러 장·GB10 한 대)에서 그런 모델은 16비트로 센다(전제 llamacpp-unquantizable-kv-cache).
+// 맥의 mlx-lm(--kv-bits)은 일반 캐시(KVCache)만 양자화한다: 슬라이딩 창은 "RotatingKVCache Quantization NYI"로 멈추고, 압축 어텐션은 멈추거나(GLM-4.7-Flash)
+// 아무 말 없이 16비트로 남는다(GLM-5.x·DeepSeek의 CacheList·LayerCache). 전제 mlx-unquantizable-kv-cache
+//   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/models/cache.py
+//   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/generate.py (maybe_quantize_kv_cache)
+const mlxCacheStaysF16 = (model) => model.slidingWindow > 0 || Boolean(model.mlaKvLoraRank || model.compressedKv);
 function cacheStaysF16(model, kvBits, device, bits) {
+  if (device?.type === 'apple' && !isMacGguf(model, bits, device)) return kvBits < 16 && mlxCacheStaysF16(model);
   if ((device?.type !== 'gpu' && !isMacGguf(model, bits, device)) || clusterUnitsOf(device) > 1 || !LLAMACPP_KV_BLOCK_SCALE[kvBits]) return false;
   const widths = model.mlaKvLoraRank ? [model.mlaKvLoraRank, model.mlaKvLoraRank + (model.mlaRopeDim || 0)] : [model.kvHeadDim, model.globalHeadDim];
   return widths.some((w) => w > 0 && w % LLAMACPP_KV_BLOCK !== 0);
@@ -2285,7 +2313,7 @@ function oneCardKvBytes(model, ctx, kvBits) {
 //  "머리 수 × 2,048 × 지금까지의 문맥" 크기의 점수 표를 통째로 만든다 — Qwen3.8-27B 128K에서 12 GiB로, 캐시(8 GiB)보다 크다.
 //    폭 192·256·512는 표를 만드는 쪽으로 간다: https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp (use_fallback)
 //    표의 형식은 16비트, 원인 마스크는 칸당 1바이트: https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/fast.cpp
-//    M5부터(macOS 26.2+, MLX 0.32.5+)는 256·512도 표 없이 계산한다: 같은 파일의 is_nax_available()
+//    M5부터(macOS 26.2+, MLX 0.32.5+)는 256·512도 긴 묶음이면 표 없이 계산한다: 같은 파일의 is_nax_available() — 짧은 묶음의 표만 센다(mlxTableRows)
 //    8·4비트 캐시는 칩·폭과 상관없이 표를 만든다: https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/base.py (quantized_scaled_dot_product_attention)
 //  나머지: 캐시가 256칸씩 늘 때 한 층을 새로 복사하고(mlx_lm/models/cache.py step = 256), 선형 어텐션 층은 묶음의 토큰마다 32비트 벡터 하나를 쥔다.
 //  고정 2 GiB = MLX의 나머지 작업 메모리(실측 0.19–0.90 GiB) + 프로그램 자체 1.1 GiB 이상(파이썬·토크나이저·Metal).
@@ -2294,10 +2322,17 @@ function oneCardKvBytes(model, ctx, kvBits) {
 // ============================================================================
 const MLX_PREFILL_STEP = 2048;
 const MLX_TABLE_FREE_WIDTHS = [64, 72, 80, 96, 128];
-const MLX_TABLE_FREE_WIDTHS_M5 = [256, 512];
 const MLX_GROUP_BITS = 0.5; // 값 64개 묶음마다 스케일·바이어스 16비트씩(mlx-lm 기본 group_size 64)
 const chipGeneration = (chip) => Number(/^M(\d+)/.exec(chip ?? '')?.[1] ?? 0);
 const mlxStep = (ctx, device) => Math.min(device.prefillStep || MLX_PREFILL_STEP, Math.max(1, ctx));
+// 표를 만드는 가장 긴 묶음의 토큰 수(0 = 표 없음). M5부터는 폭 256이면 512토큰(헤드 8개 미만은 1,024), 폭 512면 1,024토큰이면서 헤드 × 32토큰 블록이
+// 1,024개 이상일 때 표 없이 계산한다. 프롬프트의 마지막 묶음은 어느 길이든 될 수 있으므로 거기에 못 미치는 가장 긴 묶음을 센다.
+function mlxTableRows(width, heads, kvBits, device, step) {
+  if (kvBits >= 16 && MLX_TABLE_FREE_WIDTHS.includes(width)) return 0;
+  if (kvBits < 16 || chipGeneration(device.chip) < 5) return step;
+  const from = width === 256 ? (heads >= 8 ? 512 : 1024) : width === 512 ? Math.max(1024, 32 * (Math.ceil(1024 / heads) - 1) + 1) : Infinity;
+  return Math.min(step, from - 1);
+}
 // 슬라이딩 층은 묶음을 읽는 동안 창 + 묶음 − 1칸을 든다(cache.py RotatingKVCache._update_concat)
 function mlxKvBytes(model, ctx, kvBits, device) {
   const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1); // 묶음 64의 +0.5비트 = llama.cpp 블록 스케일과 같은 비율
@@ -2310,7 +2345,6 @@ export function mlxPromptMemory(model, ctx, kvBits, deviceOrRam) {
   const cells = padCells(ctx);
   const heads = model.attnHeads || Math.round((model.hiddenSize || 0) / (model.kvHeadDim || 1)) || 32;
   const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1);
-  const freeWidths = kvBits < 16 ? [] : chipGeneration(device.chip) >= 5 ? [...MLX_TABLE_FREE_WIDTHS, ...MLX_TABLE_FREE_WIDTHS_M5] : MLX_TABLE_FREE_WIDTHS;
   let table;
   let copy;
   if (model.mlaKvLoraRank) {
@@ -2320,7 +2354,7 @@ export function mlxPromptMemory(model, ctx, kvBits, deviceOrRam) {
   } else {
     const { globalLayers, localLayers } = model.slidingWindow > 0 ? slidingSplit(model) : { globalLayers: 1, localLayers: 0 };
     const globalWidth = model.globalHeadDim || model.kvHeadDim;
-    const tableOf = (width, keys) => (freeWidths.includes(width) ? 0 : step * keys * (heads * 2 + 1));
+    const tableOf = (width, keys) => mlxTableRows(width, heads, kvBits, device, step) * keys * (heads * 2 + 1);
     table = Math.max(
       globalLayers > 0 ? tableOf(globalWidth, cells) : 0,
       localLayers > 0 ? tableOf(model.kvHeadDim, Math.min(cells, model.slidingWindow + step - 1)) : 0,
@@ -2343,7 +2377,7 @@ function weightOverheadRatio(device, model, bits) {
   if (countsLlamaCpp(model, bits, device)) return 0; // GGUF 파일 크기가 블록 스케일·비양자 텐서를 이미 담고 있다
   if (device?.type === 'apple') {
     // 저장소 파일의 실제 크기와 quantAdjust(저장소 전체 크기로 맞춘 값)에는 스케일·바이어스가 이미 들어 있다. 16비트는 양자화가 없다.
-    return buildOf(model, bits) || quantAdjustOf(model, bits) !== 1 || bits >= 16 ? 0 : MLX_GROUP_BITS / bits;
+    return buildOf(model, bits) || quantAdjustOf(model, bits, device) !== 1 || bits >= 16 ? 0 : MLX_GROUP_BITS / bits;
   }
   return device?.unifiedMemory && clusterUnitsOf(device) === 1 ? 0 : WEIGHT_OVERHEAD_RATIO;
 }
@@ -2370,7 +2404,8 @@ export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
   };
 }
 
-export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
+// 판정이 '넉넉'인 가장 긴 문맥. tight: true면 여유를 남기지 않고 들어가기만 하는 가장 긴 문맥(판정이 '안 맞음'이 되기 직전).
+export function calcMaxContext(model, deviceOrRam, bitsOrQuant, { tight = false } = {}) {
   if (!model.kvHeads || !model.kvHeadDim || !model.layerCount || !model.totalParams) return 0;
   const device = toDevice(deviceOrRam);        // number(ram)→appleDevice / device 객체→그대로
   if (!clusterTensorParallelOk(model, device)) return 0; // 대수로 나눌 수 없는 모델 — 클러스터 수치를 내지 않는다
@@ -2378,9 +2413,9 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const { weightBpw } = quant;
   const kvBits = cacheBitsOf(model, quant.kvBits, device, weightBpw);
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
-  const paramGB = (weightBytes(model, weightBpw, device) * quantAdjustOf(model, weightBpw)) / 1024 ** 3; // PLE: GPU면 상주분만 · Engram FP8 하한 · 출시 FP4 상한
+  const paramGB = (weightBytes(model, weightBpw, device) * quantAdjustOf(model, weightBpw, device)) / 1024 ** 3; // PLE: GPU면 상주분만 · Engram FP8 하한 · 출시 FP4 상한
   // 문맥과 무관한 몫을 먼저 뺀다: 여유 비율 · 가중치와 그 오버헤드 · 고정 상태 · reserve
-  const room = device.memoryGB * (1 - device.headroomRatio) - paramGB * (1 + weightOverheadRatio(device, model, weightBpw)) - calcLinearState(model).totalGB - device.reserveGB;
+  const room = device.memoryGB * (tight ? 1 : 1 - device.headroomRatio) - paramGB * (1 + weightOverheadRatio(device, model, weightBpw)) - calcLinearState(model).totalGB - device.reserveGB;
   const promptGB = (ctx) => {
     const counted = countedPromptGB(km, ctx, kvBits, weightBpw, device);
     return counted ? counted.kvGB + counted.bufferGB : calcKVCache(km, ctx, kvBits).totalGB * (1 + KV_OVERHEAD_RATIO) + ctx * ACTIVATION_GB_PER_TOKEN * clusterUnitsOf(device);
@@ -2388,6 +2423,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   // 문맥이 길어질수록 줄지 않는 합이라 들어가는 가장 긴 문맥을 이분 탐색한다 — 판정과 같은 함수. NaN(정밀도 값이 잘못됨)이면 0
   let low = 0;
   let high = model.maxContext;
+  if (!Number.isFinite(high)) for (high = 1; high < 2 ** 40 && promptGB(high) <= room; high *= 2); // 한도를 적지 않은 모델 — 넘칠 때까지 두 배씩
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
     if (promptGB(mid) <= room) low = mid; else high = mid - 1;
@@ -2464,6 +2500,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
     verdict,
     pct: used / device.memoryGB,
     maxContext: calcMaxContext(model, device, { weightBpw, kvBits }),
+    maxContextTight: calcMaxContext(model, device, { weightBpw, kvBits }, { tight: true }),
     ...(assumptions.length ? { structuralAssumptions: assumptions } : {}),
   };
 }
@@ -2507,10 +2544,19 @@ const LLAMACPP_LAZY_TABLE_GB = 4;
 const CARD_UNEVEN_LAYERS = 1;
 const RAM_UNEVEN_SHARE = 1 / 16;
 
-// 단계는 weightBpw가 정확히 같을 때만 안다. 붙여넣은 저장소의 파일은 다른 파일이다.
+// 단계는 weightBpw가 정확히 같을 때만 안다. 붙여넣은 저장소의 파일은 다른 파일이라, 머리글을 읽었을 때(files[단계].ramSplit)만 안다.
 function ramSplitOf(model, bpw) {
-  const tier = model.builds ? null : GPU_QUANTS.find((q) => q.bpw === bpw)?.tier;
+  if (model.builds) return buildOf(model, bpw)?.ramSplit || [];
+  const tier = GPU_QUANTS.find((q) => q.bpw === bpw)?.tier;
   return (tier && model.ggufRamSplit?.[tier]) || [];
+}
+// 전문가가 아닌 텐서의 상한 — K-quant 이름의 파일은 9.5비트, 그 밖(NVFP4 · MXFP4 · 이름에 단계가 없는 파일)은 나머지를 16비트로 두기도 한다
+// (ggml-org의 Qwen3.8-Flash-Next NVFP4: 16.24비트).
+function nonExpertBits(model, bpw) {
+  const files = model.builds?.files;
+  const tier = files && Object.keys(files).find((t) => files[t] === buildOf(model, bpw));
+  const most = tier && !/^(?:UD-)?(?:I?Q|TQ)\d/i.test(tier) ? 16 * GGUF_F16_SMALL_TENSOR_ALLOWANCE + 0.25 : NON_EXPERT_BITS;
+  return bpw > most ? bpw * GGUF_F16_SMALL_TENSOR_ALLOWANCE : most;
 }
 // 반환 null = 이 길로 답하지 않는다(카드만으로 들어감 · 전문가 층을 모름 · 맥 · 여러 장 · 통합 메모리).
 // systemRamGB를 모르면 verdict는 null이고 필요한 RAM(ramNeededGB)만 돌려준다. layers를 주면 그 수만큼 옮긴 배치를 센다.
@@ -2518,12 +2564,13 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   if (systemRamGB !== null && !(Number.isFinite(systemRamGB) && systemRamGB > 0)) throw new Error('system RAM must be a positive number of GB');
   const device = toDevice(deviceOrRam);
   const x = expertLayers(model);
-  if (!x || !isSingleDiscreteCard(device)) return null;
+  if (!x || !isSingleDiscreteCard(device) || (model.builds && model.builds.kind !== 'gguf')) return null; // safetensors는 llama.cpp가 열지 못한다
+  const count = x.layers.length;
+  if (layers !== null && !(Number.isInteger(layers) && layers >= 0 && layers <= count)) throw new Error(`layers must be a whole number from 0 to ${count}`);
   const whole = simulate(model, device, ctx, bitsOrQuant);
   if ((layers === null && whole.verdict !== 'no') || !Number.isFinite(whole.used)) return null;
   const GB = 1024 ** 3;
-  const count = x.layers.length;
-  const otherBits = whole.weightBpw > NON_EXPERT_BITS ? whole.weightBpw * GGUF_F16_SMALL_TENSOR_ALLOWANCE : NON_EXPERT_BITS;
+  const otherBits = nonExpertBits(model, whole.weightBpw);
   const otherParams = model.experts.others ?? Math.max(0, residentParamsB(model, device) * 1e9 - count * x.paramsPerLayer);
   const [stays, copied, inRam] = ramSplitOf(model, whole.weightBpw); // 공개 파일의 머리글에서 읽은 실제 크기(모르면 상한)
   // 전문가를 다 옮겼을 때 카드에 남는 몫. 초안용(MTP) 블록이 든 파일에서도 그 블록은 켜지 않으면 올라가지 않는다
@@ -2535,8 +2582,8 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   const copy = (copied ? copied / GB : most) + (3 * x.used * ubatchOf(whole.ctx) * model.hiddenSize * 4) / GB + LLAMACPP_COMPUTE_MARGIN_GB;
   const buffer = Math.max(0, copy - computeBufferGB(model, whole.ctx));
   const at = (k) => {
-    const cardWeightsGB = Math.max(0, whole.param - (k === count ? count : k - CARD_UNEVEN_LAYERS) * average);
-    return { layers: k, cardWeightsGB, cardUsedGB: whole.used - whole.param + cardWeightsGB + buffer };
+    const cardWeightsGB = k === 0 ? whole.param : Math.max(0, whole.param - (k === count ? count : k - CARD_UNEVEN_LAYERS) * average);
+    return { layers: k, cardWeightsGB, cardUsedGB: whole.used - whole.param + cardWeightsGB + (k === 0 ? 0 : buffer) };
   };
   let plan = null;
   for (let k = layers ?? 1; k <= count && !plan; k++) {
@@ -2546,19 +2593,20 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   const fitsCard = plan !== null && plan.cardUsedGB <= device.memoryGB;
   plan ??= at(count);
   const tableOnDiskGB = whole.pleOffloadGB > LLAMACPP_LAZY_TABLE_GB ? whole.pleOffloadGB : 0;
-  const ramWeightsGB = Math.min(count, plan.layers + RAM_UNEVEN_SHARE * count) * most + whole.pleOffloadGB - tableOnDiskGB;
+  const ramWeightsGB = (plan.layers === 0 ? 0 : Math.min(count, plan.layers + RAM_UNEVEN_SHARE * count)) * most + whole.pleOffloadGB - tableOnDiskGB;
   const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
   const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
   return {
     ...plan,
     expertLayers: count,
-    cpuMoe: x.layers[plan.layers - 1] + 1, // --n-cpu-moe는 전문가 층이 아니라 층 번호로 센다
+    cpuMoe: plan.layers === 0 ? 0 : x.layers[plan.layers - 1] + 1, // --n-cpu-moe는 전문가 층이 아니라 층 번호로 센다
     memoryGB: device.memoryGB,
     ramWeightsGB,
     ramReserveGB: SYSTEM_RAM_RESERVE_GB,
     ramNeededGB,
     ...(tableOnDiskGB ? { tableOnDiskGB } : {}),
     systemRamGB,
+    ...(stays === undefined ? { upperBound: true } : {}), // 이 단계의 층별 크기를 읽은 파일이 없다 — 카드 · RAM 몫이 실제보다 클 수 있다
     verdict: reason ? 'no' : systemRamGB === null ? null : 'yes',
     ...(reason ? { reason } : {}),
   };
@@ -3031,9 +3079,14 @@ function rowOfShape(raw, c) {
   const type = c.model_type || raw.model_type;
   const hit = ROW_SHAPES.find((s) => s.type === type
     && Object.entries({ ...s.shape, layer_types: s.layers }).every(([k, v]) => (v === null ? c[k] == null : JSON.stringify(c[k]) === JSON.stringify(v))));
-  if (!hit || (c.use_bidirectional_attention ?? 'vision') !== 'vision') return null; // 'vision' = 그림 토큰끼리만 양방향. 글을 만드는 캐시는 그대로다
+  if (!hit || (c.use_bidirectional_attention ?? 'vision') !== 'vision' || (c.num_loops ?? 1) !== 1) return null; // 'vision' = 그림 토큰끼리만 양방향. 글을 만드는 캐시는 그대로다
   const unknown = (scope) => Object.entries(scope).some(([k, v]) => STRUCTURAL_KEY_RE.test(k) && !(k in hit.shape) && !SHAPE_NEUTRAL_KEYS.has(k) && !BENIGN_STRUCTURAL_KEYS.has(k) && !isNumberTag(k, v));
   return unknown(c) || (raw !== c && unknown(raw)) ? null : MODELS.find((m) => m.name === hit.row);
+}
+// 저장소 ID → 목록의 행. sameStructure = 이름이 다른 출시본이지만 층 구조가 같은 저장소 — 답은 그 저장소의 이름으로 낸다.
+export function catalogRowOf(id) {
+  const wanted = String(id ?? '').toLowerCase();
+  return LOCAL_MODELS.find((m) => [...(m.aliases || []), ...(m.sameStructure || [])].some((a) => a.toLowerCase() === wanted)) ?? null;
 }
 // 목록 행의 구조를 다른 저장소 이름으로
 const rowAs = (row, id) => ({
@@ -3359,13 +3412,21 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       HYBRID_LINEAR_TYPES.has(String(raw.model_type)) !== HYBRID_LINEAR_TYPES.has(String(inner.model_type))) {
     throw new Error('최상위와 text_config의 model_type 계열이 서로 달라요 — 계산하지 않습니다');
   }
+  // 융합(cross-attention) 계열은 KV가 이미지 토큰 쪽으로도 자란다.
+  if (raw.cross_attention_layers || raw.cross_attention_config || inner.cross_attention_layers || inner.cross_attention_config) {
+    throw new Error('cross-attention 융합 멀티모달은 아직 지원하지 않아요');
+  }
+  const { max_position_embeddings: limit } = inner; // 문맥 한도는 그 저장소의 것
+  const asRow = (row) => ({ ...rowAs(row, id), ...(Number.isSafeInteger(limit) && limit > 0 ? { maxContext: limit } : {}), parameterSource: 'catalog-shape' });
+  const release = catalogRowOf(id);
+  if (release && !release.aliases.some((a) => a.toLowerCase() === id.toLowerCase())) return asRow(release);
   const twin = rowOfShape(raw, inner);
   if (twin) {
     const counts = parameterEvidence?.safetensorsParameters;
     const params = counts ? Object.values(counts).reduce((a, n) => a + n, 0) : (totalSize || 0) / 2; // 증거가 바이트뿐이면 BF16
     const ratio = params / (twin.totalParams * 1e9);
     if (!(ratio >= 0.75 && ratio <= 1.03)) throw hfError('base_mismatch', `${id} has the layer settings of ${twin.name} but not its parameter count, so its layer structure is unknown`);
-    return { ...rowAs(twin, id), parameterSource: 'catalog-shape' };
+    return asRow(twin);
   }
   // 래퍼와 본체의 계열이 다르면 어느 쪽 구조인지 알 수 없다 — 검증 프로필을 쓰지 않는다.
   const profile = raw !== inner && raw.model_type && inner.model_type && familyOf(raw.model_type) !== familyOf(inner.model_type)
@@ -3375,11 +3436,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
 
   // 멀티모달 래퍼(text_config) 자체는 막지 않는다 — 판정 대상은 *텍스트 본체의 메모리 레이아웃*이고,
   // 가중치는 safetensors 전체 크기(비전 타워 포함)로 잡히므로 전체 체크포인트 기준으로 정합하다.
-  // 대신 텍스트 본체가 아래 게이트를 전부 통과해야 하고, 융합(cross-attention) 계열은 KV가
-  // 이미지 토큰 쪽으로도 자라기 때문에 별도로 거부한다.
-  if (raw.cross_attention_layers || raw.cross_attention_config || inner.cross_attention_layers || inner.cross_attention_config) {
-    throw new Error('cross-attention 융합 멀티모달은 아직 지원하지 않아요');
-  }
+  // 대신 텍스트 본체가 아래 게이트를 전부 통과해야 한다.
   const modelType = familyOf(inner.model_type || raw.model_type);
   const c = modelType === 'gemma3' ? withGemma3Layers(inner) : inner;
   // MTP는 디코더 본체 밖이라 KV·가중치 계산에 들어가지 않는 메타데이터지만, 공시(structuralAssumptions)의
@@ -3878,31 +3935,54 @@ const HF_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[A-Za-z0-9][A-Za-z0-9._-]{0,127
 const RUN_COMMAND = /^(?:ollama|llama-[a-z-]+|lms|hf|huggingface-cli|vllm|docker|mlx_(?:lm|vlm)(?:\.[a-z_]+)?)$/;
 const hfError = (code, message) => Object.assign(new Error(message), { code }); // 화면 문구는 표면이 code로 고른다
 
+const decoded = (part) => { try { return decodeURIComponent(part); } catch { return part; } };
+// 본체가 아닌 safetensors(초안 · 어댑터 · 하위 폴더의 다른 모델)를 콕 집은 링크 — 본체의 답을 주지 않는다. 본체의 조각을 연 링크는 저장소와 같다.
+const isHelperWeights = (path) => /\.safetensors$/i.test(path)
+  && (path.includes('/') || wordsOf(path.replace(/\.safetensors$/i, '')).some((w) => HELPER_WORD.test(w)));
 function readHfRef(value) {
   let text = value;
   let file = null;
+  let folder = null;
+  let revision = null;
   const hosted = /^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(text);
   if (hosted) {
-    const parts = hosted[1].split('/').filter(Boolean);
+    const parts = hosted[1].split('/').filter(Boolean).map(decoded);
     if (/^(?:datasets|spaces|models|docs|blog|papers|collections)$/i.test(parts[0] || '')) return null;
-    if (/^(?:blob|resolve|raw)$/.test(parts[2] || '') && /\.gguf$/i.test(parts.at(-1))) file = parts.slice(4).join('/');
+    if (/^(?:blob|resolve|raw|tree)$/.test(parts[2] || '')) {
+      const path = parts.slice(4).join('/');
+      if (parts[3] && parts[3] !== 'main') revision = parts[3];
+      if (parts[2] === 'tree') folder = path; // 단계 이름의 폴더(…/tree/main/UD-Q4_K_XL)
+      else if (/\.gguf$/i.test(path) || isHelperWeights(path)) file = path;
+    }
     text = parts.slice(0, 2).join('/');
   }
   const m = /^([^:]+)(?::([A-Za-z0-9_-]+))?$/.exec(text);
   if (!m || !HF_ID.test(m[1]) || (!hosted && /\.gguf$/i.test(m[1]))) return null; // 'models/x.gguf'는 내 컴퓨터의 파일 경로다
   const tag = m[2] && !/^latest$/i.test(m[2]) ? m[2].toUpperCase() : null;
-  return { id: m[1], tier: file ? ggufNameParts(file).tier : tag, file };
+  return { id: m[1], tier: file || folder ? ggufNameParts(file || folder).tier : tag, file, ...(revision && { revision }) };
 }
 
+// 실행 명령에서 본체를 가리키는 옵션과, 다른 모델(초안 · 토크나이저 · 어댑터 · 그림 인코더 · 음성)을 가리키는 옵션
+const MODEL_OPTION = /^(?:-hf|-hfr|--hf-repo|-m|--model|--model-path)$/;
+const OTHER_MODEL_OPTION = /draft|specul|tokenizer|adapter|lora|mmproj|vocoder|^-(?:hfd|hfrd|hfv|hfrv|md|mv|mm)$/i;
+function commandModel(program, words) {
+  const all = words.flatMap((w) => { const m = /^(--?[a-z][\w-]*)=(.+)$/i.exec(w); return m ? [m[1], unquoted(m[2])] : [w]; }); // --hf-repo=X
+  const option = (i) => (i > 0 && all[i - 1].startsWith('-') ? all[i - 1] : '');
+  const valueOf = (pattern) => all.find((_, i) => pattern.test(option(i)));
+  const main = valueOf(MODEL_OPTION) ?? all.find((w, i) => !option(i) && readHfRef(w)) ?? all.find((w, i) => !OTHER_MODEL_OPTION.test(option(i)) && readHfRef(w)); // 마지막 = 값이 없는 옵션 뒤
+  const ref = main && readHfRef(main);
+  if (!ref) return /\.gguf$/i.test(main ?? '') ? main.split(/[\\/]/).pop() : program === 'ollama' && /^(?:run|pull|show)$/.test(all[0]) ? all[1] : null;
+  const file = valueOf(/^(?:-hff|--hf-file|--include)$/) ?? (/^(?:hf|huggingface-cli)$/.test(program) ? all.find((w) => /\.gguf$/i.test(w)) : undefined);
+  if (!file || ref.tier) return main;
+  const tier = /[*?]/.test(file) && ggufNameParts(file.replace(/[*?]+/g, '-')).tier; // --include "*UD-Q4_K_M*"
+  return tier ? `${ref.id}:${tier}` : /\.gguf$/i.test(file) && !/[*?]/.test(file) ? `https://huggingface.co/${ref.id}/blob/main/${file}` : main;
+}
+const unquoted = (w) => w.replace(/^["']+|["']+$/g, '');
 // 모델 카드에서 복사한 실행 명령(ollama run … · llama-server -hf … · vllm serve …)이면 모델을 가리키는 낱말만, 아니면 입력 그대로.
 export function modelArgument(input) {
   const text = String(input ?? '').trim();
-  const words = text.split(/\s+/).map((w) => w.replace(/^["']+|["']+$/g, ''));
-  let name = text;
-  if (words.length > 1 && RUN_COMMAND.test(words[0])) {
-    name = words.slice(1).find((w) => readHfRef(w))
-      ?? (words[0] === 'ollama' && /^(?:run|pull|show)$/.test(words[1]) ? words[2] : '') ?? '';
-  }
+  const [program, ...words] = text.split(/\s+/).map(unquoted);
+  const name = words.length && RUN_COMMAND.test(program) ? commandModel(program, words) ?? '' : text;
   return name.replace(/^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i, '');
 }
 
@@ -3918,7 +3998,7 @@ export const standardTier = (tier) => (/^B?F16$/i.test(tier) ? 'FP16' : String(t
 // 우리가 계산하는 단계일 때만 떼어 낸다 — 모르는 형식(…-FP8)은 이름에 남겨 다른 크기로 답하지 않는다.
 export function readModelInput(input) {
   const ref = parseHfRef(input);
-  if (ref) return { name: ref.id, tier: ref.tier, ref };
+  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
   const name = modelArgument(input);
   const { stem, tier } = ggufNameParts(/\.gguf$/i.test(name) ? name : name.replaceAll('/', ' '));
   const known = stem && tier && GPU_QUANTS.some((q) => q.tier === standardTier(tier));
@@ -3953,7 +4033,7 @@ export function safetensorsBytes(siblings) {
 }
 
 // 본체가 아닌 파일의 이름 낱말(이미지 인코더·초안 모델·LoRA·보정 행렬) — 저장소 이름에도 있으면 그 저장소에서는 본체다.
-const HELPER_WORD = /^(?:mmproj|mtp|nextn|dflash|dspark|eagle\d*|medusa|draft|drafter|imatrix|ngram|engram|lora|adapter|projector|vocoder)$/;
+const HELPER_WORD = /^(?:mmproj|mtp|nextn|dflash\d*|dfly|dspark\d*|eagle\d*|medusa|draft|drafter|imatrix|ngram|engram|lora|adapter|projector|vocoder)$/;
 const wordsOf = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const lettersOf = (text) => wordsOf(text).join('');
 
@@ -3979,7 +4059,7 @@ function ggufFilesOf(repo, list, file) {
       continue;
     }
     if (wanted !== null && (lettersOf(p.stem) !== wanted || (p.tier === ggufNameParts(file).tier && folderOf(rfilename) !== folderOf(file)))) continue;
-    const key = [lettersOf(p.stem), p.tier, p.parts].join('|');
+    const key = [folderOf(rfilename), lettersOf(p.stem), p.tier, p.parts].join('|'); // 다른 폴더의 조각은 다른 벌이다
     if (!sets.has(key)) sets.set(key, { stem: lettersOf(p.stem), words: wordsOf(p.stem), tier: p.tier, parts: p.parts, files: new Map() });
     sets.get(key).files.set(p.part, { rfilename, size });
   }
@@ -4007,7 +4087,7 @@ function ggufFilesOf(repo, list, file) {
 
 // 양자화한 safetensors 저장소의 단계 이름 — 저장소 이름에 적힌 것, 없으면 config의 비트 수·방식
 function safetensorsTier(repo, q) {
-  const named = [...repo.matchAll(/(?:^|[-_.])(MXFP4(?:-Q\d)?|NVFP4|FP8|AWQ|GPTQ|\d(?:\.\d+)?-?bit)(?=$|[-_.])/gi)].pop()?.[1];
+  const named = [...repo.matchAll(/(?:^|[-_.])(MXFP4(?:-Q\d)?|NVFP4|FP8|INT[48]|AWQ|GPTQ|\d(?:\.\d+)?-?bit)(?=$|[-_.])/gi)].pop()?.[1];
   if (named) return /bit$/i.test(named) ? `${parseFloat(named)}-bit` : named.toUpperCase();
   return q.bits ? `${q.bits}-bit` : String(q.quant_method || 'quantized').toUpperCase();
 }
@@ -4027,7 +4107,9 @@ export function hfBuilds(metadata, config, { gguf = false, file = null } = {}) {
   }
   const text = config?.text_config || config;
   const q = config?.quantization || config?.quantization_config || text?.quantization_config;
-  const baseId = only(relation('quantized'));
+  // 같은 조직이 원본 옆에 올린 정밀도 판(zai-org/GLM-5.4-FP8)에는 태그가 없다 — 그 원본이 목록에 있을 때만 구조로 쓴다
+  const official = String(metadata?.id || '').replace(/[-_.](?:FP8|INT[48]|NVFP4|MXFP[48]|AWQ|GPTQ)$/i, '');
+  const baseId = only(relation('quantized')) ?? (!tagged && official !== metadata?.id && catalogRowOf(official) ? official : null);
   const mlx = Boolean(config?.quantization);
   if (!q || !(baseId || mlx)) return null; // 원본이 처음부터 양자화 형식인 출시본(gpt-oss·GLM FP8)은 보통 모델로 읽는다
   const bytes = safetensorsBytes(list);
@@ -4054,6 +4136,8 @@ export function pickHfBuild(files, want) {
   return has(w) || has(`UD-${w}`) || null;
 }
 
+// 파일에 담긴 층의 수 — layerCount는 같은 층을 여러 번 도는 모델(Nanbeige · Inkling)에서 도는 횟수만큼 센 값이다
+export const fileLayers = (model) => model.ggufFileSource?.config?.num_hidden_layers || model.layerCount / (model.layerLoops || 1);
 const fileBpw = (model, tier) => (model.builds.files[tier].bytes * 8) / (model.totalParams * 1e9);
 // 이 정밀도가 가리키는 저장소 파일 — 표준 단계의 bpw, 맥의 정수 비트, 또는 hfBuildFor가 준 파일 자신의 bpw
 function buildOf(model, bits) {
@@ -4083,7 +4167,7 @@ export function hfBuildFor(model, want, deviceOrRam) {
     throw hfError('no_such_file', `no ${want || 'Q4_K_M'} file in ${model.sourceId} — it has: ${names.join(', ')}`);
   }
   const standard = GPU_QUANTS.find((x) => pickHfBuild(files, x.tier) === tier);
-  if (hostTableTensor(model, device) && !files[tier].tableBytes && !standard) {
+  if (hostTableTensor(model, device) && !(files[tier].tableBytes < files[tier].bytes) && !standard) {
     throw hfError('table_size_unknown', `${tier} of ${model.sourceId} holds a lookup table that stays outside the card, and its size could not be read from the file`);
   }
   return { tier, bytes: files[tier].bytes, weightBpw: standard ? standard.bpw : fileBpw(model, tier) };
@@ -4103,8 +4187,9 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   if (!builds) return parseHfConfig(id, config, totalSize, parameterEvidence ?? undefined);
   if (!builds.baseId) throw hfError('no_base_model', `${id} does not name one original model (base_model), so its layer structure is unknown`);
   if (!Object.keys(builds.files).length) throw hfError('no_main_file', `${id} has no complete model file that can be told apart by its name — paste the link of the .gguf file you want`);
-  const wanted = builds.baseId.toLowerCase();
-  const origin = LOCAL_MODELS.find((m) => (m.aliases || []).some((a) => a.toLowerCase() === wanted))
+  const own = builds.declared; // GGUF 파일이 스스로 적은 구조 — null이면 못 읽은 것
+  if (own?.complete && own.lacks.length) throw hfError('other_runtime', `${id} holds a file made for another program: its header lacks ${own.lacks[0]}, and the official llama.cpp refuses to open it without that`);
+  const origin = catalogRowOf(builds.baseId)
     || (base && parseHfConfig(base.id, base.config, base.totalSize, base.parameterEvidence ?? undefined));
   if (!origin?.totalParams) throw hfError('base_model_unread', `the original model ${builds.baseId} could not be read`);
   const params = origin.totalParams * 1e9;
@@ -4121,8 +4206,10 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   const tableApart = withoutTable > 0 && builds.paramCount >= withoutTable * 0.9 && builds.paramCount <= withoutTable * 1.02;
   const sameCount = tableApart || (builds.paramCount >= params * 0.75 && builds.paramCount <= most);
   if (builds.paramCount >= params / 2 && !sameCount) throw mismatch('its parameter count differs');
-  const layers = source?.num_hidden_layers || origin.layerCount / (origin.layerLoops || 1);
+  const layers = fileLayers(origin);
   if ((builds.shape?.layers && builds.shape.layers !== layers) || (builds.shape?.hidden && hidden && builds.shape.hidden !== hidden)) throw mismatch('its layers differ');
+  const drafts = 3; // 초안 층을 더해 적고 몇 층이 초안인지는 뒤에 적은 파일이 있다
+  if (own && ((own.layers.length && !own.layers.some((n) => n >= layers && n <= layers + drafts)) || (own.hidden && hidden && own.hidden !== hidden))) throw mismatch('the file itself describes other layers');
   const all = Object.entries(builds.files);
   if (all.some(([, f]) => f.anyBits) && !sameCount) throw mismatch('its file name does not say how it is compressed, and its parameter count is not known to be the same');
   const fits = ([tier, f]) => (f.anyBits ? f.bytes * 8 >= params * 0.75 && f.bytes * 8 <= most * 17 // 1비트 ~ 16비트
@@ -4132,7 +4219,8 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   return {
     ...rowAs(origin, id),
     ...(builds.kind === 'gguf' ? {} : { pleOffloadVerified: false }), // 표를 카드 밖에 두는 것은 llama.cpp 경로다
-    builds: { kind: builds.kind, baseId: builds.baseId, files },
+    ...(own?.context > 0 ? { maxContext: own.context } : {}), // llama.cpp는 파일에 적힌 한도를 쓴다
+    builds: { kind: builds.kind, baseId: builds.baseId, files, ...((own === null || (own && !own.layers.length && !own.hidden)) && { headUnread: true }) },
   };
 }
 
@@ -4142,6 +4230,105 @@ const GGML_BLOCKS = {
   0: [1, 4], 1: [1, 2], 2: [32, 18], 3: [32, 20], 6: [32, 22], 7: [32, 24], 8: [32, 34], 10: [256, 84], 11: [256, 110], 12: [256, 144], 13: [256, 176], 14: [256, 210],
   16: [256, 66], 17: [256, 74], 18: [256, 98], 19: [256, 50], 20: [32, 18], 21: [256, 110], 22: [256, 82], 23: [256, 136], 29: [256, 56], 30: [1, 2], 39: [32, 17], 40: [64, 36], 43: [1, 1],
 };
+// 머리글 전체에서 텐서마다의 크기 → [{ name, bytes }]. 형식 표 대신 다음 텐서의 시작 위치와의 차이로 재므로 처음 보는 형식도 읽힌다(32바이트 맞춤까지 든다).
+// head = 파일 앞부분, fileSize = 그 파일의 크기. GGUF가 아니거나 머리글이 끊겼으면 null — 더 읽어서 다시 부른다.
+const GGUF_VALUE_BYTES = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
+function ggufCursor(head) {
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  let at = 0;
+  const take = (n) => { const from = at; at += n; if (!(at <= head.length)) throw new RangeError('cut'); return from; };
+  const u32 = () => view.getUint32(take(4), true);
+  const u64 = () => { const from = take(8); return view.getUint32(from, true) + view.getUint32(from + 4, true) * 2 ** 32; };
+  const text = () => { const n = u64(); const from = take(n); return new TextDecoder().decode(head.subarray(from, from + n)); };
+  const skip = (type) => {
+    if (type === 8) take(u64());
+    else if (type === 9) {
+      const item = u32();
+      const count = u64();
+      if (item === 8 || item === 9) for (let i = 0; i < count; i += 1) skip(item);
+      else take(GGUF_VALUE_BYTES[item] * count);
+    } else take(GGUF_VALUE_BYTES[type]);
+  };
+  const value = (type) => { if (type === 4) return u32(); if (type === 8) return text(); skip(type); return true; }; // 정수 · 글자만 읽는다
+  return { take, u32, u64, text, skip, value, at: () => at, isGguf: () => u32() === 0x46554747 && u32() >= 2 }; // 'GGUF' · 판
+}
+const cutIsNull = (read) => { try { return read(); } catch (error) { if (error instanceof RangeError) return null; throw error; } };
+export function ggufTensorSizes(head, fileSize) {
+  return cutIsNull(() => {
+    const r = ggufCursor(head);
+    if (!r.isGguf()) return null;
+    const tensors = r.u64();
+    let align = 32;
+    for (let i = r.u64(); i > 0; i -= 1) {
+      const key = r.text();
+      const v = r.value(r.u32());
+      if (key === 'general.alignment') align = v;
+    }
+    const list = [];
+    for (let i = 0; i < tensors; i += 1) {
+      const name = r.text();
+      r.take(r.u32() * 8 + 4);
+      list.push({ name, from: r.u64() });
+    }
+    const end = fileSize - Math.ceil(r.at() / align) * align;
+    const starts = [...list.map((t) => t.from), end].sort((a, b) => a - b);
+    const next = new Map(starts.map((from, i) => [from, starts[i + 1]]));
+    const sizes = list.map(({ name, from }) => ({ name, bytes: next.get(from) - from }));
+    return sizes.every((t) => t.bytes > 0) ? sizes : null;
+  });
+}
+// 머리글에서 파일이 스스로 적은 구조를 읽는다. 공개 파일 52개에서 이 값들은 앞 10 KB 안에 있었고, 배포자가 고쳐 적은 값만 토크나이저(11~17 MB) 뒤에 있다.
+// layers = 가능한 층 수(초안 층을 넣어 세는 파일과 빼고 세는 파일이 있다) · lacks = llama.cpp가 여는 데 필요한데 아직 안 보인 값 · complete = 값을 끝까지 읽었는가.
+// GGUF가 아니거나 구조 이름까지도 못 읽었으면 null.
+const GGUF_REQUIRED = { deepseek41: ['attention.kv_source_layers'] }; // https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/conversion/deepseek41.py
+export function ggufStructure(head) {
+  const r = ggufCursor(head);
+  const values = {};
+  const complete = cutIsNull(() => {
+    if (!r.isGguf()) return null;
+    r.u64();
+    for (let i = r.u64(); i > 0; i -= 1) values[r.text()] = r.value(r.u32());
+    return true;
+  }) === true;
+  const arch = values['general.architecture'];
+  if (!arch) return null;
+  const own = (key) => values[`${arch}.${key}`];
+  const blocks = own('block_count');
+  return {
+    arch, layers: [blocks, blocks - own('nextn_predict_layers')].filter((n) => n > 0), hidden: own('embedding_length') ?? null, context: own('context_length') ?? null,
+    lacks: ['block_count', 'embedding_length', ...(GGUF_REQUIRED[arch] || [])].filter((key) => own(key) === undefined).map((key) => `${arch}.${key}`), complete,
+  };
+}
+// 파일(조각이면 전부)의 머리글 → { ramSplit: [카드에 남는 몫, 한 번에 카드로 복사하는 전문가, RAM에 있는 몫], tableBytes }. 뜻은 행의 ggufRamSplit과 같다.
+// 끊긴 머리글이 있거나 아는 이름의 전문가 텐서가 층마다 있지 않으면 null — 상한으로 센다.
+export function readRamSplit(model, parts) {
+  const x = expertLayers(model);
+  const lists = parts.map(({ head, size }) => ggufTensorSizes(head, size));
+  if (!x || lists.includes(null)) return null;
+  const blocks = fileLayers(model); // 그 뒤의 블록은 초안용(MTP)이라 켜지 않으면 어디에도 올라가지 않는다
+  const layers = new Map(x.layers.map((i) => [i, 0]));
+  let [others, embedding, table, largest] = [0, 0, 0, 0];
+  const tensors = lists.flat();
+  for (const { name, bytes } of tensors) {
+    const block = Number(/^blk\.(\d+)\./.exec(name)?.[1] ?? -1);
+    if (block >= blocks) continue;
+    if (/^blk\.\d+\.ffn_\w*exps\b/.test(name)) {
+      if (!layers.has(block)) return null;
+      layers.set(block, layers.get(block) + bytes);
+      largest = Math.max(largest, bytes);
+    } else if (name.startsWith('per_layer_token_embd')) table += bytes;
+    else if (name === 'token_embd.weight') embedding = bytes;
+    else others += bytes;
+  }
+  const sizes = [...layers.values()];
+  if (sizes.includes(0)) return null;
+  const tied = !tensors.some((t) => t.name === 'output.weight'); // 출력층이 토큰 임베딩과 같은 텐서면 카드에도 있어야 한다
+  const most = Math.max(...sizes);
+  return {
+    ramSplit: [others + (tied ? embedding : 0), model.experts.parts === 2 ? most : Math.floor((most + largest) / 2), sizes.reduce((sum, bytes) => sum + bytes, embedding)],
+    ...(table ? { tableBytes: table } : {}),
+  };
+}
 export function ggufTensorBytes(bytes, name) {
   const want = new TextEncoder().encode(name);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -4240,12 +4427,21 @@ const CAPACITY_TOKEN = /^\d+(?:gb|tb)$/;
 // ── 카드 이름 ──
 // 드라이버·작업 관리자·판매점 표기('NVIDIA GeForce RTX 4060 Laptop GPU', 'Intel(R) Arc(TM) B580 Graphics', 'A100-SXM4-80GB')를
 // 카탈로그 이름과 같은 토큰으로 맞춘다. 버리는 것은 제조사·꾸밈말·장착 방식뿐이고, 모르는 말은 남겨 일치하지 않게 한다.
-const GPU_FILLER = /^(?:nvidia|geforce|amd|radeon|intel|tesla|r|tm|gpu|graphics|card|desktop|generation|founders|edition|pcie|sxm\d*|oam|hbm\d?e?)$/;
+const GPU_FILLER = /^(?:nvidia|geforce|amd|radeon|intel|tesla|r|tm|gpu|graphics|card|desktop|pc|generation|founders|edition|pcie|sxm\d*|oam|hbm\d?e?)$/;
 // 질의에 빠져 있어도 같은 제품인 말(제품군 표시·용량). 여기 없는 말(번호·Ti·SUPER·XT·Laptop·SFF·Ada·장수)이 빠지면 확정하지 않는다.
 const GPU_OPTIONAL = /^(?:rtx|gtx|rx|pro|ai|quadro|arc|blackwell|\d+(?:gb|tb))$/;
+// 다른 글자로 적은 말(한국어 · 일본어 · 중국어 · 러시아어). 여기 없는 말은 버리지 않고 모르는 말로 남긴다 — 'RTX 4090 개조'는 RTX 4090이 아니다.
+const GPU_FOREIGN_WORDS = [
+  ['laptop', '노트북 랩탑 랩톱 모바일 ノート ノートパソコン ラップトップ モバイル 笔记本 笔记本电脑 筆記本 筆記型電腦 笔电 筆電 移动版 移動版 ноутбук ноутбука'],
+  ['', '데스크탑 데스크톱 그래픽 그래픽카드 그래픽스 카드 글카 엔비디아 지포스 라데온 인텔 デスクトップ グラフィックボード グラフィックカード グラボ 台式 台式机 桌面 显卡 顯卡 顯示卡 видеокарта'],
+  ['arc', '아크'], ['quadro', '쿼드로'], ['super', '슈퍼'],
+];
+const GPU_FOREIGN = new Map(GPU_FOREIGN_WORDS.flatMap(([to, words]) => words.split(' ').map((w) => [w, to])));
+const inLatin = (value) => String(value ?? '').replace(/[™®©]/g, ' ').normalize('NFKC').toLowerCase()
+  .replace(/[^\x00-\x7f]+/g, (run) => run.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).map((w) => ` ${GPU_FOREIGN.get(w) ?? 'unknownword'} `).join('') || ' ');
 function gpuNameTokens(value) {
   const out = [];
-  for (const raw of normalizeNameTokens(String(value ?? '').replace(/[™®]/g, ' '))) {
+  for (const raw of normalizeNameTokens(inLatin(value))) {
     if (GPU_FILLER.test(raw)) continue;
     const glued = /^([a-z]{2,})(\d.*)$/.exec(raw); // 'rtx4090' → 'rtx','4090' (a100·b580처럼 한 글자 접두는 그대로)
     for (const t of glued ? [glued[1], glued[2]] : [raw]) {

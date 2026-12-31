@@ -59,16 +59,46 @@ test('the score table: heads x 2,048 x context x 2 bytes, smaller with a smaller
   assert.throws(() => appleDevice(64, { prefillStep: 0 }), /prompt step/);
 });
 
-test('head widths 64 to 128 need no table; M5 and newer chips need none for 256 and 512, unless the cache is quantized', () => {
-  const used = (name, chip, kvBits = 16) => simulate(row(name), appleDevice(128, { chip }), 65536, { weightBpw: 4, kvBits }).used;
-  for (const name of ['gpt-oss-20b', 'Llama-3.1-8B-Instruct', 'Muse-Glimmer-1.5-30B']) assert.equal(used(name, 'M4 Max'), used(name, 'M5 Max'), name);
-  for (const [name, heads] of [['Qwen 3.8 27B', 24], ['Gemma 4 31b', 32], ['Qwen 3.6 35B-A3B', 16]]) {
-    const saved = used(name, 'M4 Max') - used(name, 'M5 Max');
-    assert.ok(Math.abs(saved - (heads * 2048 * 65536 * 2 + 2048 * 65536) / GiB) < 1e-9, `${name} ${saved}`);
-    assert.equal(used(name, 'M4 Max', 8), used(name, 'M5 Max', 8), name); // mlx-lm의 양자화 캐시 경로는 칩과 상관없이 표를 만든다
-    assert.equal(used(name, undefined), used(name, 'M1'), name); // 칩을 모르면 표가 필요한 쪽으로 센다
+// MLX 0.32.5 · 0.33.0 scaled_dot_product_attention.cpp use_fallback(): M5부터는 묶음이 길어야 표 없이 계산한다 — 폭 256은 512토큰(헤드 8개 미만이면 1,024),
+// 폭 512는 1,024토큰이면서 헤드 × 32토큰 블록이 1,024개 이상. 프롬프트의 마지막 묶음은 1~2,048토큰 어느 길이든 될 수 있으므로 그보다 짧은 가장 긴 묶음을 센다.
+test('head widths 64 to 128 need no table; an M5 or newer needs one only for steps too short for its fast path', () => {
+  const at = (name, chip, kvBits = 16, step) => simulate(row(name), appleDevice(128, { chip, ...(step && { prefillStep: step }) }), 65536, { weightBpw: 4, kvBits });
+  const table = (heads, rows) => (heads * rows * 65536 * 2 + rows * 65536) / GiB;
+  for (const name of ['gpt-oss-20b', 'Llama-3.1-8B-Instruct', 'Muse-Glimmer-1.5-30B']) for (const chip of ['M4 Max', 'M5 Max']) assert.equal(at(name, chip).promptTableGB, 0, name);
+  for (const [name, heads, rows] of [['Qwen 3.8 27B', 24, 511], ['Qwen 3.6 35B-A3B', 16, 511], ['Gemma 4 31b', 32, 1023], ['Gemma 4 26b A4B', 16, 2016], ['Gemma 4 e2b', 8, 2048]]) {
+    assert.ok(Math.abs(at(name, 'M4 Max').promptTableGB - table(heads, 2048)) < 1e-9, `${name} M4 ${at(name, 'M4 Max').promptTableGB}`);
+    assert.ok(Math.abs(at(name, 'M5 Max').promptTableGB - table(heads, rows)) < 1e-9, `${name} M5 ${at(name, 'M5 Max').promptTableGB}`);
+    assert.equal(at(name, undefined).used, at(name, 'M1').used, name); // 칩을 모르면 M1–M4로 센다
   }
+  assert.equal(at('Qwen 3.8 27B', 'M4 Max', 8).used, at('Qwen 3.8 27B', 'M5 Max', 8).used); // mlx-lm의 양자화 캐시 경로는 칩과 상관없이 표를 만든다
+  // 256토큰씩 읽게 하면 M5에서도 모든 묶음이 표를 만든다
+  assert.ok(Math.abs(at('Qwen 3.8 27B', 'M5 Max', 16, 256).promptTableGB - table(24, 256)) < 1e-9);
   assert.throws(() => appleDevice(64, { chip: 'M99' }), /unknown Apple chip/);
+});
+
+// mlx-lm --kv-bits: 회전 캐시(슬라이딩 창)는 "RotatingKVCache Quantization NYI"로 멈추고, 압축 캐시는 GLM-4.7-Flash에서 멈추고 GLM-5.x·DeepSeek에서는 16비트로 남는다
+//   https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/models/cache.py (RotatingKVCache.to_quantized · CacheList)
+//   gpt-oss: https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/base.py ("Quantized SDPA does not support attention sinks")
+test('an 8-bit or 4-bit cache is counted only for models whose cache mlx-lm can quantize', () => {
+  const at = (name, kvBits, bits = 4) => simulate(row(name), 128, 65536, { weightBpw: bits, kvBits });
+  for (const name of ['gpt-oss-20b', 'Gemma 4 31b', 'Gemma-3-1B-it', 'Laguna XS 2.1', 'GLM-4.7-Flash', 'GLM-5.4', 'DeepSeek-V4-Flash', 'Muse-Glimmer-1.5-30B']) for (const kvBits of [8, 4]) {
+    const s = at(name, kvBits);
+    assert.equal(s.kvBits, 16, name);
+    assert.equal(s.used, at(name, 16).used, name);
+    assert.ok(s.structuralAssumptions.some((a) => a.id === 'mlx-unquantizable-kv-cache'), name);
+    assert.equal(calcMaxContext(row(name), 128, { weightBpw: 4, kvBits }), calcMaxContext(row(name), 128, { weightBpw: 4, kvBits: 16 }), name);
+  }
+  for (const name of ['Qwen 3.8 27B', 'Llama-3.1-8B-Instruct', 'Granite-4.2-30B']) {
+    assert.equal(at(name, 8).kvBits, 8, name);
+    assert.ok(at(name, 8).kv < at(name, 16).kv, name);
+  }
+  // GGUF 파일은 llama.cpp가 읽는다 — 거기서는 되는 캐시다
+  assert.equal(simulate(row('Gemma 4 31b'), 128, 65536, { weightBpw: Q4, kvBits: 8 }).kvBits, 8);
+  const refused = cli('gpt-oss-20b', '--mac', '48', '--quant', '4', '--kv', '4', '--ctx', '32768');
+  assert.equal(refused.code, 2, refused.out);
+  assert.match(refused.out, /mlx-lm/);
+  assert.match(refused.out, /with --kv 16 it fits/);
+  assert.equal(cli('Qwen3.8-27B', '--mac', '48', '--quant', '4', '--kv', '8', '--ctx', '8192').code, 0);
 });
 
 test('GLM-4.7-Flash style attention builds two tables and unpacks its keys and values', () => {
@@ -118,7 +148,7 @@ test('CLI: a GGUF tier on a Mac is answered as that file, not silently as 8-bit'
 test('CLI: the chip can be named, and the smaller prompt step is offered when it makes the model fit', () => {
   const m4 = JSON.parse(cli('Qwen3.8-27B', '--mac', '48', '--quant', '4', '--ctx', '131072', '--json').out);
   const m5 = JSON.parse(cli('Qwen3.8-27B', '--mac', 'M5 Pro 48', '--quant', '4', '--ctx', '131072', '--json').out);
-  assert.ok(m4.promptTableGB > 12 && m5.promptTableGB === 0, JSON.stringify([m4, m5]));
+  assert.ok(m4.promptTableGB > 12 && m5.promptTableGB > 3 && m5.promptTableGB < 3.1, JSON.stringify([m4, m5]));
   assert.ok(m4.breakdown.overheadGB > m4.promptTableGB); // 표는 overhead 안에 든다 — 분해의 합은 그대로 usedGB
   assert.equal(m5.memoryGB, 48);
   assert.match(m5.hardware, /M5 Pro/);
@@ -129,12 +159,22 @@ test('CLI: the chip can be named, and the smaller prompt step is offered when it
   assert.match(tight.out, /M5/);
 });
 
+test('CLI: for an M5 the answer names the MLX version it assumes and what an older one needs', () => {
+  const ask = (mac, ctx) => cli('Qwen3.8-27B', '--mac', mac, '--quant', '4', '--ctx', ctx).out;
+  const old = simulate(row('Qwen 3.8 27B'), 64, 131072, { weightBpw: 4, kvBits: 16 }).used.toFixed(1);
+  assert.ok(ask('M5 Max 64', '131072').includes(`(for macOS 26.2 and MLX 0.32.5 or later; older versions need ${old} GB)`), ask('M5 Max 64', '131072'));
+  assert.doesNotMatch(ask('M5 Max 64', '4096'), /older versions/);
+  assert.doesNotMatch(ask('M4 Max 64', '131072'), /older versions/);
+});
+
 test('the premise says which chip was counted', () => {
   const ids = (chip, ctx, kvBits = 16, name = 'Qwen 3.8 27B') => (simulate(row(name), appleDevice(64, { chip }), ctx, { weightBpw: 4, kvBits }).structuralAssumptions || []).map((a) => a.id).filter((id) => id.startsWith('mlx'));
   assert.deepEqual(ids(undefined, 131072), ['mlx-prompt-score-table']);
   assert.deepEqual(ids('M4 Max', 131072), ['mlx-prompt-score-table']);
-  assert.deepEqual(ids('M5 Max', 131072), ['mlx-no-prompt-score-table']);
+  assert.deepEqual(ids('M5 Max', 131072), ['mlx-short-step-score-table']);
+  assert.deepEqual(ids('M5 Max', 32768), ['mlx-short-step-score-table']); // 표가 1 GiB보다 작아도, 옛 MLX에서는 3 GiB라고 말한다
   assert.deepEqual(ids('M5 Max', 131072, 8), ['mlx-prompt-score-table']);
+  assert.deepEqual(ids('M5 Max', 131072, 16, 'Gemma 4 e2b'), ['mlx-prompt-score-table']); // 헤드가 8개라 2,048토큰 묶음도 빠른 길에 못 든다
   assert.deepEqual(ids(undefined, 512), []); // 표가 작으면 말하지 않는다
   assert.deepEqual(ids(undefined, 131072, 16, 'gpt-oss-20b'), []);
   assert.deepEqual(ids('M5 Max', 131072, 16, 'GLM-4.7-Flash'), ['mlx-prompt-score-table']);
@@ -146,7 +186,7 @@ test('the premise says which chip was counted', () => {
 test('suggestions keep the chip and offer the smaller prompt step first', () => {
   const m = row('Qwen 3.8 27B'); const q = { weightBpw: 4, kvBits: 16 };
   assert.deepEqual([suggestFix(m, 36, 131072, q).kind, suggestFix(m, 36, 131072, q).step], ['step', 512]);
-  // M5는 표가 없으니 더 작은 묶음을 권할 이유가 없다
+  // M5는 512토큰부터 표 없이 읽으니 묶음을 512로 줄여도 달라지지 않는다
   assert.notEqual(suggestFix(m, appleDevice(24, { chip: 'M5' }), 131072, q).kind, 'step');
   assert.equal(suggestFix(m, 16, 131072, { weightBpw: 4, kvBits: 16 }).kind, 'ram');
 });

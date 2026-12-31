@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { residentFromPsEntry, listRunningOllama } from '../bin/scan-providers.mjs';
 import {
-  buildRuntimeMeasurements, renderRuntimeMeasurements, PARTIAL_VERIFICATION_NOTE,
+  buildRuntimeMeasurements, deviceFromFlags, renderRuntimeMeasurements, PARTIAL_VERIFICATION_NOTE,
 } from '../bin/measure-from-runtime.mjs';
 import { GPUS, gpuDevice } from '../engine.js';
 
@@ -23,6 +23,7 @@ const psEntry = (over = {}) => ({
   details: { format: 'gguf', family: 'qwen3', parameter_size: '0.6B', quantization_level: 'Q4_K_M' },
   expires_at: '2026-09-23T14:38:31.83753-07:00',
   size_vram: 2 * GiB,
+  context_length: 8192,
   ...over,
 });
 
@@ -234,4 +235,21 @@ test('a report names the precision and context that were really loaded', async (
   const odd = await run({ details: { quantization_level: 'IQ2_XXS' } });
   assert.equal(odd.candidates.length, 0);
   assert.match(odd.skipped[0].reason, /IQ2_XXS/);
+});
+
+test('the context comes from the runtime, never from a guess', async () => {
+  const run = (over, extra = {}) => buildRuntimeMeasurements({ fetchImpl: stubFetch({ models: [psEntry(over)] }), env: {}, device: device(), ...extra });
+  const ctxOf = (r) => r.candidates[0].report.candidate.ctx;
+  assert.equal(ctxOf(await run({ context_length: 32768 }, { ctx: 4096 })), 32768); // 실제로 올라간 문맥이 --ctx를 이긴다
+  const silent = await run({ context_length: undefined }); // 문맥을 알려 주지 않는 옛 Ollama
+  assert.equal(silent.candidates.length, 0);
+  assert.match(silent.skipped[0].reason, /context.*--ctx/);
+  assert.equal(ctxOf(await run({ context_length: undefined }, { ctx: 4096 })), 4096);
+});
+
+test('--mac reads the same words here as in every other command', () => {
+  const read = (mac) => { const d = deviceFromFlags({ mac }); return [d.type, d.chip ?? null, d.memoryGB]; };
+  assert.deepEqual(read('M5 Pro 48'), ['apple', 'M5 Pro', 48]);
+  assert.deepEqual(read('64GB'), ['apple', null, 64]);
+  for (const bad of ['0', '4', 'M9 Turbo 48', '48 M5', 'lots']) assert.throws(() => deviceFromFlags({ mac: bad }), /--mac|Apple chip/, bad);
 });

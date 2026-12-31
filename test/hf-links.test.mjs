@@ -344,10 +344,10 @@ const fakeHf = (extra = {}) => {
   } };
 };
 
-test('가져오기: 원본이 목록에 있으면 저장소 목록만 읽는다 (MLX는 config까지)', async () => {
+test('가져오기: 원본이 목록에 있으면 저장소 목록과 파일 맨 앞만 읽는다 (MLX는 목록과 config)', async () => {
   const hf = fakeHf();
   const remote = await fetchHfModel('hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M', hf);
-  assert.equal(hf.seen.length, 1);
+  assert.equal(hf.seen.length, 2); // 목록 + 고른 파일의 첫 64 KiB
   assert.deepEqual([remote.id, remote.tier, remote.revision], ['unsloth/Qwen3.8-27B-GGUF', 'Q4_K_M', repos['unsloth/Qwen3.8-27B-GGUF'].sha]);
   assert.equal(modelFromHfRepo(remote).builds.baseId, 'Qwen/Qwen3.8-27B');
   const mac = fakeHf();
@@ -359,7 +359,7 @@ test('가져오기: 원본이 목록에 있으면 저장소 목록만 읽는다 
 test('가져오기: 원본이 또 다른 GGUF 저장소면 그 원본까지 따라간다', async () => {
   const hf = fakeHf();
   const model = modelFromHfRepo(await fetchHfModel('SC117/Qwen4-35B-A3B-abliterated-UD-GGUF', hf));
-  assert.deepEqual([model.builds.baseId, model.layerCount, hf.seen.length], ['Qwen/Qwen4-35B-A3B', row('Qwen4-35B-A3B').layerCount, 2]);
+  assert.deepEqual([model.builds.baseId, model.layerCount, hf.seen.length], ['Qwen/Qwen4-35B-A3B', row('Qwen4-35B-A3B').layerCount, 3]); // 두 저장소의 목록 + 파일 맨 앞
   // 서로를 원본이라고 적은 저장소에서 멈춘다
   const sha = 'b'.repeat(40);
   const loop = { siblings: [{ rfilename: 'A-Q4_K_M.gguf', size: 5e9 }], sha };

@@ -18,15 +18,15 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 **What it did.** Long contexts were answered "fits" on Macs that run out of memory. Qwen3.8-27B at 4-bit with 128K tokens peaked at 37.0 GiB on an M5 Max; FitLLM said 29.8. Of 33 published peaks for our catalog models, 12 were above our figure, by up to 7.3 GiB. In the other direction, 8-bit weights were counted 5% too high, 16-bit weights 12%, and Gemma 4 at 4 and 8 bits 12%.
 
-**The fix.** The engine now counts what MLX allocates: the real size of its 4-bit and 8-bit weights, the score table, and its work buffers. It knows that M5 and newer chips do not need the table for most models, so give your chip: `--mac "M5 Pro 48"`. If only the table is in the way, the answer now says that `--prefill-step-size 512` makes it fit.
+**The fix.** The engine now counts what MLX allocates: the real size of its 4-bit and 8-bit weights, the score table, and its work buffers. M5 and newer chips with macOS 26.2 and MLX 0.32.5 or later need only a quarter to half of the table for most models, so give your chip: `--mac "M5 Pro 48"`. If only the table is in the way, the answer now says that `--prefill-step-size 512` makes it fit. An 8-bit or 4-bit cache is refused for models whose cache mlx-lm cannot make smaller (Gemma, gpt-oss, Laguna, GLM-4.7-Flash, GLM-5.x, DeepSeek); we used to count it.
 
-**How it was checked.** 49 peaks that mlx-lm printed, from five public reports, [stored here](test/fixtures/mlx-peak-memory-2026-12-31.json). None is above the new figure; it is 1.1 to 1.8 GiB above them when the weights of the same build are used. [The table is in the README](README.md#macs-with-mlx-calculated-vs-measured), with what we could not check. Compared with 2.25.0 over 152,361 combinations of Mac, model, precision, cache type and context, 5,378 answers became stricter and 2,410 looser. At the default 8K context with a 16-bit cache it is 44 and 142.
+**How it was checked.** 49 peaks that mlx-lm printed, from five public reports, [stored here](test/fixtures/mlx-peak-memory-2026-12-31.json). None is above the figure we give without a chip name; it is 1.1 to 1.8 GiB above them when the weights of the same build are used. Twelve of them come from an M5 with an MLX from before 0.32.5 or an unnamed one, which needs the whole table; if you name an M5 we assume 0.32.5 or later, and the answer says that older versions need more. [The table is in the README](README.md#macs-with-mlx-calculated-vs-measured), with what we could not check. Compared with 2.25.0 over 152,361 combinations of Mac, model, precision, cache type and context, 4,366 answers became stricter and 2,824 looser. At the default 8K context with a 16-bit cache it is 44 and 139.
 
 We listed this error as "known, not fixed yet" on 2026-12-30.
 
 ### Macs: a GGUF file was answered as 8-bit MLX
 
-`--mac 36 --quant Q4_K_M` ignored the file type and answered for 8-bit without a word, and so did a pasted file name or Ollama tag. GGUF files on a Mac are now counted at their own size with llama.cpp's buffers, and an unknown precision ends with exit 2.
+`--mac 36 --quant Q4_K_M` ignored the file type and answered for 8-bit without a word. (A pasted file name or an Ollama tag got no answer at all: exit 2.) GGUF files on a Mac are now counted at their own size with llama.cpp's buffers, and an unknown precision ends with exit 2.
 
 ### GLM-5.2 and GLM-5.3 need more memory at a long context than we said
 
@@ -44,11 +44,15 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 ### A name was answered with a different product
 
-`RTX 4070 SUPER` was answered as the RTX 4070 Ti SUPER (16 GB instead of 12), `RTX 2080` as the RTX 2080 Ti, `GLM-4.7` as GLM-4.7-Flash, and `Gemma 3` as its 1B model. The search took the only entry that contained the words. A name now resolves only when no word that tells products apart (Ti, SUPER, Laptop, Flash, a size) is missing from it. Otherwise the tool lists what you may have meant and ends with exit 2. We also added 99 graphics cards, laptops included.
+`RTX 4070 SUPER` was answered as the RTX 4070 Ti SUPER (16 GB instead of 12), `RTX 2080` as the RTX 2080 Ti, `GLM-4.7` as GLM-4.7-Flash, and `Gemma 3` as its 1B model. The search took the only entry that contained the words. Words in other scripts were dropped before the search, so `RTX 4090 노트북` (Korean for laptop, 16 GB) was answered as the 24 GB desktop card. A name now resolves only when no word that tells products apart (Ti, SUPER, Laptop, Flash, a size) is missing from it. Otherwise the tool lists what you may have meant and ends with exit 2. We also added 99 graphics cards, laptops included.
 
 ### Pasted Hugging Face links did not use the files behind them
 
 An MLX repository was counted from its parameter count (12.8 GiB for one that is 14.95 GiB), an FP8 repository was answered at Q4_K_M size, and GGUF repositories were refused. The real bytes of the chosen file are used now, and a repository that does not match its original model is refused.
+
+### A "tight" answer came with a maximum context below the one it had just answered
+
+`Granite-4.2-30B` at Q5_K_M with 8K tokens on an RTX 4090 was "tight", and the next line said the maximum context was about 4K. That number was the longest context that still leaves some room. The answer now gives both, "~4K tokens with room to spare, ~9K at most", and the JSON output has `maxContextTight` next to `maxContext`.
 
 ### A crash looked like "won't fit"
 

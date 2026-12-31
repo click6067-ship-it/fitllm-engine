@@ -133,7 +133,7 @@ test('16 GB GPU: gpt-oss-20b fits at Q4_K_M and Q8_0 (8K), F16 is tight; 2.21.4 
   }
 });
 
-test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on every device kind and tier, except the published GGUF floor of that exact tier', () => {
+test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on every device kind and tier, except the published GGUF floor of that exact tier and MLX sizes on graphics cards', () => {
   const multiplier = { 'Gemma 4 e2b': { 16: 1.0, 8: 1.15, 4: 1.39 }, 'Gemma 4 e4b': { 16: 1.0, 8: 1.11, 4: 1.29 }, 'Gemma 4 31b': { 16: 1.02, 8: 1.1, 4: 1.2 }, 'Gemma 4 26b A4B': { 16: 1.01, 8: 1.1, 4: 1.2 }, 'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 }, 'Gemma-3-1B-it': { 16: 1.0, 8: 1.39, 4: 1.47 },
     'Inkling 2 Mini': { 16: 1.0, 8: 0.69, 4: 1.32 }, 'Qwen3.8-Flash-Next': { 16: 1.0, 8: 1.09, 4: 1.24 }, 'GLM-5.3-Flash': { 4: 1.27 }, 'Hy4.1-flash': { 4: 1.2 } };
   const devices = [gpu('RTX 4090'), gpu('DGX Spark 128GB'), gpu('4× DGX Spark 128GB'), appleDevice(64), undefined];
@@ -148,7 +148,8 @@ test('rows without nativeFp4Params keep the 2.21.4 weight formula bit-for-bit on
         // 공개 GGUF 하한(gguf-file-floor.test.mjs) — 그 단계 bpw 요청에만. PLE를 host에 두는 경로는 상주 몫(Qwen4만 있음)을 쓴다
         const q = GPU_QUANTS.find((x) => x.bpw === bits);
         const published = (q && (ple ? m.ggufGpuResidentBytes : m.ggufFileBytes)?.[q.tier]) || 0;
-        const expected = (Math.max((m.totalParams - ple) * 1e9 * (bits / 8) + floor, published) / GIB) * ((multiplier[m.name] && multiplier[m.name][bits]) || 1.0);
+        const mlx = d?.type === 'gpu' ? 1 : multiplier[m.name]?.[bits] || 1; // MLX 저장소의 실제 크기 — GGUF만 여는 카드에는 곱하지 않는다(2.26.0)
+        const expected = (Math.max((m.totalParams - ple) * 1e9 * (bits / 8) + floor, published) / GIB) * mlx;
         assert.equal(calcParamMemory(m, bits, d).totalGB, expected, `${m.name} ${bits} ${d?.type}`);
         checked++;
       }

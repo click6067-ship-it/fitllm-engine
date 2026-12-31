@@ -16,8 +16,10 @@ import {
 const DEFAULT_CTX = 8192;
 const DEFAULT_TIER = 'Q4_K_M'; // GGUF 배포본의 사실상 기본 — 런타임이 양자화를 알려 주지 않을 때만 쓴다
 
-// 런타임이 알려 준 양자화 이름 → 우리가 세는 단계. 모르는 이름이면 null.
-export function tierOf(quant) {
+// 런타임이 알려 준 양자화 이름 → 우리가 세는 단계(맥의 MLX 모델은 비트 수). 크기를 모르는 이름이면 null.
+export function tierOf(quant, device) {
+  const [, bits] = /^(4|8|16)[-_ ]?bits?$/i.exec(quant ?? '') || [];
+  if (bits && device?.type === 'apple') return { tier: `${bits}-bit`, bpw: Number(bits) };
   return GPU_QUANTS.find((q) => q.tier === standardTier(quant ?? '')) ?? null;
 }
 
@@ -73,9 +75,10 @@ export async function buildScan(deps = {}) {
     models: result.models.map((installed) => {
       const resolution = resolveInstalled(installed.id, deps.resolver);
       let verdict = null;
-      if (resolution.status === 'resolved' && device) {
+      const reported = installed.quant && !/^unknown$/i.test(installed.quant) ? installed.quant : null;
+      const tier = tierOf(reported ?? DEFAULT_TIER, device); // 이름은 아는데 크기를 모르면 null — 다른 정밀도의 크기로 답하지 않는다
+      if (resolution.status === 'resolved' && device && tier) {
         try {
-          const tier = tierOf(installed.quant) ?? tierOf(DEFAULT_TIER);
           const quant = { weightBpw: tier.bpw, kvBits: 16 };
           const sim = simulate(resolution.model, device, ctx, quant);
           verdict = { verdict: sim.verdict, quant: tier.tier, usedGB: sim.used, freeGB: sim.free, maxContext: calcMaxContext(resolution.model, device, quant) };
@@ -91,6 +94,7 @@ export async function buildScan(deps = {}) {
         catalogModel: resolution.status === 'resolved' ? resolution.model.name : null,
         resolution: resolution.status,
         fit: verdict,
+        ...(tier ? {} : { unsizedQuant: installed.quant }),
       };
     }),
   }));
@@ -135,6 +139,8 @@ export function renderScan(scan) {
         const mark = VERDICT_MARK[item.fit.verdict] || item.fit.verdict;
         lines.push(`  ${mark}  ${item.installedId}  →  ${item.catalogModel} @ ${item.fit.quant}`);
         lines.push(`        ${fmtGB(item.fit.usedGB)} used, ${fmtGB(item.fit.freeGB)} free${facts ? `  (on disk: ${facts})` : ''}`);
+      } else if (item.resolution === 'resolved' && item.unsizedQuant) {
+        lines.push(`  ?      ${item.installedId}  →  ${item.catalogModel}  (installed as ${item.unsizedQuant}, which this engine has no size for)${size ? `  (on disk: ${size})` : ''}`);
       } else if (item.resolution === 'resolved') {
         lines.push(`  —      ${item.installedId}  →  ${item.catalogModel}  (no hardware detected)`);
       } else {

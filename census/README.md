@@ -11,18 +11,18 @@ Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/he
 |---|---|---|
 | M1 8GB | 8GB | ❌ none comfortably at ~4-bit |
 | M2 16GB | 16GB | **Gemma 4 e2b** (5.1B) — free 3.34GB, up to ~12K ctx |
-| M4 32GB | 32GB | **Nemotron-Cascade-3-30B-A3B** (31.577940288B) — free 6.86GB, up to ~76K ctx |
-| M5 Max 64GB | 64GB | **Qwen4-35B-A3B** (56.823261843B) — free 25.49GB, up to ~492K ctx |
-| M4 Max 128GB | 128GB | **Laguna S 2.1** (117.562B) — free 57.66GB, up to ~654K ctx |
-| M3 Ultra 512GB | 512GB | **GLM-5.4** (753.98586061B) — free 103.69GB, up to ~10K ctx |
-| RTX 3060 12GB | 12GB | **Mellum2.1-12B-A2.5B-Thinking** (12.149923072B) — free 1.35GB, up to ~60K ctx |
+| M4 32GB | 32GB | **Nemotron-Cascade-3-30B-A3B** (31.6B) — free 6.86GB, up to ~76K ctx |
+| M5 Max 64GB | 64GB | **Qwen4-35B-A3B** (56.8B) — free 25.36GB, up to ~307K ctx |
+| M4 Max 128GB | 128GB | **Laguna S 2.1** (117.6B) — free 57.66GB, up to ~654K ctx |
+| M3 Ultra 512GB | 512GB | **GLM-5.4** (754B) — free 103.69GB, up to ~10K ctx |
+| RTX 3060 12GB | 12GB | **Mellum2.1-12B-A2.5B-Thinking** (12.1B) — free 1.35GB, up to ~60K ctx |
 | RTX 4060 Ti 16GB | 16GB | **gpt-oss-20b** (20.9B) — free 2.46GB, up to ~78K ctx |
-| RTX 4090 | 24GB | **Laguna XS 2.1** (33.443B) — free 2.25GB, up to ~35K ctx |
-| RTX 5090 | 32GB | **Qwen4-35B-A3B** (56.823261843B) — free 7.56GB, up to ~248K ctx |
-| RX 7900 XTX | 24GB | **Laguna XS 2.1** (33.443B) — free 2.25GB, up to ~35K ctx |
-| RTX PRO 6000 Blackwell | 96GB | **Qwen3.8-Flash-Next** (179.999981459B) — free 14.5GB, up to ~262K ctx |
+| RTX 4090 | 24GB | **Laguna XS 2.1** (33.4B) — free 2.25GB, up to ~35K ctx |
+| RTX 5090 | 32GB | **Qwen4-35B-A3B** (56.8B) — free 7.56GB, up to ~248K ctx |
+| RX 7900 XTX | 24GB | **Laguna XS 2.1** (33.4B) — free 2.25GB, up to ~35K ctx |
+| RTX PRO 6000 Blackwell | 96GB | **Qwen3.8-Flash-Next** (180B) — free 14.5GB, up to ~262K ctx |
 | A100 80GB | 80GB | **gpt-oss-120b** (116.8B) — free 18.7GB, up to ~131K ctx |
-| H200 141GB | 141GB | **Hy4.1-flash** (220.257630765B) — free 47.41GB, up to ~1049K ctx |
+| H200 141GB | 141GB | **Hy4.1-flash** (220.3B) — free 47.41GB, up to ~1049K ctx |
 
 ## Smallest device that runs each model (~4-bit, 8K ctx)
 
@@ -37,49 +37,49 @@ Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/he
 | Qwen-AgentWorld-35B-A3B | 34.7B | RTX 4090 | M6 32GB |
 | Gemma 4 e2b | 5.1B | RTX 3050 6GB | M6 16GB |
 | Gemma 4 e4b | 8B | RTX 3050 6GB | M6 16GB |
-| Gemma 4 12b | 11.95B | RTX 2080 Ti | M3 Pro 18GB |
+| Gemma 4 12b | 11.9B | RTX 2080 Ti | M3 Pro 18GB |
 | Gemma 4 26b A4B | 25.5B | RX 7900 XT | M6 32GB |
 | Gemma 4 31b | 30.7B | RTX 4090 | M6 32GB |
 | Llama-3.2-3B-Instruct | 3.2B | RTX 3050 6GB | M6 16GB |
 | Llama-3.1-8B-Instruct | 8B | RTX 4060 Ti 8GB | M6 16GB |
-| MiniCPM5-1B | 1.081B | GTX 1650 SUPER | M6 16GB |
-| Qwen3-0.6B | 0.596B | GTX 1650 SUPER | M6 16GB |
-| Qwen3-1.7B | 1.721B | RTX 3050 6GB | M6 16GB |
-| Llama-3.2-1B-Instruct | 1.236B | GTX 1650 SUPER | M6 16GB |
+| MiniCPM5-1B | 1.08B | GTX 1650 SUPER | M6 16GB |
+| Qwen3-0.6B | 0.6B | GTX 1650 SUPER | M6 16GB |
+| Qwen3-1.7B | 1.72B | RTX 3050 6GB | M6 16GB |
+| Llama-3.2-1B-Instruct | 1.24B | GTX 1650 SUPER | M6 16GB |
 | Gemma-3-1B-it | 1B | GTX 1650 SUPER | M6 16GB |
 | Hy3 | 298.8B | B200 | M2 Ultra 192GB |
-| Qwen 3.8 27B | 27.781B | RTX 4090 | M6 32GB |
-| Qwen 3.8 2.4T-A95B | 2446.183B | — | — |
-| Laguna XS 2.1 | 33.443B | RTX 4090 | M6 32GB |
-| Laguna S 2.1 | 117.562B | RTX PRO 6000 Blackwell | M5 Ultra 96GB |
-| Spark-X2.5-4B | 4.112B | RTX 4060 Ti 8GB | M6 16GB |
-| Granite-4.2-30B | 29.277B | RTX 4090 | M6 32GB |
+| Qwen 3.8 27B | 27.8B | RTX 4090 | M6 32GB |
+| Qwen 3.8 2.4T-A95B | 2446.2B | — | — |
+| Laguna XS 2.1 | 33.4B | RTX 4090 | M6 32GB |
+| Laguna S 2.1 | 117.6B | RTX PRO 6000 Blackwell | M5 Ultra 96GB |
+| Spark-X2.5-4B | 4.11B | RTX 4060 Ti 8GB | M6 16GB |
+| Granite-4.2-30B | 29.3B | RTX 4090 | M6 32GB |
 | GLM-5.3 | 753B | — | M3 Ultra 512GB |
-| MiniCPM5-2B | 2.517B | RTX 3050 6GB | M6 16GB |
-| Nex-N2.5-mini | 35.107B | RTX 4090 | M6 32GB |
-| Nex-N2.5-Pro | 396.802B | 4× DGX Spark 128GB | M5 Ultra 256GB |
+| MiniCPM5-2B | 2.52B | RTX 3050 6GB | M6 16GB |
+| Nex-N2.5-mini | 35.1B | RTX 4090 | M6 32GB |
+| Nex-N2.5-Pro | 396.8B | 4× DGX Spark 128GB | M5 Ultra 256GB |
 | DeepSeek-V4.1-Flash-1017 | 763.2B | — | — |
 | DeepSeek-V4-Flash | 290.9B | B200 | M2 Ultra 192GB |
 | DeepSeek-V4-Pro | 1598.8B | — | — |
 | Muse Spark Open | 822B | — | M3 Ultra 512GB |
-| Spark-X2.6-4B | 4.112B | RTX 4060 Ti 8GB | M6 16GB |
-| Aion-1.0-Instruct-2.3B | 2.288831488B | RTX 3050 6GB | M6 16GB |
-| Mellum2.1-12B-A2.5B-Thinking | 12.149923072B | RTX 2080 Ti | M6 16GB |
-| Flint | 39.785287456B | RTX 5090 | M6 32GB |
-| Sarvam-105B-1711-BF16 | 106.031767424B | RTX PRO 5000 Blackwell 72GB | M5 Ultra 96GB |
-| Qwen4-35B-A3B | 56.823261843B | RTX 5090 | M5 Pro 48GB |
-| Muse-Glimmer-1.5-30B | 29.776626688B | RTX 4090 | M6 32GB |
+| Spark-X2.6-4B | 4.11B | RTX 4060 Ti 8GB | M6 16GB |
+| Aion-1.0-Instruct-2.3B | 2.29B | RTX 3050 6GB | M6 16GB |
+| Mellum2.1-12B-A2.5B-Thinking | 12.1B | RTX 2080 Ti | M6 16GB |
+| Flint | 39.8B | RTX 5090 | M6 32GB |
+| Sarvam-105B-1711-BF16 | 106B | RTX PRO 5000 Blackwell 72GB | M5 Ultra 96GB |
+| Qwen4-35B-A3B | 56.8B | RTX 5090 | M5 Pro 48GB |
+| Muse-Glimmer-1.5-30B | 29.8B | RTX 4090 | M6 32GB |
 | DeepSeek-V4.1-Flash-1214 | 763.2B | — | — |
-| MiniCPM5-15B-A2.5B | 15.00255664B | RTX 5070 | M3 Pro 18GB |
-| Nanbeige4.3-3B | 4.169800704B | RTX 4060 Ti 8GB | M6 16GB |
-| Flint v1.1 | 39.785287456B | RTX 5090 | M6 32GB |
-| Nemotron-Cascade-3-30B-A3B | 31.577940288B | RTX 5090 | M6 32GB |
-| GLM-5.4 | 753.98586061B | — | M3 Ultra 512GB |
-| Hy4.1-flash | 220.257630765B | RTX PRO 6000 Blackwell | M2 Ultra 192GB |
-| Inkling 2 Mini | 26.38864128B | RTX 4090 | M6 32GB |
-| NemoChonk Nano 95B | 100.162354911B | RTX PRO 5000 Blackwell 72GB | M5 Pro 64GB |
-| Qwen3.8-Flash-Next | 179.999981459B | RTX PRO 6000 Blackwell | M5 Max 128GB |
-| GLM-5.3-Flash | 321.32303139B | 2× DGX Spark 128GB | M5 Ultra 256GB |
+| MiniCPM5-15B-A2.5B | 15B | RTX 5070 | M3 Pro 18GB |
+| Nanbeige4.3-3B | 4.17B | RTX 4060 Ti 8GB | M6 16GB |
+| Flint v1.1 | 39.8B | RTX 5090 | M6 32GB |
+| Nemotron-Cascade-3-30B-A3B | 31.6B | RTX 5090 | M6 32GB |
+| GLM-5.4 | 754B | — | M3 Ultra 512GB |
+| Hy4.1-flash | 220.3B | RTX PRO 6000 Blackwell | M2 Ultra 192GB |
+| Inkling 2 Mini | 26.4B | RTX 4090 | M6 32GB |
+| NemoChonk Nano 95B | 100.2B | RTX PRO 5000 Blackwell 72GB | M5 Pro 64GB |
+| Qwen3.8-Flash-Next | 180B | RTX PRO 6000 Blackwell | M5 Max 128GB |
+| GLM-5.3-Flash | 321.3B | 2× DGX Spark 128GB | M5 Ultra 256GB |
 
 ## Cards that share rows
 

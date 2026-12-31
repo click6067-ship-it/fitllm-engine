@@ -67,6 +67,8 @@ for (const m of LOCAL_MODELS) {
         measured_kv: meas ? KV_LABEL[meas.kvBits] || null : null,           // 스키마 3에서 더한 열 — 위치로 읽는 소비자를 위해 맨 뒤에 둔다
         measured_env: meas ? meas.environment || null : null,
         measured_count: meas ? meas.count : null,
+        max_context_tight: s.maxContextTight,                               // 빠듯해도(여유 몫 없이) 들어가는 최대 문맥
+        measured_device: meas ? meas.device : null,                         // 이 줄을 같이 쓰는 다른 카드(devices.csv)에서 잰 값이 아니다
       });
     }
   }
@@ -89,6 +91,9 @@ const header = {
     measurement_match: 'What differs between this row and the reading. same_setup = same context length, F16 cache and environment; otherwise it names each difference: different_ctx, different_kv, different_env, or several joined with + (different_ctx+kv). Graphics-card rows are predicted for Windows with a display (2.0 GiB reserved); a card on Linux without a display reserves 0.6 GiB.',
     measured_kv: 'KV cache precision of the reading: F16, Q8 or Q4. Every row is predicted at F16.',
     measured_env: 'What else used the graphics card during the reading: windows-display, linux-display or linux-headless. Empty for Macs and GB10 systems and where the report does not say.',
+    max_context: 'Longest context, in tokens, that still leaves the headroom a "yes" verdict asks for. 0 or below ctx when the row itself is "tight".',
+    max_context_tight: 'Longest context, in tokens, that fits at all, with a "tight" verdict or better.',
+    measured_device: 'The device the reading was taken on. Cards that read this row through devices.csv share its prediction, not its reading.',
     measured_count: 'Readings in the ledger for this model, device and quant. Only one is shown: the one at this row’s context length, or the last one listed.',
     units: 'Predicted *_gb columns are GiB-based (1024³), matching nvidia-smi/Activity Monitor style labels; measured_unit records the measurement’s own unit if reported.',
   },
@@ -119,6 +124,7 @@ writeFileSync(OUT + 'manifest.json', JSON.stringify({
 }, null, 1));
 
 // ── README: 사람용 요약 ──
+const billions = (n) => `${+n.toFixed(n < 10 ? 2 : 1)}B`;
 const ICON = { yes: '✅', tight: '⚠️', no: '❌' };
 const q4of = (p) => (p === 'gpu' ? 'Q4_K_M' : '4bit');
 const find = (model, device, quant) => rows.find((r) => r.model === model && r.device === device && r.quant === quant);
@@ -130,14 +136,14 @@ const starter = REP_DEVICES.map((name) => {
   const q4 = q4of(d.platform);
   const fits = rows.filter((r) => r.device === name && r.quant === q4 && r.verdict === 'yes').sort((a, b) => b.params_b - a.params_b);
   const top = fits[0];
-  return `| ${name} | ${d.memoryGB}GB | ${top ? `**${top.model}** (${top.params_b}B) — free ${top.free_gb}GB, up to ~${Math.round(top.max_context / 1000)}K ctx` : '❌ none comfortably at ~4-bit'} |`;
+  return `| ${name} | ${d.memoryGB}GB | ${top ? `**${top.model}** (${billions(top.params_b)}) — free ${top.free_gb}GB, up to ~${Math.round(top.max_context / 1000)}K ctx` : '❌ none comfortably at ~4-bit'} |`;
 }).filter(Boolean).join('\n');
 
 const minDevice = LOCAL_MODELS.map((m) => {
   const min = (p) => devices.filter((d) => d.platform === p).sort((a, b) => a.memoryGB - b.memoryGB)
     .find((d) => { const r = find(m.name, d.name, q4of(p)); return r && r.verdict !== 'no'; });
   const g = min('gpu'), mac = min('mac');
-  return `| ${m.name} | ${m.totalParams}B | ${g ? g.name : '—'} | ${mac ? mac.name : '—'} |`;
+  return `| ${m.name} | ${billions(m.totalParams)} | ${g ? g.name : '—'} | ${mac ? mac.name : '—'} |`;
 }).join('\n');
 
 // PLE 전제 공개 — Gemma 4 e2b/e4b GPU 행은 pinned llama.cpp/GGUF 입력층 host 배치에 근거해 PLE 텐서를 제외한다.

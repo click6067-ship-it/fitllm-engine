@@ -12,9 +12,9 @@ const read = (rel) => readFileSync(url(rel), 'utf8');
 const readJson = (rel) => JSON.parse(read(rel));
 const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).digest('hex');
 
-// vectors 바이트 — 1.15.0(2026-12-31): 새 모델 여섯의 캐시·버퍼·상태와 카드 + RAM 배치 10개 추가(74 → 84). 기존 가운데 7개가 바뀐다 — GLM-5.2 토큰당 캐시(색인 키),
+// vectors 바이트 — 1.15.0(2026-12-31): 새 모델 여섯의 캐시·버퍼·상태와 카드 + RAM 배치 10개 추가(76 → 86). 기존 가운데 7개가 바뀐다 — GLM-5.2 토큰당 캐시(색인 키),
 // Gemma 4 e2b·e4b와 V4-Flash의 버퍼(llama.cpp가 스스로 계산한 값에 맞춘 선), 카드 + RAM 3개(공개 파일 머리글에서 읽은 실제 크기).
-// 1.14.0(2026-12-31): 맥이 가중치 밖에 잡는 메모리 10개 추가(64 → 74), 기존 64개는 그대로. 러너에 mac_bytes 종류가 생겼다.
+// 1.14.0(2026-12-31): 맥이 가중치 밖에 잡는 메모리 12개 추가(64 → 76), 기존 64개는 그대로. 러너에 mac_bytes 종류가 생겼다.
 // 1.13.0(2026-12-31): 전문가 층 일부를 컴퓨터 메모리에 두는 배치 3개 추가(61 → 64), 기존 61개는 그대로. 러너에 card_and_ram 종류가 생겼다.
 // 1.12.0(2026-12-30): 그래픽카드 한 장 앵커 4개 추가(49 → 53). 기존 49개 중 v-llama31-3060-8gb-q4-8k만 no → tight로 바뀌고 note가 생겼다(7.89 / 8, 이전 셈 8.50). RTX 4090에서 실제로 돈
 // 두 구성(Qwen3.8-27B 64K · Gemma 4 31B 64K 8비트 캐시)은 tight·yes, 메모리 부족이 난 구성은 no, 4비트 캐시의 블록 스케일(4.5 bit)은 5090 256K가 고정한다.
@@ -26,7 +26,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs)는 종류가 늘 때만 바뀐다 — 벡터가 늘어도 기존 종류의 검증 코드는 그대로다.
-const VECTORS_JSON_SHA256 = '994377deff253bbb11a7f857711ab2a14a380053011bfb4b2ee4d7ca9ff49bf3';
+const VECTORS_JSON_SHA256 = '0e1425ecbd6f11da430369e7297ffb4a96d76ea3fb2adf040dc92493166d7469';
 const VECTORS_RUNNER_SHA256 = '48817061aad84af5ee786d5da79c2de8549036e9466b29a6621c827639bd7cd2';
 
 test('release version surfaces agree on 2.26.0 and the package contract is unchanged', () => {
@@ -57,15 +57,15 @@ test('release version surfaces agree on 2.26.0 and the package contract is uncha
   assert.equal(read('AGENTS.md').includes('2.14.1'), false);
 });
 
-test('the 84 conformance vectors keep 18/6/6/12/26/5/11 kinds; 1.15.0 adds ten anchors for the new models; no new export paths', () => {
+test('the 86 conformance vectors keep 18/6/6/12/26/5/13 kinds; 1.15.0 adds ten anchors for the new models; no new export paths', () => {
   assert.equal(sha256('vectors/fit-vectors-v1.json'), VECTORS_JSON_SHA256);
   assert.equal(sha256('vectors/run.mjs'), VECTORS_RUNNER_SHA256);
   const { version, vectors } = readJson('vectors/fit-vectors-v1.json');
   assert.equal(version, '1.15.0');
-  assert.equal(vectors.length, 84);
+  assert.equal(vectors.length, 86);
   const kinds = {};
   for (const v of vectors) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 6, linear_state_bytes: 6, one_card_bytes: 12, verdict: 26, card_and_ram: 5, mac_bytes: 11 });
+  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 6, linear_state_bytes: 6, one_card_bytes: 12, verdict: 26, card_and_ram: 5, mac_bytes: 13 });
   // 2026-12-30 append 된 4개 — 카드 한 장은 llama.cpp가 잡는 버퍼를 센다. 손계산은 note에.
   assert.equal(vectors.find((v) => v.id === 'v-llama31-3060-8gb-q4-8k').expect, 'tight'); // 1.11.0까지 no
   for (const [id, expect] of Object.entries({ 'v-qwen38-27b-4090-q4-64k': 'tight', 'v-gemma31b-4090-q4-64k-kv8': 'yes', 'v-gemma31b-4090-q4-64k-f16': 'no', 'v-gemma31b-5090-q6k-256k-kv4': 'no' })) {
@@ -171,7 +171,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   for (const m of readme.matchAll(/(\d+) graphics cards/g)) assert.equal(Number(m[1]), GPUS.length, 'README card count');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
-  assert.ok(agents.includes('84 byte-exact anchors'));
+  assert.ok(agents.includes('86 byte-exact anchors'));
 });
 
 test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supported, never as universally runnable or more accurate', () => {

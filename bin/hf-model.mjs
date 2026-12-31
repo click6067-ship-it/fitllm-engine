@@ -1,4 +1,6 @@
-import { ggufTensorBytes, hfBuilds, parseHfRef, resolveLocalModel, safetensorsBytes } from '../engine.js';
+import {
+  catalogRowOf, expertLayers, ggufStructure, ggufTensorBytes, ggufTensorSizes, hfBuilds, hostTableTensor, parseHfRef, pickHfBuild, readRamSplit, safetensorsBytes,
+} from '../engine.js';
 
 const MAX_JSON_BYTES = 1_000_000;
 const MAX_METADATA_BYTES = 5_000_000;
@@ -98,8 +100,8 @@ function session(fetchImpl, timeoutMs) {
 
 // model metadata를 먼저 읽어 immutable revision을 봉인한다. config·index·shard가 서로 다른
 // main 시점을 가리키면 그럴듯하지만 서로 맞지 않는 증거 묶음이 만들어진다.
-async function readMetadata({ bounded, get }, id) {
-  const response = checkedResponse(await get(`https://huggingface.co/api/models/${urlPath(id)}?blobs=true`), 'model metadata');
+async function readMetadata({ bounded, get }, id, at) {
+  const response = checkedResponse(await get(`https://huggingface.co/api/models/${urlPath(id)}${at ? `/revision/${encodeURIComponent(at)}` : ''}?blobs=true`), 'model metadata');
   const metadata = await bounded(() => readJsonLimited(response, 'model metadata', MAX_METADATA_BYTES));
   const revision = String(metadata?.sha || '');
   if (!COMMIT_SHA_RE.test(revision)) {
@@ -108,9 +110,35 @@ async function readMetadata({ bounded, get }, id) {
   return { metadata: { ...metadata, id }, revision, root: `https://huggingface.co/${urlPath(id)}/resolve/${revision}` };
 }
 
+// 파일 하나의 구간 → { bytes, size: 파일 전체 크기 }. 구간 요청을 무시하는 서버(수십 GB가 온다)와 실패는 null.
+async function readRange({ bounded, get }, url, from, length) {
+  try {
+    const response = await get(url, { headers: { Range: `bytes=${from}-${from + length - 1}` } });
+    if (response.status !== 206) { await response.body?.cancel?.(); return null; }
+    const size = Number(/\/(\d+)$/.exec(response.headers.get('content-range') || '')?.[1]);
+    return { bytes: await bounded(() => readBytesLimited(response, 'file range', length)), size };
+  } catch {
+    return null;
+  }
+}
+
 async function readConfig({ bounded, get }, root) {
   const response = checkedResponse(await get(`${root}/config.json`), 'config.json');
   return bounded(() => readJsonLimited(response, 'config.json'));
+}
+
+const shardsOf = (index) => [...new Set(Object.values(index?.weight_map || {}))];
+// 양자화한 safetensors 저장소에서 빠진 조각이 있으면(올리는 중이거나 깨진 것) 작은 모델로 세지 않고 멈춘다. 'model-00001-of-000NN'은 이름만으로 알고
+// (safetensorsBytes), 번호가 없는 이름(layers-0.safetensors)만 색인과 맞춰 본다.
+async function refuseIncomplete({ bounded, get }, { metadata, root }) {
+  const files = new Map((metadata.siblings || []).map((f) => [f.rfilename, f.size]));
+  const size = files.get('model.safetensors.index.json');
+  const unnumbered = (name) => /^[^/]+\.safetensors$/.test(name) && name !== 'model.safetensors' && !/-\d{5}-of-\d{5}\.safetensors$/.test(name);
+  if (!size || size > MAX_INDEX_BYTES || ![...files.keys()].some(unnumbered)) return;
+  const response = checkedResponse(await get(`${root}/model.safetensors.index.json`), 'model.safetensors.index.json');
+  const shards = shardsOf(await bounded(() => readJsonLimited(response, 'model.safetensors.index.json', MAX_INDEX_BYTES)));
+  const missing = shards.filter((name) => !files.has(name));
+  if (missing.length) throw coded('incomplete', `${metadata.id} lacks ${missing.length} of its ${shards.length} model files (${missing[0]}), so its size is unknown`);
 }
 
 // 원본 가중치 저장소의 크기 증거
@@ -133,8 +161,8 @@ async function readCheckpoint({ bounded, get }, { metadata, revision, root }) {
     const indexResponse = await get(`${root}/model.safetensors.index.json`);
     if (indexResponse.ok) {
       const index = await bounded(() => readJsonLimited(indexResponse, 'model.safetensors.index.json', MAX_INDEX_BYTES));
-      const shardNames = [...new Set(Object.values(index?.weight_map || {}))];
-      if (shardNames.length && shardNames.every((name) => typeof name === 'string' && siblingSizes.has(name))) {
+      const shardNames = shardsOf(index);
+      if (shardNames.length && shardNames.every((name) => siblingSizes.has(name))) {
         const sum = shardNames.reduce((acc, name) => acc + siblingSizes.get(name), 0);
         if (positiveSafeInteger(sum)) totalSize = sum;
       }
@@ -168,7 +196,6 @@ async function readCheckpoint({ bounded, get }, { metadata, revision, root }) {
   return { totalSize, parameterEvidence: safetensorsParameters ? { revision, safetensorsParameters, safetensorsTotal } : null };
 }
 
-const inCatalog = (id) => resolveLocalModel(id).status === 'resolved';
 const coded = (code, message) => Object.assign(new Error(message), { code });
 const noOrigin = (id) => coded('no_base_model', `${id} does not lead to one original model (base_model), so its layer structure is unknown`);
 
@@ -196,7 +223,7 @@ const finetuneOf = (metadata) => {
 // 양자화 저장소의 구조가 어디서 오는가 → { baseId, base }. 목록에 있는 모델이면 base는 null, 아니면 읽어 온 원본.
 // 원본이 또 다른 양자화 저장소거나 크기를 읽을 수 없는 개조판이면 그 원본까지 따라간다. 서로를 가리키거나 끝이 없으면 구조를 모르는 것이다.
 async function structureOf(hf, id, seen) {
-  if (inCatalog(id)) return { baseId: id, base: null };
+  if (catalogRowOf(id)) return { baseId: id, base: null };
   if (seen.has(id.toLowerCase()) || seen.size > MAX_ORIGIN_HOPS) throw noOrigin(id);
   seen.add(id.toLowerCase());
   const repo = await readMetadata(hf, id);
@@ -232,26 +259,59 @@ async function structureBehind(hf, repo, config, builds, seen) {
   }
 }
 
+const HEAD_BYTES = 64 * 1024;
 // 저장소 하나를 읽는다. 결과를 engine.js modelFromHfRepo에 그대로 넘기면 모델이 된다.
 //  · 원본 가중치 저장소 → config + 크기 증거
 //  · 양자화 저장소(GGUF · MLX · FP8 …) → builds(단계별 파일 크기). 원본이 목록에 없으면 원본 저장소도 읽어 base에 담는다.
-export async function fetchHfModel(input, { fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+//    GGUF는 파일 맨 앞도 읽어 그 파일이 스스로 적은 구조를 builds.declared에 담는다(못 읽으면 null) — base_model 표시가 틀린 저장소를 걸러 낸다.
+// want = 사용자가 따로 고른 단계(링크에 단계가 없을 때 어느 파일을 볼지 정한다).
+export async function fetchHfModel(input, { fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS, want = null } = {}) {
   const ref = parseHfRef(input);
   if (!ref) throw new Error('expected a Hugging Face ID like org/model or a huggingface.co model URL');
   const { id, file } = ref;
   let { tier } = ref;
+  const notMain = () => coded('not_main_file', `${file.split('/').pop()} is not the model itself (it is an image encoder, a draft model or another helper file)`);
+  if (file && !/\.gguf$/i.test(file)) throw notMain();
   const hf = session(fetchImpl, timeoutMs);
-  const repo = await readMetadata(hf, id);
+  const repo = await readMetadata(hf, id, ref.revision);
   let builds = hfBuilds(repo.metadata, null, { gguf: Boolean(tier || file), file });
   const config = builds ? null : await readConfig(hf, repo.root);
   builds ||= hfBuilds(repo.metadata, config);
   if (!builds) return { id, tier, revision: repo.revision, config, ...await readCheckpoint(hf, repo) };
   if (file) {
     tier = Object.keys(builds.files).find((t) => builds.files[t].names.includes(file));
-    if (!tier) throw coded('not_main_file', `${file.split('/').pop()} is not the model itself (it is an image encoder, a draft model or another helper file)`);
+    if (!tier) throw notMain();
   }
-  const { baseId, base, shape } = await structureBehind(hf, repo, config, builds, new Set([id.toLowerCase()]));
-  return { id, tier, revision: repo.revision, builds: { ...builds, baseId, ...(shape && { shape }) }, base };
+  if (builds.kind !== 'gguf') await refuseIncomplete(hf, repo);
+  const [{ baseId, base, shape }, declared] = await Promise.all([
+    structureBehind(hf, repo, config, builds, new Set([id.toLowerCase()])),
+    builds.kind === 'gguf' ? readStructure(hf, repo.root, builds.files[pickHfBuild(builds.files, tier ?? want)]) : undefined,
+  ]);
+  return { id, tier, revision: repo.revision, builds: { ...builds, baseId, ...(shape && { shape }), ...(declared !== undefined && { declared }) }, base };
+}
+async function readStructure(hf, root, build) {
+  if (!build) return undefined; // 고를 파일이 없다 — 그 이유는 modelFromHfRepo · hfBuildFor가 말한다
+  const url = `${root}/${urlPath(build.names[0])}`;
+  const front = await readHead(hf, url, HEAD_BYTES, () => true);
+  const own = front && ggufStructure(front.head);
+  if (!own || own.complete || own.lacks.length === 0 || own.lacks.every((key) => /\.(?:block_count|embedding_length)$/.test(key))) return own;
+  const whole = await readHead(hf, url, SPLIT_STEP, (head) => ggufStructure(head)?.complete); // 없다고 말하려면 끝까지 읽어야 한다
+  return whole ? ggufStructure(whole.head) : own;
+}
+// 파일의 앞부분을 done(head, size)이 참일 때까지 이어서 읽는다 → { head, size }. 못 읽거나 끝내 참이 아니면 null.
+async function readHead(hf, url, first, done) {
+  let head = new Uint8Array(0);
+  for (let step = first; head.length < SPLIT_MOST; step = SPLIT_STEP) {
+    const range = await readRange(hf, url, head.length, step);
+    if (!range) return null;
+    const longer = new Uint8Array(head.length + range.bytes.length);
+    longer.set(head);
+    longer.set(range.bytes, head.length);
+    head = longer;
+    if (done(head, range.size)) return { head, size: range.size };
+    if (range.bytes.length < step) return null; // 파일의 끝
+  }
+  return null;
 }
 
 // 카드 밖에 놓이는 표(per_layer_token_embd)의 바이트를 파일 머리글에서 읽는다. 표의 정밀도는 배포자마다 달라(4.5~8.5비트) 추정하지 않는다.
@@ -261,19 +321,47 @@ const TABLE_WINDOW = 512 * 1024;
 const TABLE_WIDE = 24 * 1024 * 1024;
 export async function fetchTableBytes(model, tier, { revision, fetchImpl = globalThis.fetch, timeoutMs = 30_000 } = {}) {
   if (model.builds.files[tier].tableBytes) return model.builds.files[tier].tableBytes; // 표를 따로 올린 저장소는 목록에서 이미 안다
-  const name = 'per_layer_token_embd.weight';
   const [first, ...rest] = model.builds.files[tier].names;
   const hf = session(fetchImpl, timeoutMs);
   const read = async (file, from, length) => {
-    try {
-      const response = await hf.get(`https://huggingface.co/${urlPath(model.sourceId)}/resolve/${revision}/${urlPath(file)}`, { headers: { Range: `bytes=${from}-${from + length - 1}` } });
-      if (response.status !== 206) { await response.body?.cancel?.(); return null; } // 구간 요청을 무시하면 수십 GB가 온다
-      return ggufTensorBytes(await hf.bounded(() => readBytesLimited(response, file, length)), name);
-    } catch {
-      return null;
-    }
+    const range = await readRange(hf, fileUrl(model, revision, file), from, length);
+    return range && ggufTensorBytes(range.bytes, 'per_layer_token_embd.weight');
   };
   const near = model.pleKind === 'ngram' ? 10_900_000 : 15_740_000;
   const hits = await Promise.all([...rest.map((file) => read(file, 0, TABLE_WINDOW)), read(first, near, TABLE_WINDOW)]);
   return hits.find(Boolean) ?? read(first, 0, TABLE_WIDE);
+}
+const fileUrl = (model, revision, file) => `https://huggingface.co/${urlPath(model.sourceId)}/resolve/${revision}/${urlPath(file)}`;
+
+// 파일(조각이면 전부)의 머리글을 끝까지 읽어 카드에 남는 몫과 RAM에 두는 몫을 더한다 → readRamSplit의 결과, 못 읽으면 null.
+// 첫 조각의 머리글은 토크나이저 때문에 11~17 MB다(2026-12-31 실측). 뒤 조각은 텐서 목록뿐이라 작다.
+const SPLIT_STEP = 4 * 1024 * 1024;
+const SPLIT_MOST = 48 * 1024 * 1024;
+const SPLIT_PARTS = 150;
+async function fetchRamSplit(model, tier, { revision, fetchImpl, timeoutMs }) {
+  const { names } = model.builds.files[tier];
+  if (names.length > SPLIT_PARTS) return null;
+  const hf = session(fetchImpl, timeoutMs);
+  const parts = [];
+  for (let i = 0; i < names.length; i += 8) { // 한 번에 여덟 조각씩
+    const some = await Promise.all(names.slice(i, i + 8).map((file, k) => readHead(hf, fileUrl(model, revision, file), i + k ? HEAD_BYTES : SPLIT_STEP, ggufTensorSizes)));
+    if (some.includes(null)) return null;
+    parts.push(...some);
+  }
+  return readRamSplit(model, parts);
+}
+
+// 저장소 목록에는 없고 파일 안에만 있는 크기를 읽어 model.builds.files[tier]에 채운다 — 카드 밖의 표(tableBytes)와, split이면 카드·RAM의 몫(ramSplit).
+// 못 읽으면 tableUnread · splitUnread를 남긴다: 답은 다른 파일의 표 크기 · 상한으로 하고, 그렇게 했다고 적는다.
+export async function fetchFileFacts(model, tier, device, { revision, split = false, fetchImpl = globalThis.fetch, timeoutMs = 60_000 } = {}) {
+  const file = model.builds.files[tier];
+  if (model.builds.kind !== 'gguf') return;
+  if (split && expertLayers(model) && !file.ramSplit) {
+    const read = await fetchRamSplit(model, tier, { revision, fetchImpl, timeoutMs });
+    if (read) Object.assign(file, read); else file.splitUnread = true;
+  }
+  if (hostTableTensor(model, device) && !file.tableBytes) {
+    const bytes = await fetchTableBytes(model, tier, { revision, fetchImpl, timeoutMs });
+    if (bytes) file.tableBytes = bytes; else file.tableUnread = true;
+  }
 }
