@@ -299,7 +299,7 @@ test('전제: 대화마다 따로 잡는 메모리가 큰 모델의 한 장 판�
   for (const d of [combineGpus([r3090, r3090]), gpuDevice(GPUS.find((g) => g.name === 'DGX Spark 128GB')), appleDevice(64)]) assert.equal(premise('Gemma 4 31b', d), undefined);
 });
 
-test('범위: 여러 장·GB10 묶음·맥은 2.24.0의 런타임 몫 그대로다', () => {
+test('범위: 여러 장·GB10 묶음은 2.24.0의 런타임 몫 그대로다(맥은 mac-prompt-memory.test.mjs)', () => {
   const m = byName('Gemma 4 31b');
   const q = { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 };
   const two = GPUS.find((g) => g.name === 'RTX 3090');
@@ -307,7 +307,6 @@ test('범위: 여러 장·GB10 묶음·맥은 2.24.0의 런타임 몫 그대로�
     ['2× RTX 3090', combineGpus([two, two]), 1],
     ['preset ×N', gpuDevice(GPUS.find((g) => g.count > 1 && !g.unifiedMemory)), 1],
     ['2× DGX Spark', gpuDevice(GPUS.find((g) => g.name === '2× DGX Spark 128GB')), 2],
-    ['Mac 64GB', appleDevice(64), 1],
   ]) {
     const s = simulate(m, device, 32768, q);
     const ov = calcRuntimeOverhead(m, 32768, q, device);

@@ -12,7 +12,8 @@ const read = (rel) => readFileSync(url(rel), 'utf8');
 const readJson = (rel) => JSON.parse(read(rel));
 const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).digest('hex');
 
-// vectors 바이트 — 1.13.0(2026-12-31): 전문가 층 일부를 컴퓨터 메모리에 두는 배치 3개 추가(61 → 64), 기존 61개는 그대로. 러너에 card_and_ram 종류가 생겼다.
+// vectors 바이트 — 1.14.0(2026-12-31): 맥이 가중치 밖에 잡는 메모리 10개 추가(64 → 74), 기존 64개는 그대로. 러너에 mac_bytes 종류가 생겼다.
+// 1.13.0(2026-12-31): 전문가 층 일부를 컴퓨터 메모리에 두는 배치 3개 추가(61 → 64), 기존 61개는 그대로. 러너에 card_and_ram 종류가 생겼다.
 // 1.12.0(2026-12-30): 그래픽카드 한 장 앵커 4개 추가(49 → 53). 기존 49개 중 v-llama31-3060-8gb-q4-8k만 no → tight로 바뀌고 note가 생겼다(7.89 / 8, 이전 셈 8.50). RTX 4090에서 실제로 돈
 // 두 구성(Qwen3.8-27B 64K · Gemma 4 31B 64K 8비트 캐시)은 tight·yes, 메모리 부족이 난 구성은 no, 4비트 캐시의 블록 스케일(4.5 bit)은 5090 256K가 고정한다.
 // 1.11.0(2026-10-23): 출시 FP4 전문가(gpt-oss MXFP4 · DeepSeek-V4 FP4)는 4.25 bit 위로 세지 않는다.
@@ -23,8 +24,8 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 // 2.21.4: GB10 한 대 판정 3개의 note를 새 손계산으로 고치고, Laguna S 256K의 기대값이 'no' → 'tight'(가중치 12% 몫 제거). 1.9.0 → 1.10.0.
 // (2.21.0: DeepSeek-V4·Muse 앵커 8개, 2.20.0: GB10 클러스터 판정 2개, 2.19.0: GB10 3개, 2.16.0: 신규 3모델 kv 3개).
 // 러너(run.mjs)는 종류가 늘 때만 바뀐다 — 벡터가 늘어도 기존 종류의 검증 코드는 그대로다.
-const VECTORS_JSON_SHA256 = 'f494b5af36d076c5e454ad9f4c53b8aeb971327970237606a1cd9bd171499488';
-const VECTORS_RUNNER_SHA256 = '60ad90d6e757254a63ec1c79983660bbcafa22895adbd6aba2cad2078457e74d';
+const VECTORS_JSON_SHA256 = '2cea822162055cd13daad16ad6d4d42d727322652dd7c2898bddb9e99056ed65';
+const VECTORS_RUNNER_SHA256 = '48817061aad84af5ee786d5da79c2de8549036e9466b29a6621c827639bd7cd2';
 
 test('release version surfaces agree on 2.25.0 and the package contract is unchanged', () => {
   const pkg = readJson('package.json');
@@ -54,15 +55,15 @@ test('release version surfaces agree on 2.25.0 and the package contract is uncha
   assert.equal(read('AGENTS.md').includes('2.14.1'), false);
 });
 
-test('the 64 conformance vectors keep 18/5/4/8/26/3 kinds; 1.13.0 adds three card + system RAM anchors; no new export paths', () => {
+test('the 74 conformance vectors keep 18/5/4/8/26/3/10 kinds; 1.14.0 adds ten Mac anchors; no new export paths', () => {
   assert.equal(sha256('vectors/fit-vectors-v1.json'), VECTORS_JSON_SHA256);
   assert.equal(sha256('vectors/run.mjs'), VECTORS_RUNNER_SHA256);
   const { version, vectors } = readJson('vectors/fit-vectors-v1.json');
-  assert.equal(version, '1.13.0');
-  assert.equal(vectors.length, 64);
+  assert.equal(version, '1.14.0');
+  assert.equal(vectors.length, 74);
   const kinds = {};
   for (const v of vectors) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
-  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, one_card_bytes: 8, verdict: 26, card_and_ram: 3 });
+  assert.deepEqual(kinds, { kv_total_bytes: 18, kv_per_token_bytes: 5, linear_state_bytes: 4, one_card_bytes: 8, verdict: 26, card_and_ram: 3, mac_bytes: 10 });
   // 2026-12-30 append 된 4개 — 카드 한 장은 llama.cpp가 잡는 버퍼를 센다. 손계산은 note에.
   assert.equal(vectors.find((v) => v.id === 'v-llama31-3060-8gb-q4-8k').expect, 'tight'); // 1.11.0까지 no
   for (const [id, expect] of Object.entries({ 'v-qwen38-27b-4090-q4-64k': 'tight', 'v-gemma31b-4090-q4-64k-kv8': 'yes', 'v-gemma31b-4090-q4-64k-f16': 'no', 'v-gemma31b-5090-q6k-256k-kv4': 'no' })) {
@@ -168,7 +169,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   for (const m of readme.matchAll(/(\d+) graphics cards/g)) assert.equal(Number(m[1]), GPUS.length, 'README card count');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
-  assert.ok(agents.includes('64 byte-exact anchors'));
+  assert.ok(agents.includes('74 byte-exact anchors'));
 });
 
 test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supported, never as universally runnable or more accurate', () => {

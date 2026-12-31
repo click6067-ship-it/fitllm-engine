@@ -3,7 +3,7 @@
 FitLLM is an open-source, zero-dependency engine that checks whether a local LLM fits on a GPU or Apple Silicon Mac using architecture-aware memory math.
 
 [![npm](https://img.shields.io/npm/v/fitllm-engine?color=cb3837&label=npm)](https://www.npmjs.com/package/fitllm-engine)
-[![conformance](https://img.shields.io/badge/conformance_vectors-64%2F64-brightgreen)](vectors/fit-vectors-v1.json)
+[![conformance](https://img.shields.io/badge/conformance_vectors-74%2F74-brightgreen)](vectors/fit-vectors-v1.json)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![zero deps](https://img.shields.io/badge/dependencies-0-success)](package.json)
 
@@ -57,10 +57,10 @@ Instead of typing a model name, read the ones already on disk:
 
 ```bash
 $ fitllm scan
-Hardware: RTX 4090 (24GB) · quant Q4_K_M · ctx 8,192
+Hardware: RTX 4090 (24GB) · ctx 8,192 · each model at its installed quant (Q4_K_M if unknown)
 
 ollama (3)
-  ✓ FITS  qwen3:0.6b  →  Qwen3-0.6B
+  ✓ FITS  qwen3:0.6b  →  Qwen3-0.6B @ Q4_K_M
           3.7 GB used, 20.3 GB free  (on disk: 0.5 GB · Q4_K_M)
   ?       some-finetune:latest  —  not in the catalog, no verdict  (on disk: 6.7 GB · Q5_K_M)
 ```
@@ -203,7 +203,8 @@ This engine models each layer type separately, verified against official Hugging
 ```
 Total = Parameters (quantization-adjusted)
       + KV cache (per layer kind: sliding / global / linear / dense)
-      + Runtime buffers (one graphics card: the compute buffer, attention mask and cache cells llama.cpp allocates ·
+      + Runtime buffers (one graphics card, and GGUF files on a Mac: the compute buffer, attention mask and cache cells
+        llama.cpp allocates · MLX on a Mac: the score table for long prompts and MLX's work buffers ·
         elsewhere: 12% of the weights + 15% of the KV cache + activations; one GB10 unit without the 12%)
       + OS reserve (macOS base on Apple Silicon · DGX OS share on GB10 · driver/display reserve on discrete GPUs)
 ```
@@ -219,9 +220,19 @@ Total = Parameters (quantization-adjusted)
 - KV cache: the context rounded up to a multiple of 256 tokens, as llama.cpp does; a sliding-window layer keeps its window plus one 512-token batch, also rounded up to 256;
 - 8-bit and 4-bit caches: their real block size, 8.5 and 4.5 bits per value. llama.cpp cannot quantize the cache of a model whose attention head width is not a multiple of 32, so that one is counted at 16-bit.
 
-This assumes flash attention on, the default batch sizes and one chat slot. The image encoder of a vision model is not counted: with `-hf`, llama.cpp also downloads its `mmproj` file and puts it on the card (0.2–1.1 GiB at 16-bit for Gemma 4 and Qwen 3.6/3.8, plus its own buffer) unless you add `--no-mmproj`. The buffer formula is checked against 15 public allocation logs and the totals against 12 whole-card readings ([calculated vs. measured](#one-graphics-card-rtx-4090-calculated-vs-measured)). Several cards, Macs and GB10 clusters still add 12% of the weights, 15% of the KV cache and about 31 KiB per token.
+This assumes flash attention on, the default batch sizes and one chat slot. The image encoder of a vision model is not counted: with `-hf`, llama.cpp also downloads its `mmproj` file and puts it on the card (0.2–1.1 GiB at 16-bit for Gemma 4 and Qwen 3.6/3.8, plus its own buffer) unless you add `--no-mmproj`. The buffer formula is checked against 15 public allocation logs and the totals against 12 whole-card readings ([calculated vs. measured](#one-graphics-card-rtx-4090-calculated-vs-measured)). Several cards and GB10 clusters still add 12% of the weights, 15% of the KV cache and about 31 KiB per token. A GGUF file on a Mac is counted like one card, with the macOS share and 2 GiB for the runtime instead of the card's reserve.
 
-**Unified memory (GB10 / DGX Spark).** There is no dedicated VRAM: DGX OS, CPU processes and the GPU share one 128 GB LPDDR5x pool, so — like the Mac path — the OS and runtime share is subtracted from the same pool instead of using a discrete-card environment preset. The reserve is three sourced or labelled parts: the memory the OS cannot see (128 − 121.69 GiB `MemTotal`, which equals the CUDA total on DGX OS 7.6), about 5 GiB of idle DGX OS use (`MemTotal − MemAvailable`), and the same 2 GiB runtime allowance the Apple path uses (an engine estimate, not a GB10 measurement) — 13.31 GiB in total, with the Mac-style 20% headroom for the shared pool. On one unit the GGUF weights count at their file size: since 2.21.4 the 12% weight overhead that Macs, several cards and GB10 clusters add is not applied, because public GB10 allocation logs show no such share ([calculated vs. measured](#gb10-dgx-spark-class-calculated-vs-measured-in-public-logs)). Gemma 4 PLE is never deducted here (host buffers are the same pool), and a GB10 system cannot be pooled with other GPUs (fails closed). Per-value source URLs are in `engine.js`.
+**A Mac with MLX (mlx-lm, Ollama's MLX runner).** Since 2.26.0 this is counted from what MLX allocates, not from percentages:
+
+- weights: parameters × 4, 8 or 16 bits, plus half a bit per parameter at 4 and 8 bits, because MLX stores a 16-bit scale and a 16-bit offset for every 64 values. Of 68 public MLX builds of 38 catalog models, 62 are within −4% and +0.5% of that size, and the other six keep some layers at a higher precision (paste the link of your build to count its real size);
+- KV cache: the context rounded up to a multiple of 256 tokens; 8-bit and 4-bit caches at their real 8.5 and 4.5 bits per value; a sliding-window layer holds its window plus 2,047 tokens while a prompt is read;
+- **score table for long prompts:** MLX reads a prompt 2,048 tokens at a time. For attention heads that are 192, 256 or 512 values wide it builds a table of heads × 2,048 × context × 2 bytes each time, plus 1 byte per entry for the mask. For Qwen3.8-27B at 128K that is 12.3 GiB, more than its 8 GiB cache. Heads 64 to 128 wide (Llama, Qwen3, gpt-oss) need none. M5 and newer chips need none for 256 and 512 (macOS 26.2 and MLX 0.32.5 or later). An 8-bit or 4-bit cache needs it on every chip. GLM-4.7-Flash, GLM-5.x and Sarvam need two;
+- work buffers: one layer's cache is copied when the cache grows, and hybrid models keep one 32-bit vector per linear layer for each of the 2,048 tokens;
+- 2 GiB for everything else. In the readings below MLX itself used 0.2 to 0.9 GiB of it.
+
+Give the chip to have it counted: `--mac "M5 Pro 48"`. `--detect` reads it by itself; without a chip we count for M1 to M4. If only the table is in the way, mlx-lm's `--prefill-step-size 512` cuts it to a quarter, and the FitLLM answer says when that is enough. Sources: [MLX attention code](https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp) · [mlx-lm cache](https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/cache.py) · [the pull request that measured the step size](https://github.com/ml-explore/mlx-lm/pull/1781) · [calculated vs. measured](#macs-with-mlx-calculated-vs-measured).
+
+**Unified memory (GB10 / DGX Spark).** There is no dedicated VRAM: DGX OS, CPU processes and the GPU share one 128 GB LPDDR5x pool, so — like the Mac path — the OS and runtime share is subtracted from the same pool instead of using a discrete-card environment preset. The reserve is three sourced or labelled parts: the memory the OS cannot see (128 − 121.69 GiB `MemTotal`, which equals the CUDA total on DGX OS 7.6), about 5 GiB of idle DGX OS use (`MemTotal − MemAvailable`), and the same 2 GiB runtime allowance the Apple path uses (an engine estimate, not a GB10 measurement) — 13.31 GiB in total, with the Mac-style 20% headroom for the shared pool. On one unit the GGUF weights count at their file size: since 2.21.4 the 12% weight overhead that several cards and GB10 clusters add is not applied, because public GB10 allocation logs show no such share ([calculated vs. measured](#gb10-dgx-spark-class-calculated-vs-measured-in-public-logs)). Gemma 4 PLE is never deducted here (host buffers are the same pool), and a GB10 system cannot be pooled with other GPUs (fails closed). Per-value source URLs are in `engine.js`.
 
 **GB10 clusters (2× / 4× DGX Spark).** Several identical GB10 units add up for one model only when a distributed runtime splits it across them over ConnectX-7 — NVIDIA documents vLLM with Ray and TensorRT-LLM with tensor parallel equal to the unit count, two units by a direct QSFP cable and four through a RoCE switch (DGX OS from April 2026). `npx fitllm <model> --gpu "DGX Spark 128GB" --count 2` (or `--gpu "2× DGX Spark 128GB"`) counts each unit's own reserve and activation buffers, and the KV cache as replicated when the model has fewer KV heads than units or uses an MLA latent cache or DeepSeek's compressed cache (vLLM / TensorRT-LLM tensor-parallel behaviour; a layer split would need less). Three units (ring), more than four, or a mix with other GPUs fail closed. NVIDIA's "two units, up to 405B" is a weights-only FP4 figure; the calculator answers at your context instead.
 
@@ -239,6 +250,8 @@ Some verdicts are valid only under a structural premise about the artifact or th
 - `deepseek-compressed-sparse-kv` — KV memory follows the cache buffers of DeepSeek's reference inference code: a sliding-window cache on every layer, and a compressed cache plus indexer keys only on layers that compress their own KV; counted at the chosen KV precision (16-bit = the reference code's bf16 buffers) with the compressors' fp32 state, V4.1's Engram token history and a 512 MiB indexer prefill workspace (vLLM's default `VLLM_SPARSE_INDEXER_MAX_LOGITS_MB`), in full on every linked GB10 unit. Whole-prompt prefill as in the reference `generate.py` (its indexer score tensor grows with prompt × context) and runtimes that cache uncompressed KV need more and are not modeled. V4.1's 196.6B Engram tables are never counted below their FP8 storage (8.25 bits with scales), whatever the weight quantization; the vision tower and MTP/DSpark draft weights count as resident weights. Sources: [DeepSeek-V4-Flash inference `model.py`](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/60d8d70770c6776ff598c94bb586a859a38244f1/inference/model.py) · [DeepSeek-V4.1-Flash-1017 inference `model.py`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/1bae0e1088993b9b82de08f59de5be5a34e42170/inference/model.py) · [`engram.py`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/1bae0e1088993b9b82de08f59de5be5a34e42170/inference/engram.py) · [DeepSeek-V4.1-Flash tech report (890 bytes/token global KV)](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/DeepSeek_V41_Tech_Report.pdf) · [vLLM DeepSeek V4 blog (9.62 GiB bf16 KV at 1M for V4-Pro)](https://vllm.ai/blog/2026-04-24-deepseek-v4) · [vLLM `envs.py` (indexer logits budget)](https://github.com/vllm-project/vllm/blob/2067297b2f15f0776be6d2a7e1b435bd20af60c1/vllm/envs.py) · [vLLM indexer prefill chunking](https://github.com/vllm-project/vllm/blob/2067297b2f15f0776be6d2a7e1b435bd20af60c1/vllm/v1/attention/backends/mla/indexer.py).
 - `llamacpp-one-chat-slot` — Memory that llama.cpp keeps for each chat (the sliding window, or the recurrent state of a hybrid model) is counted for one chat slot, which is what -np 1 allocates and what Ollama uses by default. llama-server and LM Studio open four slots by default and then keep four of them: about 2.3 GiB more for Gemma 4 31B at 16-bit, about 0.4 GiB more for Qwen 3.6 27B. If memory is short, start llama-server with -np 1 or set Max Concurrent Predictions to 1 in LM Studio. Attached on one graphics card where three more slots would take over 0.25 GiB (Gemma 4 12b / 26b A4B / 31b, Qwen 3.6 27B, Qwen 3.8 27B and 2.4T-A95B, Nex-N2.5-Pro, Muse Spark Open, Aion-1.0-Instruct-2.3B). Sources: [llama.cpp `llama-kv-cache-iswa.cpp` (cells per sliding layer)](https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/src/llama-kv-cache-iswa.cpp) · [log with the recurrent state of four slots](https://github.com/ggml-org/llama.cpp/issues/19345) · [llama.cpp `server.cpp` (four slots by default)](https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/tools/server/server.cpp) · [LM Studio parallel requests](https://lmstudio.ai/docs/app/advanced/parallel-requests) · [Ollama `sched.go`](https://github.com/ollama/ollama/blob/16d307bab08134bb7c56d7b13aee7c225b4172b7/server/sched.go).
 - `llamacpp-unquantizable-kv-cache` — The KV cache is counted at 16-bit, not at the precision you chose: llama.cpp stores 8-bit and 4-bit caches in blocks of 32 values, this model's attention head width is not a multiple of 32, and llama.cpp refuses to start with such a cache. Attached to GGUF answers (one or several cards, one GB10) when an 8-bit or 4-bit cache is chosen; the CLI refuses `--kv 8` and `--kv 4` for such a model with exit 2. No catalog model is affected, a pasted one can be (OpenLLaMA 3B v2: 100 values per head). Source: [llama.cpp `llama-context.cpp` (the check at start)](https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/src/llama-context.cpp).
+- `mlx-prompt-score-table` — attached to MLX answers on a Mac when the table that MLX builds while it reads a long prompt is larger than 1 GiB: it is counted, and the text says whether an M5 or newer chip would avoid it. `mlx-no-prompt-score-table` is the opposite case: the chip you named does not need the table with macOS 26.2 and MLX 0.32.5 or later, older versions do. Sources: [MLX `scaled_dot_product_attention.cpp`](https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp) · [mlx-lm `base.py`](https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/base.py).
+- `mlx-long-prompt-not-measured` — attached to the DeepSeek-V4 family on a Mac: the memory for reading a long prompt is only a flat allowance there (15% of the cache and about 31 KiB per token), so answers at a long context may be too low.
 - `mtp-ordinary-generation` — KV memory assumes ordinary non-speculative generation; an MTP draft context is not included. Sources: [llama.cpp `llama-hparams.cpp`](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-hparams.cpp) · [llama.cpp `llama-model.cpp`](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-model.cpp) · [llama.cpp `convert_hf_to_gguf.py`](https://github.com/ggml-org/llama.cpp/blob/master/convert_hf_to_gguf.py) · [vLLM `qwen3_next_mtp.py`](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/qwen3_next_mtp.py).
 - `gb10-cluster-tensor-parallel` — attached to 2× / 4× GB10 verdicts: the units add up only under a runtime that splits one model across them (vLLM with Ray or TensorRT-LLM, tensor parallel = units); Ollama and LM Studio use one unit; per-unit reserve and activation buffers and tensor-parallel KV replication are counted; network/NCCL buffers and uneven splits are not. Sources: [NVIDIA DGX Spark clustering](https://docs.nvidia.com/dgx/dgx-spark/spark-clustering.html) · [NVIDIA: up to four nodes (2026-03-16)](https://developer.nvidia.com/blog/scaling-autonomous-ai-agents-and-workloads-with-nvidia-dgx-spark/) · [NVIDIA vLLM playbook](https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/vllm/README.md) · [vLLM decode context parallelism — MLA KV replicated per TP rank](https://vllm.ai/blog/2026-08-07-decode-context-parallelism) · [TensorRT-LLM parallel strategy](https://nvidia.github.io/TensorRT-LLM/features/parallel-strategy.html) · [ServeTheHome GB10 cluster](https://www.servethehome.com/big-cluster-little-power-the-8x-nvidia-gb10-cluster-marvell-cisco-ubiquiti-qnap-arm/).
 - `gb10-cluster-tensor-parallel-incompatible` — attached when the model's attention, KV or linear-attention head counts do not divide across the units (vLLM / TensorRT-LLM refuse that tensor-parallel size); the verdict is `no` and no cluster fit is claimed. Source: [vLLM `llama.py` head-divisibility asserts](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/models/llama.py).
@@ -263,6 +276,7 @@ import { simulate, structuralAssumptions, LOCAL_MODELS, GPUS, gpuDevice, parseHf
 const model = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 31b');
 const sim = simulate(model, /*ram*/ 64, /*ctx*/ 131072, /*bits*/ 8);
 // → { used, free, verdict: 'yes'|'tight'|'no', param, kv, rt, os, maxContext, ... }
+// with the chip: simulate(model, appleDevice(64, { chip: 'M5 Pro' }), 131072, { weightBpw: 8, kvBits: 16 })
 
 // affected results carry the active structural premises; plain GQA results have no such key:
 const gpu = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
@@ -332,6 +346,28 @@ Checked 2026-12-30. **Measured** is the highest whole-card reading of `nvidia-sm
 
 **Limits:** three models on one card for the readings, all with llama.cpp, flash attention on, the default batch and one slot. With flash attention off, a larger batch, more slots or vLLM, more memory is used than we count, and the image encoder of a vision model is not counted. llama.cpp builds from before 2026-05-29 keep a second, larger copy of the attention mask: 0.5 GiB at 256K, though the one log we have at that length shows a compute buffer only 0.18 GiB above ours. The 2.0 GiB kept for Windows with a display is an estimate. What we got wrong before, and what is still wrong, is in [CORRECTIONS.md](CORRECTIONS.md).
 
+### Macs with MLX: calculated vs. measured
+
+Checked 2026-12-31. **Measured** is the peak that mlx-lm printed (`mx.get_peak_memory`) for one prompt with a 16-bit cache. **Calculated** is FitLLM's total without the macOS share. All in GiB.
+
+| MLX 4-bit · tokens read | Mac | Measured | 2.25.0 | 2.26.0 |
+|---|---|---|---|---|
+| Qwen3.6-35B-A3B · 8K | M5 Max, MLX 0.32.0 ¹ | 20.2 | 20.7 | 21.6 |
+| same · 64K | same | 24.9 | **23.6** | 26.3 |
+| same · 192K | same | 35.4 | **30.3** | 37.0 |
+| Qwen3.8-27B · 128K | M5 Max ¹ | 37.0 | **29.8** | 39.3 |
+| same, `--prefill-step-size 512` | same | 26.6 | 29.8 | 28.7 |
+| Gemma 4 26B A4B · 32K | Mac Studio 36 GB | 17.9 | 19.9 | 19.7 |
+| same · 128K | same | 26.2 | **25.0** | 28.1 |
+| gpt-oss-20b · 8K | M6 | 11.3 | 13.4 | 13.2 |
+| Qwen3-1.7B · 8K | M4 Pro | 2.6 | 4.2 | 3.8 |
+
+Bold: below what was measured. ¹ These versions still built the table on an M5, so it is counted here as on an M4.
+
+All 49 readings we found, from five reports and seven models, are in [`test/fixtures`](test/fixtures/mlx-peak-memory-2026-12-31.json) with a link to each. With the weights of the exact build they used, the formula is never below a reading and 1.1 to 1.8 GiB above it. As the calculator answers (33 readings of catalog models at 4 or 8 bits), 2.25.0 was too low for 12 of them, by up to 7.3 GiB. 2.26.0 is too low for none and 1.3 to 2.8 GiB above.
+
+**Limits:** no reading was found for GLM-4.7-Flash, GLM-5.x and Sarvam, whose table follows from the code only, and only a second-hand one for an M5 without the table. The image part of Qwen 3.6 and 3.8 (0.9 GiB) is not counted: mlx-lm leaves it out, while LM Studio and Ollama load it. Activity Monitor can show up to 2 GiB more than these peaks, because MLX keeps freed buffers and gives them back only when memory runs short ([`allocator.cpp`](https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/allocator.cpp#L145-L147)). The DeepSeek-V4 family still uses the old allowance on Macs.
+
 ### One graphics card + system RAM (mixture-of-experts models)
 
 A mixture-of-experts model uses a few experts per token, so llama.cpp can keep the expert weights of some layers in the PC's own memory and still compute on the card. It does this by itself when the card is too small (`--fit`, on by default), but it does not check whether the PC has enough RAM. FitLLM answers both halves:
@@ -355,7 +391,7 @@ All figures are estimates — real usage varies with the runtime (MLX/Ollama/lla
 
 ## Conformance vectors
 
-[`vectors/fit-vectors-v1.json`](vectors/fit-vectors-v1.json) pins **64 language-neutral test vectors** (exact KV bytes, per-token costs, cache and buffer bytes on one card, expert layers in system RAM, fit verdicts) derived by hand from official `config.json` values — e.g. *"Gemma 4 31B at 262,144 ctx, bf16 = exactly 22,313,697,280 bytes"*. **Any implementation in any language conforms if every vector passes** — run ours with `node vectors/run.mjs`.
+[`vectors/fit-vectors-v1.json`](vectors/fit-vectors-v1.json) pins **74 language-neutral test vectors** (exact KV bytes, per-token costs, cache and buffer bytes on one card and on a Mac, expert layers in system RAM, fit verdicts) derived by hand from official `config.json` values — e.g. *"Gemma 4 31B at 262,144 ctx, bf16 = exactly 22,313,697,280 bytes"*. **Any implementation in any language conforms if every vector passes** — run ours with `node vectors/run.mjs`.
 
 **Why this matters:** the formulas are easy to copy; a verified answer key is not. If you port this engine to Python, Rust or Go, you don't become an untrusted fork — pass the vectors and you're a **conformant implementation of the same standard**. Port the engine, keep the vectors.
 

@@ -4,7 +4,7 @@
 // measured 열은 ../fixtures/measured.json(커뮤니티 실측 PR)에서 교차 참조 — 예측 vs 실측을 공개 원장으로.
 import { writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { LOCAL_MODELS, GPUS, MACBOOK_RAM_GROUPS, GPU_QUANTS, gpuDevice, simulate, calcMaxContext, calcRuntimeOverhead, DATA_UPDATED } from '../engine.js';
+import { LOCAL_MODELS, GPUS, MACBOOK_RAM_GROUPS, GPU_QUANTS, appleDevice, gpuDevice, simulate, calcMaxContext, calcRuntimeOverhead, DATA_UPDATED } from '../engine.js';
 
 // CENSUS_OUT: 결정성 검증(census/check.mjs)이 임시 디렉터리로 재생성할 때 사용. 기본 = 이 디렉터리(커밋 산출물).
 const OUT = process.env.CENSUS_OUT ? process.env.CENSUS_OUT.replace(/\/?$/, '/') : new URL('./', import.meta.url).pathname;
@@ -29,7 +29,7 @@ const cards = GPUS.filter((g) => rowsOf.get(g) === g);
 
 const devices = [
   ...cards.map((g) => ({ platform: 'gpu', name: g.name, memoryGB: g.vramGB, arg: gpuDevice(g) })),
-  ...Object.entries(MACBOOK_RAM_GROUPS).flatMap(([chip, rams]) => rams.map((ram) => ({ platform: 'mac', name: `${chip} ${ram}GB`, memoryGB: ram, arg: ram }))),
+  ...Object.entries(MACBOOK_RAM_GROUPS).flatMap(([chip, rams]) => rams.map((ram) => ({ platform: 'mac', name: `${chip} ${ram}GB`, memoryGB: ram, arg: appleDevice(ram, { chip }) }))),
 ];
 const deviceTable = [
   ...GPUS.map((g) => ({ name: g.name, platform: 'gpu', memory_gb: g.vramGB, rows: rowsOf.get(g).name })),
@@ -53,7 +53,7 @@ for (const m of LOCAL_MODELS) {
         used_gb: +s.used.toFixed(2),                                        // v1 하위호환 별칭 = predicted_total_to_run_gb
         predicted_total_to_run_gb: +s.used.toFixed(2),                      // 판정 기준: weights+KV+runtime+reserve
         predicted_param_gb: +s.param.toFixed(2),                            // 순수 가중치(양자화 bpw 기준)
-        predicted_resident_weights_gb: +(s.param + ov.paramOverheadGB).toFixed(2), // 상주 가중치 예측(맥·여러 장·GB10 묶음 +12%, 카드 한 장·GB10 한 대 +0%) — idle_resident 실측과 비교하는 컬럼
+        predicted_resident_weights_gb: +(s.param + ov.paramOverheadGB).toFixed(2), // 상주 가중치 예측(맥 4·8비트 +0.5비트, 여러 장·GB10 묶음 +12%, 카드 한 장·GB10 한 대 +0%) — idle_resident 실측과 비교하는 컬럼
         kv_cache_gb: +s.kv.toFixed(2), linear_state_gb: +s.linearState.toFixed(3), runtime_dynamic_gb: +s.rtDyn.toFixed(2), reserve_gb: +s.reserve.toFixed(2),
         free_gb: +s.free.toFixed(2), max_context: maxCtx,
         // 실측 — 타입 없이 예측 옆에 붙이지 않는다(resident 바닥값을 total과 직접 비교하면 오독).
@@ -80,11 +80,11 @@ if (process.env.CENSUS_DATE && !/^\d{4}-\d{2}-\d{2}$/.test(process.env.CENSUS_DA
 const generated = process.env.CENSUS_DATE || new Date().toISOString().slice(0, 10);
 const header = {
   version: 1, schema_version: 4, generated, engine_data: DATA_UPDATED, verdicts: rows.length,
-  assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform (graphics cards: Windows with a display); rows for one graphics card count the buffers llama.cpp allocates (one chat slot, flash attention on, default batch) and GGUF weights at file size; one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
+  assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform (graphics cards: Windows with a display); rows for one graphics card count the buffers llama.cpp allocates (one chat slot, flash attention on, default batch) and GGUF weights at file size; Mac rows count what MLX allocates on that chip, including the score table for reading a prompt on M1 to M4 (M5 and newer: macOS 26.2 and MLX 0.32.5 or later); one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
   definitions: {
     predicted_total_to_run_gb: 'Total memory required to RUN: weights + KV cache + linear-attention state + runtime overhead + OS/GPU reserve. This is what the verdict uses. (used_gb is its v1 alias.)',
     linear_state_gb: 'Fixed recurrent state of hybrid linear-attention (Gated DeltaNet) and Mamba2 layers. Unlike KV cache this does NOT grow with context — it is a constant per sequence. Exactly 0 for standard full/sliding attention models.',
-    predicted_resident_weights_gb: 'Predicted resident model weights. One graphics card and one GB10 unit count GGUF weights at file size (+0%); Macs, several cards and GB10 clusters add 12% for non-quantized parts — compare against idle_resident measurements.',
+    predicted_resident_weights_gb: 'Predicted resident model weights. One graphics card and one GB10 unit count GGUF weights at file size (+0%); Macs add the half bit per parameter that MLX stores for scales at 4 and 8 bits; several cards and GB10 clusters add 12% for non-quantized parts — compare against idle_resident measurements.',
     measurement_kind: 'What the measured number is: idle_resident (resident weights floor, e.g. oMLX actual_size) / load_peak / generation_peak / system_total_peak / allocation_floor (the runtime\'s own logged allocations or a per-process nvidia-smi snapshot — a floor without OS share, CUDA context or host memory the source does not show). Only system_total_peak is directly comparable to predicted_total_to_run_gb; idle_resident readings SHOULD be lower than the total — that is not a prediction error.',
     measurement_match: 'What differs between this row and the reading. same_setup = same context length, F16 cache and environment; otherwise it names each difference: different_ctx, different_kv, different_env, or several joined with + (different_ctx+kv). Graphics-card rows are predicted for Windows with a display (2.0 GiB reserved); a card on Linux without a display reserves 0.6 GiB.',
     measured_kv: 'KV cache precision of the reading: F16, Q8 or Q4. Every row is predicted at F16.',
@@ -198,7 +198,7 @@ ${sharedTable}
 
 ## Full data
 
-- [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus ~12% runtime weight overhead** on Macs, several cards and GB10 clusters (none on one graphics card or one GB10 unit, where GGUF weights count at file size) — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
+- [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus what is stored next to them**: half a bit per parameter for MLX at 4 and 8 bits on a Mac, ~12% on several cards and GB10 clusters, nothing on one graphics card or one GB10 unit, where GGUF weights count at file size — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
 - **Measurements are typed** (from [\`fixtures/measured.json\`](../fixtures/README.md), community PRs): \`measurement_kind\` says what was measured. \`idle_resident\` readings (e.g. oMLX \`actual_size\`) are a resident-weights **floor** — compare them to \`predicted_resident_weights_gb\`, not to the total; only \`system_total_peak\` is comparable to \`predicted_total_to_run_gb\`. An idle_resident value below the predicted total is expected, not an over-prediction. \`measurement_match\` names what differs between the row and the reading: the RTX 4090 readings were taken on Linux with no display attached (\`different_env\`), while these rows reserve 2.0 GiB for Windows with a display, 1.4 GiB more. ${ledgerSentence}
 ${pleDisclosure}${ngramDisclosure}${gb10Disclosure}${clusterDisclosure}${dsDisclosure}
 All figures are estimates; real usage varies with runtime, driver and OS state. Verdicts: ✅ fits comfortably · ⚠️ tight · ❌ won't fit.

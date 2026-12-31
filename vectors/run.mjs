@@ -2,11 +2,11 @@
 // Conformance runner — an implementation conforms if every vector passes.
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
-import { LOCAL_MODELS, GPUS, gpuDevice, simulate, simulateOffload, calcKVCache, calcLinearState, calcRuntimeOverhead } from '../engine.js';
+import { LOCAL_MODELS, GPUS, appleDevice, gpuDevice, simulate, simulateOffload, calcKVCache, calcLinearState, calcRuntimeOverhead } from '../engine.js';
 
 const { vectors, version } = JSON.parse(readFileSync(new URL('./fit-vectors-v1.json', import.meta.url), 'utf8'));
 const byModel = (n) => LOCAL_MODELS.find((m) => m.name === n);
-const toDevice = (d) => (d.type === 'mac' ? d.ram : gpuDevice(GPUS.find((g) => g.name === d.gpu), d.env));
+const toDevice = (d) => (d.type === 'mac' ? appleDevice(d.ram, { chip: d.chip, prefillStep: d.prefillStep }) : gpuDevice(GPUS.find((g) => g.name === d.gpu), d.env));
 let pass = 0, fail = 0;
 for (const v of vectors) {
   try {
@@ -22,6 +22,16 @@ for (const v of vectors) {
       const extra = calcRuntimeOverhead(model, v.ctx, quant, s.device);
       const bytes = (gib) => Math.round(gib * 1024 ** 3);
       assert.deepEqual({ kvBytes: bytes(s.kv + extra.kvOverheadGB), bufferBytes: bytes(extra.activationOverheadGB) }, v.expect);
+    }
+    else if (v.kind === 'mac_bytes') { // what MLX (or llama.cpp for a GGUF tier) allocates next to the weights on a Mac, term by term
+      const quant = { weightBpw: v.weightBpw, kvBits: v.kvBits };
+      const s = simulate(model, toDevice(v.device), v.ctx, quant);
+      const extra = calcRuntimeOverhead(model, v.ctx, quant, s.device);
+      const bytes = (gib) => Math.round(gib * 1024 ** 3);
+      assert.deepEqual({
+        scaleBytes: bytes(extra.paramOverheadGB), kvBytes: bytes(s.kv + extra.kvOverheadGB),
+        tableBytes: bytes(extra.promptTableGB), workBytes: bytes(extra.activationOverheadGB - extra.promptTableGB),
+      }, v.expect);
     }
     else if (v.kind === 'card_and_ram') { // one graphics card with part of the expert layers in system RAM
       const o = simulateOffload(model, toDevice(v.device), v.ctx, { weightBpw: v.weightBpw, kvBits: v.kvBits }, { systemRamGB: v.systemRamGB });

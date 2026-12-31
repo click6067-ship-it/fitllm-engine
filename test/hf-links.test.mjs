@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import {
+import { calcRuntimeOverhead,
   calcKVCache,
   GPUS, LOCAL_MODELS, calcMaxContext, calcParamMemory, combineGpus, ggufTensorBytes, gpuDevice, hfBuildFor, hfBuilds, hostTableTensor,
   modelArgument, modelFromHfRepo, parseHfConfig, parseHfRef, pickHfBuild, readModelInput, resolveLocalModel, simulate, suggestFix, suggestFixGpu,
@@ -144,13 +144,15 @@ test('GGUF 저장소 모델: 구조는 목록의 원본 모델, 무게는 고른
   if (most) assert.notEqual(simulate(model, card('RTX 4090'), most, { weightBpw, kvBits: 16 }).verdict, 'no');
 });
 
-test('MLX 저장소 모델: 맥에서 파일 크기 그대로 세고, 이미 담긴 양자화 메타(12%)를 또 얹지 않는다', () => {
+test('MLX 저장소 모델: 맥에서 파일 크기 그대로 세고, 이미 담긴 스케일·바이어스를 또 얹지 않는다', () => {
   const model = repoModel('mlx-community/Qwen3.8-27B-4bit');
   const { tier, weightBpw } = hfBuildFor(model, undefined, 64);
   assert.equal(tier, '4-bit');
   const s = simulate(model, 64, 8192, { weightBpw, kvBits: 16 });
   close(s.param, 16_054_541_349 / GIB); // 14.95 GiB
-  close(s.rtDyn, s.kv * 0.15 + 8192 * 0.00003); // KV 여유 15% + 토큰당 활성화 버퍼
+  // 저장소 이름만 바뀐 같은 구조(카탈로그 행)와 가중치 밖의 몫이 같다 — 파일에 든 스케일을 또 세지 않는다
+  assert.equal(calcRuntimeOverhead(model, 8192, s.quant, s.device).paramOverheadGB, 0);
+  close(s.rtDyn, simulate(row('Qwen 3.8 27B'), 64, 8192, { weightBpw: 4, kvBits: 16 }).rtDyn - row('Qwen 3.8 27B').totalParams * 1e9 / 16 / GIB);
   const most = calcMaxContext(model, 24, { weightBpw, kvBits: 16 });
   assert.notEqual(simulate(model, 24, Math.max(1, most), { weightBpw, kvBits: 16 }).verdict, most ? 'no' : 'yes');
   // 파서가 모르던 Gemma 4·Qwen4·gpt-oss의 MLX 저장소도 원본 구조로 답한다

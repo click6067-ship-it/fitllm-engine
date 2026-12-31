@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "generated": "2026-12-31",
   "source": "Derived independently from official HuggingFace config.json values; pinned by fitllm unit tests. An implementation conforms if every vector passes.",
   "vectors": [
@@ -812,6 +812,199 @@
         "ramWeightsBytes": 14041563424
       },
       "note": "The first layer has no experts, so k expert layers in RAM are --n-cpu-moe k + 1. Weights = 31.2B x 4.8944 bits; one layer of experts = 64 x 3 x 2,048 x 1,536 = 603,979,776 weights; cache 47 x 576 x 2 B x 8,192"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 13153337344,
+        "workBytes": 2550136832
+      },
+      "note": "MLX on M1 to M4. Scale and bias = 0.5 bit x 27.781B. Cache = 16 attention layers x 2 x 4 x 256 x 2 B x 131,072. Score table while reading 2,048 tokens: 2,048 x 131,072 x (24 heads x 2 B + 1 B of mask). Work = one attention layer copied when the cache grows (4,096 B x 131,072) + 48 linear layers x 5,120 x 4 B x 2,048. Read by mlx-lm: 39.78 GB in all (ml-explore/mlx-lm pull 1781)"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-m5max",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "chip": "M5 Max"
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 0,
+        "workBytes": 2550136832
+      },
+      "note": "M5 and newer: head width 256 needs no score table at a 16-bit cache"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-m5max-kv8",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "chip": "M5 Max"
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 8,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 4563402752,
+        "tableBytes": 13153337344,
+        "workBytes": 2298478592
+      },
+      "note": "An 8-bit cache holds 8.5 bits per value and brings the score table back on every chip"
+    },
+    {
+      "id": "mac-qwen38-27b-4bit-128k-step512",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 64,
+        "prefillStep": 512
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1736312500,
+        "kvBytes": 8589934592,
+        "tableBytes": 3288334336,
+        "workBytes": 1040187392
+      },
+      "note": "mlx-lm --prefill-step-size 512: a quarter of the table and of the linear layers"
+    },
+    {
+      "id": "mac-qwen36-35b-4bit-300",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.6 35B-A3B",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 300,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 2187500000,
+        "kvBytes": 10485760,
+        "tableBytes": 5068800,
+        "workBytes": 74776576
+      },
+      "note": "A context shorter than the prompt step: 300 tokens are read at once, the cache grows in 256-token blocks (512)"
+    },
+    {
+      "id": "mac-gemma4-31b-8bit-70000",
+      "kind": "mac_bytes",
+      "model": "Gemma 4 31b",
+      "device": {
+        "type": "mac",
+        "ram": 64
+      },
+      "ctx": 70000,
+      "weightBpw": 8,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 8261959680,
+        "tableBytes": 9337569280,
+        "workBytes": 574619648
+      },
+      "note": "70,000 tokens are 70,144 cells. Sliding layers hold window + step - 1 = 3,071 cells while a prompt is read. The weights of this row are measured from the MLX files, so no scale is added"
+    },
+    {
+      "id": "mac-gpt-oss-20b-4bit-32k-kv4",
+      "kind": "mac_bytes",
+      "model": "gpt-oss-20b",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 32768,
+      "weightBpw": 4,
+      "kvBits": 4,
+      "expect": {
+        "scaleBytes": 1306250000,
+        "kvBytes": 241526016,
+        "tableBytes": 8657043456,
+        "workBytes": 18874368
+      },
+      "note": "Head width 64 needs no table at a 16-bit cache, but a 4-bit cache (4.5 bits per value) always builds one"
+    },
+    {
+      "id": "mac-gpt-oss-20b-4bit-128k",
+      "kind": "mac_bytes",
+      "model": "gpt-oss-20b",
+      "device": {
+        "type": "mac",
+        "ram": 32
+      },
+      "ctx": 131072,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1306250000,
+        "kvBytes": 3274678272,
+        "tableBytes": 0,
+        "workBytes": 268435456
+      },
+      "note": "Head width 64 has a memory-light kernel on every Apple chip: no score table. The sliding layers hold 128 + 2,048 - 1 = 2,175 cells"
+    },
+    {
+      "id": "mac-glm47-flash-4bit-64k",
+      "kind": "mac_bytes",
+      "model": "GLM-4.7-Flash",
+      "device": {
+        "type": "mac",
+        "ram": 36
+      },
+      "ctx": 65536,
+      "weightBpw": 4,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 1950000000,
+        "kvBytes": 3548381184,
+        "tableBytes": 12213813248,
+        "workBytes": 75497472
+      },
+      "note": "Compressed (MLA) attention builds two score tables, 2,048 x 65,536 x (20 heads x 2 x 2 B + 1 B of mask), and unpacks keys and values for every head: 20 x 65,536 x 2 x 256 x 2 B"
+    },
+    {
+      "id": "mac-gguf-qwen38-27b-q4km-64k",
+      "kind": "mac_bytes",
+      "model": "Qwen 3.8 27B",
+      "device": {
+        "type": "mac",
+        "ram": 36
+      },
+      "ctx": 65536,
+      "weightBpw": 4.8944,
+      "kvBits": 16,
+      "expect": {
+        "scaleBytes": 0,
+        "kvBytes": 4294967296,
+        "tableBytes": 0,
+        "workBytes": 663748608
+      },
+      "note": "A GGUF file runs in llama.cpp: compute buffer (248,320 + 2 x 5,120) x 512 x 4 B + 64 MiB, mask 65,536 x 512 x 2 B, no MLX table"
     }
   ]
 }

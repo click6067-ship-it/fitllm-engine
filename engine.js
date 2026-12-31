@@ -1450,8 +1450,23 @@ export const GPU_HEADROOM_RATIO = 0.05; // GPU는 전용 메모리 — 통합메
 
 // ===== 디바이스 추상화 — simulate/calcMaxContext/estimateSpeed가 받는 공통 descriptor =====
 // Apple 경로 보존: reserveGB = getOsOverhead(ram) + 2.0 (기존 os + fixed 2.0 = 단일 reserve).
-export function appleDevice(ram) {
-  return { type: 'apple', memoryGB: ram, reserveGB: getOsOverhead(ram) + 2.0, headroomRatio: HEADROOM_RATIO, _os: getOsOverhead(ram) };
+// chip(선택) = 'M5 Max'처럼 MACBOOK_RAM_GROUPS에 있는 이름 — 모르면 긴 프롬프트에서 메모리를 더 쓰는 쪽(M4까지)으로 센다.
+// prefillStep(선택) = MLX가 프롬프트를 한 번에 읽는 토큰 수(mlx-lm --prefill-step-size, 기본 2,048).
+export function appleDevice(ram, { chip = null, prefillStep = MLX_PREFILL_STEP } = {}) {
+  if (chip != null && !MACBOOK_RAM_GROUPS[chip]) throw new Error(`unknown Apple chip "${chip}" — one of: ${Object.keys(MACBOOK_RAM_GROUPS).join(', ')}`);
+  if (!Number.isInteger(prefillStep) || prefillStep < 1) throw new Error('the prompt step must be a whole number of tokens, 1 or more');
+  return {
+    type: 'apple', memoryGB: ram, reserveGB: getOsOverhead(ram) + 2.0, headroomRatio: HEADROOM_RATIO, _os: getOsOverhead(ram),
+    ...(chip ? { chip } : {}), ...(prefillStep !== MLX_PREFILL_STEP ? { prefillStep } : {}),
+  };
+}
+// 'Apple M5 Max' · 'm5 max' → 'M5 Max'. 목록에 없는 등급('M6 Pro')은 같은 세대의 기본 칩으로, 모르는 세대는 null.
+export function appleChipName(text) {
+  const [, gen, tier = ''] = /^(?:apple\s+)?(m\d+)(?:\s+(pro|max|ultra))?$/i.exec(String(text ?? '').trim()) || [];
+  if (!gen) return null;
+  const base = gen.toUpperCase();
+  const full = tier ? `${base} ${tier[0].toUpperCase()}${tier.slice(1).toLowerCase()}` : base;
+  return MACBOOK_RAM_GROUPS[full] ? full : MACBOOK_RAM_GROUPS[base] ? base : null;
 }
 export function gpuDevice(gpu, envKey = DEFAULT_ENV) {
   if (gpu && gpu.unifiedMemory) return unifiedGpuDevice(gpu); // GB10: env 프리셋(디스크리트 카드용)은 적용하지 않는다
@@ -1729,6 +1744,8 @@ const quantAdjust = {
   // 비전 타워를 BF16으로 남긴 MLX 빌드(2026-12-29 HF API blobs): 4bit mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit@1ede117a 19,514,287,992 B
   //   (joaoalvarenga@c715f005 · Duckets@f6a1924d 동일) · 8bit netprojects/…-MLX-8bit@214f0e66 33,440,982,375 B(merge-pt/…-oQ8e@6ea90ab4 +164 B).
   'Muse-Glimmer-1.5-30B': { 16: 1.0, 8: 1.12, 4: 1.31 }, // 실측 1.000 / 1.123 / 1.311
+  // MLX 빌드는 묶인 임베딩을 lm_head로 한 번 더 담는다: mlx-community/gemma-3-1b-it-8bit · -qat-4bit 헤더의 텐서 합
+  'Gemma-3-1B-it': { 16: 1.0, 8: 1.39, 4: 1.47 },
 };
 // 텐서 목록이 카탈로그 행과 같은 체크포인트(이름만 다른 미러·파인튜닝)는 파서가 적어 둔 그 행의 보정을 쓴다.
 function quantAdjustOf(model, bits) {
@@ -1816,6 +1833,22 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'llamacpp-unquantizable-kv-cache',
     statement: "The KV cache is counted at 16-bit, not at the precision you chose: llama.cpp stores 8-bit and 4-bit caches in blocks of 32 values, this model's attention head width is not a multiple of 32, and llama.cpp refuses to start with such a cache. Leave the cache type at its default (f16).",
   }),
+  mlxTable: Object.freeze({
+    id: 'mlx-prompt-score-table',
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context for this model's attention width, and that memory is counted here (mlx-lm and Ollama's MLX runner read 2,048 tokens at a time). M5 and newer chips do not need it with macOS 26.2 and MLX 0.32.5 or later; without a chip name the count is for M1 to M4. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+  }),
+  mlxTableAnyChip: Object.freeze({
+    id: 'mlx-prompt-score-table',
+    statement: "While it reads a long prompt, MLX keeps a score table of attention heads × 2,048 prompt tokens × context, and that memory is counted here. It is needed on every Apple chip for this model's compressed attention and for any model with an 8-bit or 4-bit cache. mlx-lm's --prefill-step-size 512 cuts it to a quarter, and GGUF files in llama.cpp do not need it.",
+  }),
+  mlxTableSkipped: Object.freeze({
+    id: 'mlx-no-prompt-score-table',
+    statement: "Counted without the score table that MLX keeps while it reads a long prompt on M1 to M4: this chip does not need it with macOS 26.2 and MLX 0.32.5 or later. Older versions do.",
+  }),
+  mlxUnmeasured: Object.freeze({
+    id: 'mlx-long-prompt-not-measured',
+    statement: "On a Mac, the memory MLX needs to read a long prompt is only a flat allowance for this model: its compressed cache has not been measured there yet, so answers at a long context may be too low.",
+  }),
   mtp: Object.freeze({
     id: 'mtp-ordinary-generation',
     statement: 'KV memory assumes ordinary non-speculative generation; an MTP draft context is not included.',
@@ -1861,8 +1894,18 @@ function slotCountMatters(model, device) {
   return (3 * (windowBytes + calcLinearState(model).totalBytes)) / 1024 ** 3 > SLOT_PREMISE_MIN_GB;
 }
 
-// kvBits(선택) = 사용자가 고른 캐시 정밀도 — 그 정밀도로는 캐시를 만들 수 없는 모델의 전제를 붙이는 데만 쓴다.
-export function structuralAssumptions(model, device, kvBits) {
+// 맥에서 MLX로 긴 프롬프트를 읽는 전제 — 점수 표가 1 GiB를 넘을 때만(기본 8K 문맥에서는 거의 모든 모델이 그 아래다).
+const MLX_TABLE_PREMISE_MIN_GB = 1;
+function mlxPremise(model, device, kvBits, bits, ctx) {
+  if (device?.type !== 'apple' || !ctx || isMacGguf(model, bits, device)) return null;
+  if (model.compressedKv) return STRUCTURAL_ASSUMPTIONS.mlxUnmeasured;
+  const table = (chip) => mlxPromptMemory(model, ctx, kvBits, { ...device, chip }).tableGB > MLX_TABLE_PREMISE_MIN_GB;
+  if (table(device.chip)) return table('M5') ? STRUCTURAL_ASSUMPTIONS.mlxTableAnyChip : STRUCTURAL_ASSUMPTIONS.mlxTable;
+  return table(null) ? STRUCTURAL_ASSUMPTIONS.mlxTableSkipped : null;
+}
+
+// kvBits·bits·ctx(선택) = 사용자가 고른 캐시·가중치 정밀도와 문맥 — 그 조건에서만 성립하는 전제를 붙이는 데 쓴다.
+export function structuralAssumptions(model, device, kvBits, bits, ctx) {
   const result = [];
   if (model.mlaKvLoraRank) result.push(STRUCTURAL_ASSUMPTIONS.mla);
   if (model.compressedKv) result.push(STRUCTURAL_ASSUMPTIONS.compressedKv);
@@ -1872,7 +1915,9 @@ export function structuralAssumptions(model, device, kvBits) {
   }
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
   if (model.builds?.kind === 'safetensors') result.push(STRUCTURAL_ASSUMPTIONS.safetensorsBuild);
-  if (cacheStaysF16(model, kvBits, device)) result.push(STRUCTURAL_ASSUMPTIONS.unquantizableKv);
+  if (cacheStaysF16(model, kvBits, device, bits)) result.push(STRUCTURAL_ASSUMPTIONS.unquantizableKv);
+  const mlx = mlxPremise(model, device, kvBits ?? 16, bits, ctx);
+  if (mlx) result.push(mlx);
   if (slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.oneChatSlot);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
   if (device?.unifiedMemory) result.push(STRUCTURAL_ASSUMPTIONS.unified);
@@ -1999,7 +2044,7 @@ export function calcParamMemory(model, bits, device) {
   return { totalGB: baseTotalGB * multiplier, activeGB: baseActiveGB ? baseActiveGB * multiplier : null };
 }
 
-// 런타임 오버헤드 — 그래픽카드 한 장은 llama.cpp가 잡는 버퍼(아래 2.25.0), 그 밖은 양자화 메타(12%) + KV 블록 padding(15%) + 활성화 버퍼 + 고정 2GB
+// 런타임 오버헤드 — 그래픽카드 한 장은 llama.cpp가 잡는 버퍼(아래 2.25.0), 맥은 MLX가 잡는 것 + 고정 2 GiB(아래 2.26.0), 그 밖은 양자화 메타(12%) + KV 블록 padding(15%) + 활성화 버퍼
 // ⚠ 이 상수들을 특정 숫자에 맞추려 하지 말 것. 예전 주석은 'Qwen3.6 35B @130K @8bit →
 // 이론 43GB, 실제 ~54GB'라고 적었으나 그 '실제 54GB'를 뒷받침하는 측정 픽스처가 없고
 // (system_total_peak 0행), 엔진은 그 시나리오에서 49.94 GiB를 낸다. 2026-09-03 조사: 54는
@@ -2013,7 +2058,7 @@ export function calcParamMemory(model, bits, device) {
 // KV padding 15%·활성화 몫·reserve의 런타임 2 GiB는 그대로 둔다(호스트 쪽 버퍼·CUDA 컨텍스트는 위 로그에 안 잡힌다).
 // 근거 범위 = flash attention을 켠 llama.cpp·Ollama(둘 다 기본값 auto: llama.cpp common/common.h flash_attn_type,
 //   ollama llm/llama_server.go LlamaServerFlashAttention). flash attention을 끈 경로(KQ 점수 전체 보유)·vLLM은 전제 문구로 밝힌다.
-// 여러 장(디스크리트)·맥·GB10 클러스터(vLLM·TensorRT-LLM)는 비교할 실측이 모자라 12%·15%를 유지한다.
+// 여러 장(디스크리트)·GB10 클러스터(vLLM·TensorRT-LLM)는 비교할 실측이 모자라 12%·15%를 유지한다. 맥은 2.26.0부터 MLX가 잡는 것을 센다(아래).
 const WEIGHT_OVERHEAD_RATIO = 0.12;
 const KV_OVERHEAD_RATIO = 0.15;
 const ACTIVATION_GB_PER_TOKEN = 0.00003;
@@ -2051,14 +2096,20 @@ const ubatchOf = (ctx) => Math.min(LLAMACPP_UBATCH, Math.max(1, ctx));
 function isSingleDiscreteCard(device) {
   return Boolean(device && device.type === 'gpu' && !device.unifiedMemory && (device.gpuCount || 1) === 1);
 }
+// 맥에서 GGUF 파일(llama.cpp·Ollama·LM Studio)을 여는가 — 파일 크기와 llama.cpp 버퍼로 센다. 맥의 4·8·16비트와 MLX 저장소는 아래 MLX 식을 탄다.
+function isMacGguf(model, bits, device) {
+  if (device?.type !== 'apple') return false;
+  return model.builds ? model.builds.kind === 'gguf' : GPU_QUANTS.some((q) => q.bpw === bits); // MLX는 정확히 4·8·16, GGUF 단계는 4.8944·…·16.0005
+}
+const countsLlamaCpp = (model, bits, device) => isSingleDiscreteCard(device) || isMacGguf(model, bits, device);
 // 실제로 만들어지는 캐시의 비트 — llama.cpp는 32원소 블록이 헤드 폭을 나누지 못하면 8·4비트 캐시로 시작하기를 거부하므로(llama-context.cpp
 // "does not divide n_embd_head_k"), GGUF 경로(한 장·여러 장·GB10 한 대)에서 그런 모델은 16비트로 센다(전제 llamacpp-unquantizable-kv-cache).
-function cacheStaysF16(model, kvBits, device) {
-  if (device?.type !== 'gpu' || clusterUnitsOf(device) > 1 || !LLAMACPP_KV_BLOCK_SCALE[kvBits]) return false;
+function cacheStaysF16(model, kvBits, device, bits) {
+  if ((device?.type !== 'gpu' && !isMacGguf(model, bits, device)) || clusterUnitsOf(device) > 1 || !LLAMACPP_KV_BLOCK_SCALE[kvBits]) return false;
   const widths = model.mlaKvLoraRank ? [model.mlaKvLoraRank, model.mlaKvLoraRank + (model.mlaRopeDim || 0)] : [model.kvHeadDim, model.globalHeadDim];
   return widths.some((w) => w > 0 && w % LLAMACPP_KV_BLOCK !== 0);
 }
-const cacheBitsOf = (model, kvBits, device) => (cacheStaysF16(model, kvBits, device) ? 16 : kvBits);
+const cacheBitsOf = (model, kvBits, device, bits) => (cacheStaysF16(model, kvBits, device, bits) ? 16 : kvBits);
 function computeBufferGB(model, ctx) {
   const source = model.ggufFileSource?.config; // 카탈로그 행은 GGUF 파일이 나온 config에서 읽는다
   const vocab = model.vocabSize || source?.vocab_size || model.compressedKv?.vocabSize;
@@ -2077,34 +2128,92 @@ function oneCardKvBytes(model, ctx, kvBits) {
   const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1);
   return kvCacheBytes(model, padCells(ctx), padCells((model.slidingWindow || 0) + LLAMACPP_UBATCH), bpe).totalBytes;
 }
+// ============================================================================
+//  맥에서 MLX로 돌릴 때(2.26.0) — 가중치·캐시 밖에서 실제로 잡는 메모리
+//  긴 프롬프트는 2,048토큰씩 읽는다(mlx-lm prefill_step_size). 헤드 폭이 아래 목록에 없으면 MLX는 한 묶음마다
+//  "머리 수 × 2,048 × 지금까지의 문맥" 크기의 점수 표를 통째로 만든다 — Qwen3.8-27B 128K에서 12 GiB로, 캐시(8 GiB)보다 크다.
+//    폭 192·256·512는 표를 만드는 쪽으로 간다: https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/backend/metal/scaled_dot_product_attention.cpp (use_fallback)
+//    표의 형식은 16비트, 원인 마스크는 칸당 1바이트: https://github.com/ml-explore/mlx/blob/v0.33.0/mlx/fast.cpp
+//    M5부터(macOS 26.2+, MLX 0.32.5+)는 256·512도 표 없이 계산한다: 같은 파일의 is_nax_available()
+//    8·4비트 캐시는 칩·폭과 상관없이 표를 만든다: https://github.com/ml-explore/mlx-lm/blob/v0.32.2/mlx_lm/models/base.py (quantized_scaled_dot_product_attention)
+//  나머지: 캐시가 256칸씩 늘 때 한 층을 새로 복사하고(mlx_lm/models/cache.py step = 256), 선형 어텐션 층은 묶음의 토큰마다 32비트 벡터 하나를 쥔다.
+//  고정 2 GiB = MLX의 나머지 작업 메모리(실측 0.19–0.90 GiB) + 프로그램 자체 1.1 GiB 이상(파이썬·토크나이저·Metal).
+//  정답지: 공개된 mlx-lm 최대 메모리 49건(칩 4종·모델 7종·512~192K) — 낮은 적 없고 최대 2.0 GiB 높다(test/mac-prompt-memory.test.mjs).
+//  2.25.0까지는 비율(가중치 12%·캐시 15%)과 토큰당 31.5 KiB였다: 긴 문맥에서 최대 9 GiB 낮고, 8비트 가중치와 Gemma는 높았다.
+// ============================================================================
+const MLX_PREFILL_STEP = 2048;
+const MLX_TABLE_FREE_WIDTHS = [64, 72, 80, 96, 128];
+const MLX_TABLE_FREE_WIDTHS_M5 = [256, 512];
+const MLX_GROUP_BITS = 0.5; // 값 64개 묶음마다 스케일·바이어스 16비트씩(mlx-lm 기본 group_size 64)
+const chipGeneration = (chip) => Number(/^M(\d+)/.exec(chip ?? '')?.[1] ?? 0);
+const mlxStep = (ctx, device) => Math.min(device.prefillStep || MLX_PREFILL_STEP, Math.max(1, ctx));
+// 슬라이딩 층은 묶음을 읽는 동안 창 + 묶음 − 1칸을 든다(cache.py RotatingKVCache._update_concat)
+function mlxKvBytes(model, ctx, kvBits, device) {
+  const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1); // 묶음 64의 +0.5비트 = llama.cpp 블록 스케일과 같은 비율
+  return kvCacheBytes(model, padCells(ctx), (model.slidingWindow || 0) + mlxStep(ctx, device) - 1, bpe).totalBytes;
+}
+// 반환: tableGB = 긴 프롬프트의 점수 표(마스크 포함) · workGB = 한 층 복사 + 선형 층의 묶음 버퍼
+export function mlxPromptMemory(model, ctx, kvBits, deviceOrRam) {
+  const device = toDevice(deviceOrRam);
+  const step = mlxStep(ctx, device);
+  const cells = padCells(ctx);
+  const heads = model.attnHeads || Math.round((model.hiddenSize || 0) / (model.kvHeadDim || 1)) || 32;
+  const bpe = (kvBits / 8) * (LLAMACPP_KV_BLOCK_SCALE[kvBits] || 1);
+  const freeWidths = kvBits < 16 ? [] : chipGeneration(device.chip) >= 5 ? [...MLX_TABLE_FREE_WIDTHS, ...MLX_TABLE_FREE_WIDTHS_M5] : MLX_TABLE_FREE_WIDTHS;
+  let table;
+  let copy;
+  if (model.mlaKvLoraRank) {
+    // 압축 어텐션(GLM·DeepSeek-V3 계열): 위치 점수와 본 점수로 표가 둘이고, 압축된 K·V를 머리마다 편다(mlx_lm/models/deepseek_v3.py)
+    table = step * cells * (heads * 2 * 2 + 1) + heads * cells * 2 * model.kvHeadDim * 2;
+    copy = (model.mlaKvLoraRank + (model.mlaRopeDim || 0)) * bpe * cells;
+  } else {
+    const { globalLayers, localLayers } = model.slidingWindow > 0 ? slidingSplit(model) : { globalLayers: 1, localLayers: 0 };
+    const globalWidth = model.globalHeadDim || model.kvHeadDim;
+    const tableOf = (width, keys) => (freeWidths.includes(width) ? 0 : step * keys * (heads * 2 + 1));
+    table = Math.max(
+      globalLayers > 0 ? tableOf(globalWidth, cells) : 0,
+      localLayers > 0 ? tableOf(model.kvHeadDim, Math.min(cells, model.slidingWindow + step - 1)) : 0,
+    );
+    copy = globalLayers > 0 ? (2 * (model.globalKvHeads || model.kvHeads) * globalWidth + (model.indexerKeyDim || 0)) * bpe * cells : 0;
+  }
+  const chunk = (model.linearAttn?.layers || 0) * (model.hiddenSize || 0) * 4 * step;
+  return { tableGB: table / 1024 ** 3, workGB: (copy + chunk) / 1024 ** 3 };
+}
+// 이 장비에서 가중치 밖에 드는 캐시 + 버퍼(GiB). 문맥이 길어질수록 줄지 않는다 — 판정과 최대 문맥 역산이 같은 함수를 쓴다.
+// tableGB = 버퍼 가운데 MLX의 점수 표. null = 비율로 세는 장비(여러 장·GB10)와 모델(맥의 DeepSeek-V4 계열: 압축 캐시를 읽는 MLX 코드를 아직 재지 않았다).
+function countedPromptGB(model, ctx, kvBits, bits, device) {
+  if (countsLlamaCpp(model, bits, device)) return { kvGB: oneCardKvBytes(model, ctx, kvBits) / 1024 ** 3, bufferGB: oneCardBufferGB(model, ctx), tableGB: 0 };
+  if (device?.type !== 'apple' || model.compressedKv) return null;
+  const { tableGB, workGB } = mlxPromptMemory(model, ctx, kvBits, device);
+  return { kvGB: mlxKvBytes(model, ctx, kvBits, device) / 1024 ** 3, bufferGB: tableGB + workGB, tableGB };
+}
 // 한 장이 아닌 장비의 비율 몫 — 판정(calcRuntimeOverhead)과 최대 문맥 역산(calcMaxContext)이 같은 값을 쓴다.
 function weightOverheadRatio(device, model, bits) {
-  if (device?.type !== 'gpu' && buildOf(model, bits)) return 0; // 맥에서 저장소 파일: 스케일·바이어스가 이미 파일 크기 안에 있다
+  if (countsLlamaCpp(model, bits, device)) return 0; // GGUF 파일 크기가 블록 스케일·비양자 텐서를 이미 담고 있다
+  if (device?.type === 'apple') {
+    // 저장소 파일의 실제 크기와 quantAdjust(저장소 전체 크기로 맞춘 값)에는 스케일·바이어스가 이미 들어 있다. 16비트는 양자화가 없다.
+    return buildOf(model, bits) || quantAdjustOf(model, bits) !== 1 || bits >= 16 ? 0 : MLX_GROUP_BITS / bits;
+  }
   return device?.unifiedMemory && clusterUnitsOf(device) === 1 ? 0 : WEIGHT_OVERHEAD_RATIO;
 }
 export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
   ctx = Math.max(0, Math.floor(Number(ctx)) || 0); // 음수/NaN 가드 (활성화 버퍼 ctx 비례)
   const quant = toQuant(bitsOrQuant); // weight↔KV 분리(GGUF: KV padding이 weight bpw 오염 금지)
-  const kvBits = cacheBitsOf(model, quant.kvBits, device);
+  const kvBits = cacheBitsOf(model, quant.kvBits, device, quant.weightBpw);
   const km = clusterKvModel(model, device); // 클러스터: 복제된 KV까지
   const kv = calcKVCache(km, ctx, kvBits);
-  let paramOverhead, kvOverhead, activationOverhead;
-  if (isSingleDiscreteCard(device)) {
-    paramOverhead = 0;
-    kvOverhead = (oneCardKvBytes(km, ctx, kvBits) - kv.totalBytes) / 1024 ** 3;
-    activationOverhead = oneCardBufferGB(model, ctx);
-  } else {
-    const paramMem = calcParamMemory(model, quant.weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
-    paramOverhead = paramMem * weightOverheadRatio(device, model, quant.weightBpw);
-    kvOverhead = kv.totalGB * KV_OVERHEAD_RATIO;
-    activationOverhead = ctx * ACTIVATION_GB_PER_TOKEN * clusterUnitsOf(device); // 활성화 버퍼는 대마다 생긴다
-  }
+  const counted = countedPromptGB(km, ctx, kvBits, quant.weightBpw, device);
+  const paramMem = calcParamMemory(model, quant.weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
+  const paramOverhead = paramMem * weightOverheadRatio(device, model, quant.weightBpw);
+  const kvOverhead = counted ? counted.kvGB - kv.totalGB : kv.totalGB * KV_OVERHEAD_RATIO;
+  const activationOverhead = counted ? counted.bufferGB : ctx * ACTIVATION_GB_PER_TOKEN * clusterUnitsOf(device); // 활성화 버퍼는 대마다 생긴다
   // GPU는 고정 reserve가 device.envReserveGB로 분리됨 → 런타임 fixed=0 (simulate의 rtDyn과 일치, 이중차감 금지)
   const fixedOverhead = device && device.type === 'gpu' ? 0 : 2.0;
   return {
     paramOverheadGB: paramOverhead,
     kvOverheadGB: kvOverhead,
     activationOverheadGB: activationOverhead,
+    promptTableGB: counted?.tableGB ?? 0, // activationOverheadGB 가운데 MLX가 긴 프롬프트를 읽을 때만 잡는 점수 표
     fixedOverheadGB: fixedOverhead,
     totalGB: paramOverhead + kvOverhead + activationOverhead + fixedOverhead,
   };
@@ -2116,7 +2225,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   if (!clusterTensorParallelOk(model, device)) return 0; // 대수로 나눌 수 없는 모델 — 클러스터 수치를 내지 않는다
   const quant = toQuant(bitsOrQuant);
   const { weightBpw } = quant;
-  const kvBits = cacheBitsOf(model, quant.kvBits, device);
+  const kvBits = cacheBitsOf(model, quant.kvBits, device, weightBpw);
   const attnLayers = model.fullAttnLayers || model.layerCount; // 하이브리드: 풀어텐션 레이어만 KV
   const kbpe = kvBits / 8;    // KV 원소 바이트(GPU 기본 F16=16)
   const quantMultiplier = quantAdjustOf(model, weightBpw);
@@ -2124,9 +2233,9 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
   const linearStateBytes = calcLinearState(model).totalBytes; // ctx 무관 고정 → 예산에서 먼저 뺀다
   const km = clusterKvModel(model, device); // GB10 클러스터: TP 복제된 KV 헤드·MLA 잠재 차원(그 밖 원래 모델)
   const usable = device.memoryGB * 1024 ** 3 * (1 - device.headroomRatio) - paramBytes;
-  if (isSingleDiscreteCard(device)) { // 문맥이 길어질수록 줄지 않는 합이라 들어가는 가장 긴 문맥을 이분 탐색한다 — 판정과 같은 함수
-    const room = usable - device.reserveGB * 1024 ** 3 - linearStateBytes;
-    const fits = (ctx) => oneCardKvBytes(km, ctx, kvBits) + oneCardBufferGB(model, ctx) * 1024 ** 3 <= room;
+  if (countedPromptGB(km, 1, kvBits, weightBpw, device)) { // 문맥이 길어질수록 줄지 않는 합이라 들어가는 가장 긴 문맥을 이분 탐색한다 — 판정과 같은 함수
+    const room = (usable - paramBytes * weightOverheadRatio(device, model, weightBpw) - linearStateBytes) / 1024 ** 3 - device.reserveGB;
+    const fits = (ctx) => { const { kvGB, bufferGB } = countedPromptGB(km, ctx, kvBits, weightBpw, device); return kvGB + bufferGB <= room; };
     let low = 0;
     let high = model.maxContext;
     while (low < high) {
@@ -2185,7 +2294,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
   ctx = Math.min(Math.max(1, Math.floor(Number(ctx)) || 1), model.maxContext || Infinity); // 음수/NaN ctx 가드 — 음수 KV가 판정을 fits로 뒤집는 것 방지 (2026-07-11 감사)
   const requested = toQuant(bitsOrQuant); // weight(파라미터) ↔ KV 비트 분리
   const { weightBpw } = requested;
-  const kvBits = cacheBitsOf(model, requested.kvBits, device); // 실제로 만들어지는 캐시의 정밀도 — 센 값과 돌려주는 값이 같다
+  const kvBits = cacheBitsOf(model, requested.kvBits, device, weightBpw); // 실제로 만들어지는 캐시의 정밀도 — 센 값과 돌려주는 값이 같다
   const param = calcParamMemory(model, weightBpw, device).totalGB; // PLE 모델은 GPU에서 상주분만 (residentParamsB)
   const kv = calcKVCache(clusterKvModel(model, device), ctx, kvBits).totalGB; // GB10 클러스터: TP 복제분 포함(그 밖 원래 값)
   // pinned llama.cpp/GGUF 경로가 입력층 텐서(per_layer_token_embd)를 accelerator가 아닌 CPU/host 버퍼에 배치하므로
@@ -2214,7 +2323,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
 
   const os = device._os ?? 0; // Apple 표시 호환
   const rt = rtDyn + ov.fixedOverheadGB; // 기존 rt = 동적 + 고정(Apple 2.0 / GPU 0 — calcRuntimeOverhead가 결정)
-  const assumptions = structuralAssumptions(model, device, requested.kvBits);
+  const assumptions = structuralAssumptions(model, device, requested.kvBits, weightBpw, ctx);
 
   return {
     model,
@@ -2232,6 +2341,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
     linearState, // 선형 어텐션 순환 상태(GB) — ctx 무관 고정. 표준 어텐션 모델은 0
     rt,
     rtDyn,
+    promptTableGB: ov.promptTableGB, // rtDyn 가운데 MLX의 점수 표(맥, 긴 프롬프트) — 그 밖은 0
     reserve,
     system: os + rt, // 비전공자용 묶음
     pleOffloadGB, // >0이면 pinned llama.cpp/GGUF 입력층 host 배치 경로에서 GPU에 상주하지 않는 PLE 근사분 — UI 각주용(판정 미포함)
@@ -2331,13 +2441,13 @@ export function simulateStack(entries, deviceOrRam) {
     const c = Math.min(Math.max(1, Math.floor(Number(ctx)) || 1), model.maxContext || Infinity); // simulate와 같은 ctx 가드
     const requested = toQuant(entryQuant); // simulate와 같은 정밀도 가드
     const { weightBpw } = requested;
-    const kb = cacheBitsOf(model, requested.kvBits, device);
+    const kb = cacheBitsOf(model, requested.kvBits, device, weightBpw);
     const param = calcParamMemory(model, weightBpw, device).totalGB;
     const kv = calcKVCache(clusterKvModel(model, device), c, kb).totalGB;
     const ov = calcRuntimeOverhead(model, c, { weightBpw, kvBits: kb }, device);
     const rtDyn = ov.paramOverheadGB + ov.kvOverheadGB + ov.activationOverheadGB;
     const linearState = calcLinearState(model).totalGB; // simulate와 같은 항목 — 하이브리드 선형 어텐션 고정 상태(없으면 0)
-    const assumptions = structuralAssumptions(model, device, requested.kvBits);
+    const assumptions = structuralAssumptions(model, device, requested.kvBits, weightBpw, c);
     return {
       model, ctx: c, weightBpw, kvBits: kb, param, kv, linearState, rtDyn,
       subtotal: param + kv + linearState + rtDyn,
@@ -2369,9 +2479,18 @@ export function simulateStack(entries, deviceOrRam) {
 // 안 들어갈 때(또는 빠듯할 때) "이렇게 하면 들어가요" 한 가지 제안을 찾는다.
 // 우선순위: 정밀도 낮추기 → 대화 길이 줄이기 → 더 큰 RAM.
 // bits = 가중치 비트(캐시도 같은 비트로 본다) 또는 { weightBpw, kvBits } — 캐시 정밀도를 따로 고른 화면은 객체로 준다.
+// ram = 맥 메모리(GB) 또는 appleDevice(ram, { chip }) — 칩을 준 화면은 그 칩으로 제안까지 계산한다.
+const MLX_SMALL_STEP = 512;
 export function suggestFix(model, ram, ctx, bits, L) {
   const t = L || ((ko) => ko);
   const split = typeof bits === 'object' && bits;
+  const device = toDevice(ram);
+  // 0) 긴 프롬프트를 작게 나눠 읽으면 들어가나? 품질은 그대로고 속도도 같았다(M5 Max 128K: 2048 → 431.5, 512 → 438.9 tok/s).
+  //    https://github.com/ml-explore/mlx-lm/pull/1781
+  if (simulate(model, device, ctx, bits).promptTableGB > 0 && (device.prefillStep || MLX_PREFILL_STEP) > MLX_SMALL_STEP
+    && simulate(model, { ...device, prefillStep: MLX_SMALL_STEP }, ctx, bits).verdict !== 'no') {
+    return { kind: 'step', step: MLX_SMALL_STEP, text: t(`긴 프롬프트를 ${MLX_SMALL_STEP}토큰씩 나눠 읽으면 들어가요 (mlx-lm --prefill-step-size ${MLX_SMALL_STEP}, 품질은 그대로).`, `Read the prompt in smaller steps and it fits: mlx-lm --prefill-step-size ${MLX_SMALL_STEP} (same quality).`) };
+  }
   // 1) 더 낮은 정밀도로 현재 길이가 들어가나? 저장소 링크면 그 저장소에 있는 더 작은 파일
   const smaller = model.builds && smallerBuildThatFits(model, ram, ctx, split || { weightBpw: bits, kvBits: bits }, t);
   if (smaller) return smaller;
@@ -2388,7 +2507,7 @@ export function suggestFix(model, ram, ctx, bits, L) {
   }
   // 3) 더 큰 RAM이 필요
   const allRam = [...new Set(Object.values(MACBOOK_RAM_GROUPS).flat())].sort((a, b) => a - b);
-  const bigger = allRam.find((r) => r > ram && simulate(model, r, ctx, bits).verdict !== 'no');
+  const bigger = allRam.find((r) => r > device.memoryGB && simulate(model, appleDevice(r, device), ctx, bits).verdict !== 'no');
   if (bigger) return { kind: 'ram', ram: bigger, text: t(`${bigger}GB 이상 맥이면 들어가요.`, `A ${bigger}GB+ Mac would fit.`) };
   return { kind: 'none', text: t('더 작은 모델이나 더 강한 양자화가 필요해요.', 'You need a smaller model or stronger quantization.') };
 }

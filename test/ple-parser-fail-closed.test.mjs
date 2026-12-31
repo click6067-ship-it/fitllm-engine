@@ -98,14 +98,16 @@ test('pinned official E2B/E4B configs keep the baseline outputs, the full offici
       //   → 89,489칸, llama.cpp가 잡는 256칸 단위로 내리면 89,344. 이 부분집합 config에는 num_kv_shared_layers가 없어서(전체 파일은 거부) 전 층이 캐시를 갖는다
       gpu3060: { param: 5.1241, kv: 0.123, pleOffloadGB: 4.3754, used: 6.437, verdict: 'yes', maxContext: 89344 },
       gpu4090: { param: 5.1241, pleOffloadGB: 4.3754, used: 7.837, verdict: 'yes', maxContext: 131072 },
-      apple64: { param: 4.7497, used: 13.6362, verdict: 'yes' },
+      // 맥 8비트: 4.7497 + 스케일 1/16 0.2969 + 8비트 캐시(값당 8.5비트) 전역 7층 1,088 B × 8,192 + 지역 28층 544 B × 2,559 = 0.0944 + 점수 표 0.2656 + 한 층 복사 0.0083 + 8
+      apple64: { param: 4.7497, used: 13.4149, verdict: 'yes' },
     },
     E4B: {
       totalParams: 8, pleParams: 2.819, layerCount: 42, kvHeads: 2, globalAttnLayers: 7, slidingPattern: '5:1',
       // 9.6504 + 0.2529 + 배치 칸 512 × 35층 × 2,048 B = 0.0342 + 계산 버퍼 (262,144 + 2,560 × 2) × 2 KiB + 64 MiB = 0.5723 + 0.0078 + 0.6 = 11.1176
       gpu3060: { param: 9.6504, kv: 0.2529, pleOffloadGB: 5.2508, used: 11.1176, verdict: 'no', maxContext: 0 },
       gpu4090: { param: 9.6504, pleOffloadGB: 5.2508, used: 12.5176, verdict: 'yes', maxContext: 131072 },
-      apple64: { param: 7.4506, used: 16.7358, verdict: 'yes' },
+      // 7.4506 + 0.4657 + 전역 7층 2,176 B × 8,192 + 지역 35층 1,088 B × 2,559 = 0.2070 + 0.2656 + 0.0166 + 8
+      apple64: { param: 7.4506, used: 16.4054, verdict: 'yes' },
     },
   };
   for (const n of ['E2B', 'E4B']) {

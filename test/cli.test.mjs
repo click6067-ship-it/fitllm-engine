@@ -174,8 +174,9 @@ test('Hugging Face rejection (architecture or gated) exits 2 with no verdict', (
 // 종료 코드만 보는 스크립트가 시작하지 않는 설정을 돌린다 — 잘못된 입력(exit 2)으로 끝내고 되는 설정을 알려준다.
 test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names the setting that works', () => {
   const stub = new URL('./fixtures/hf-fetch-stub.mjs', import.meta.url).href;
-  const run = (...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', 'FP16', '--ctx', '2048', ...args],
+  const runAt = (quant, ...args) => spawnSync(process.execPath, ['--import', stub, BIN, 'openlm-research/open_llama_3b_v2', '--quant', quant, '--ctx', '2048', ...args],
     { encoding: 'utf8', env: { ...process.env, FITLLM_TEST_HF_SCENARIO: 'odd-heads' } });
+  const run = (...args) => runAt('FP16', ...args);
   for (const kv of ['8', '4']) for (const extra of [[], ['--json'], ['--why']]) {
     const r = run('--gpu', 'RTX 3060 12GB', '--kv', kv, ...extra);
     assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -186,8 +187,9 @@ test('--kv 8 on a model whose cache llama.cpp cannot quantize exits 2 and names 
   const f16 = run('--gpu', 'RTX 3060 12GB', '--kv', '16');
   assert.equal(f16.status, 0, f16.stderr);
   assert.match(f16.stdout, /FITS/);
-  // 맥(MLX)은 이 제한이 없다
-  assert.equal(run('--mac', '32', '--quant', '8', '--kv', '8').status, 0);
+  // 맥: MLX는 이 제한이 없고, GGUF 파일은 맥에서도 llama.cpp라 같은 제한을 받는다
+  assert.equal(runAt('8', '--mac', '32', '--kv', '8').status, 0);
+  assert.equal(runAt('Q8_0', '--mac', '32', '--kv', '8').status, 2);
 });
 
 // README 계약: 잘못된 입력은 exit 2. '--kv q8'은 말없이 16비트로, '--count 0'은 1장으로 바뀌어 묻지 않은 설정의 답에 exit 0이 나갔다.

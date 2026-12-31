@@ -141,7 +141,7 @@ test('AC2_append_only_index: 0..25 stay exact, GLM-5.3 is last (26/27), and the 
   assert.equal(MODELS.filter((m) => m.name === 'GLM-5.3').length, 1);
 });
 
-test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_head_dim(256) and is inert on the MLA path', () => {
+test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_head_dim(256) and is inert in the MLA cache', () => {
   const m = glm53();
   assert.ok(m, 'GLM-5.3 in LOCAL_MODELS');
   matchObject(m, {
@@ -172,7 +172,10 @@ test('AC3_geometry_mla_premise: row fields equal the pinned config, kvHeadDim=v_
     assert.equal(calcKVCache(with192, ctx, 16).totalBytes, calcKVCache(m, ctx, 16).totalBytes);
     assert.equal(calcKVCache(with192, ctx, 8).totalBytes, calcKVCache(m, ctx, 8).totalBytes);
   }
-  assert.equal(calcMaxContext(with192, appleDevice(512), 4), calcMaxContext(m, appleDevice(512), 4));
+  const cluster = gpuDevice(GPUS.find((g) => g.name === '4× DGX Spark 128GB'));
+  assert.equal(calcMaxContext(with192, cluster, 4), calcMaxContext(m, cluster, 4));
+  // 맥(MLX)은 프롬프트를 읽을 때 압축된 K·V를 머리마다 이 폭으로 편다 — 여기서만 쓰인다
+  assert.ok(calcMaxContext(with192, appleDevice(512), 4) > calcMaxContext(m, appleDevice(512), 4));
   const rtx4090 = gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
   assert.equal(calcMaxContext(with192, rtx4090, { weightBpw: 4.8944, kvBits: 16 }), calcMaxContext(m, rtx4090, { weightBpw: 4.8944, kvBits: 16 }));
   assert.equal(naiveKVCache(m, 32768, 16), naiveKVCache(glm52(), 32768, 16));

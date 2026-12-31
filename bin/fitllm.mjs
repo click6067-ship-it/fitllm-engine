@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // fitllm — "will it run?" in one line. Zero deps. MIT. https://fitllm.run
 import { canonicalReceiptSlug, receiptRepresentable } from './receipt-slug.mjs';
-import { detectHardware } from './detect-hardware.mjs';
+import { detectHardware, deviceFromDetection } from './detect-hardware.mjs';
 import { fetchHfModel, fetchTableBytes } from './hf-model.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { buildExplanation } from './explain.mjs';
 import { totalmem } from 'node:os';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
-  gpuDevice, combineGpus, simulate, simulateOffload, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
+  appleChipName, appleDevice, combineGpus, simulate, simulateOffload, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
   resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, hostTableTensor,
 } from '../engine.js';
 
@@ -30,7 +30,8 @@ usage:
   npx fitllm <model> --gpu "RTX 4090"        GPU fit (Q4_K_M, 8K ctx defaults)
   npx fitllm <model> --gpu "5090 + 3090"     multi-GPU rig — VRAM pools across cards
   npx fitllm <model> --gpu 3090 --count 2    N identical cards (2× RTX 3090)
-  npx fitllm <model> --mac 64                Apple Silicon fit (8-bit default)
+  npx fitllm <model> --mac 64                Apple Silicon fit (8-bit MLX default)
+  npx fitllm <model> --mac "M5 Pro 48"       with the chip: M5 and newer need less memory for long prompts
   npx fitllm <model> --detect                read this machine's real hardware (best-effort)
   npx fitllm <org/model> --detect             load a supported public Hugging Face config (fail closed)
   npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090   any GGUF, MLX or FP8 repository: real file sizes
@@ -39,7 +40,7 @@ usage:
   npx fitllm measure <model> --detect --measured 15.3 --kind system_total_peak --unit GiB --runtime "llama.cpp b6400"
   npx fitllm --list                          list built-in models & hardware
 options:
-  --quant Q4_K_M|Q5_K_M|Q6_K|Q8_0|FP16 | 4|8|16    weight quant (GPU tiers | Mac bits | any file in the linked repository)
+  --quant Q4_K_M|Q5_K_M|Q6_K|Q8_0|FP16 | 4|8|16    weight quant (GGUF tiers, on Macs too | MLX bits on a Mac | any file in the linked repository)
   --ctx N          context tokens (default 8192)
   --kv 16|8|4      KV-cache quant (default 16 = F16)
   --count N        copies of --gpu (1-8, default 1)
@@ -180,22 +181,26 @@ if (gpuName) {
   receiptCards = list.reduce((s, g) => s + (g.count || 1), 0);
   hwLabel = `${device.gpu.name} (${device.memoryGB}GB${device.unifiedMemory ? ' unified memory' : list.length > 1 ? ' pooled' : ''})`;
 } else if (macRam) {
-  const ram = parseInt(macRam, 10);
-  if (!Number.isFinite(ram) || ram < 8) { console.error('--mac needs RAM in GB (e.g. --mac 64)'); process.exit(2); }
-  device = ram; isGpu = false; hwLabel = `Mac ${ram}GB unified memory`;
+  // '64' · '64GB' · 'M5 Pro 48' — 칩을 주면 긴 프롬프트에 드는 메모리를 그 칩으로 센다
+  const [, chipText, ramText] = /^\s*(?:(?:apple\s+)?(m\d+(?:\s+[a-z]+)?)\s+)?(\d+)\s*(?:gb)?\s*$/i.exec(macRam) || [];
+  const ram = Number(ramText);
+  if (!(ram >= 8)) { console.error(`--mac needs RAM in GB, with or without the chip (e.g. --mac 64 or --mac "M5 Pro 48")${ramText ? '' : ` (got "${macRam}")`}`); process.exit(2); }
+  const chip = chipText ? appleChipName(chipText) : null;
+  if (chipText && chip?.toLowerCase() !== chipText.toLowerCase().replace(/\s+/g, ' ')) {
+    console.error(`unknown Apple chip: "${chipText}" — one of: ${Object.keys(MACBOOK_RAM_GROUPS).join(', ')}`);
+    process.exit(2);
+  }
+  device = appleDevice(ram, { chip }); isGpu = false; hwLabel = `${chip ? `${chip} ` : ''}Mac ${ram}GB unified memory`;
 } else if (has('--detect')) {
   try {
     detection = detectHardware({ catalog: GPUS });
-    if (detection.kind === 'apple') {
-      device = detection.ramGB;
-      isGpu = false;
-      hwLabel = `${detection.chip} Mac (${detection.ramGB}GB unified memory, detected)`;
-    } else {
+    const found = deviceFromDetection(detection);
+    device = found.device;
+    isGpu = detection.kind !== 'apple';
+    hwLabel = found.label.replace(/\)$/, ', detected)');
+    if (isGpu) {
       receiptCatalogGpu = detection.gpus.every((gpu) => gpu.series !== 'detected');
       receiptCards = detection.gpus.length;
-      device = combineGpus(detection.gpus, detection.environment);
-      isGpu = true;
-      hwLabel = `${device.gpu.name} (${device.memoryGB}GB${detection.gpus.length > 1 ? ' pooled' : ''}, detected)`;
     }
   } catch (error) {
     console.error(error.message);
@@ -220,6 +225,16 @@ if (kvRaw != null && !['16', '8', '4'].includes(kvRaw)) { // 'q8'을 16비트로
 }
 const kvBits = kvRaw != null ? Number(kvRaw) : 16;
 const rawQ = flag('--quant');
+// --quant 해석 — 카드는 GGUF 단계, 맥은 MLX 비트(4·8·16) 또는 GGUF 단계. 모르는 값은 다른 정밀도로 바꿔 답하지 않고 2로 끝낸다.
+function askedQuant(value) {
+  const [, bits] = /^(4|8|16)(?:-?bits?)?$/i.exec(String(value).trim()) || [];
+  if (bits && !isGpu) return { label: `${bits}-bit`, bpw: Number(bits) };
+  const tier = GPU_QUANTS.find((x) => x.tier === standardTier(String(value)));
+  if (tier) return { label: tier.tier, bpw: tier.bpw };
+  const tiers = GPU_QUANTS.map((x) => x.tier).join(', ');
+  console.error(isGpu ? `unknown GGUF tier "${value}" — one of: ${tiers}` : `unknown precision "${value}" — on a Mac: 4, 8 or 16 (MLX), or a GGUF tier: ${tiers}`);
+  process.exit(2);
+}
 
 // --ctx 지정 시 16 이상의 정수만 — 음수/0/비수치는 KV를 0으로 만들어 거짓 FITS와 파싱 불가 영수증을 낸다.
 // (v2 API는 하한 16으로 클램프; CLI는 스크립트 가드 용도라 조용한 보정 대신 명시 오류 exit 2)
@@ -237,16 +252,9 @@ if (TOP) {
   const ctxReq = ctxRequested; // 검증 완료된 공용 값 — TOP 경로도 동일 가드 적용
   // 티어는 최고 정밀도부터 시도 (fit되는 가장 좋은 quant를 그 모델의 대표로). --quant 지정 시 그 티어만.
   let tiers;
-  if (isGpu) {
-    if (rawQ) {
-      const t = GPU_QUANTS.find((x) => x.tier.toLowerCase() === String(rawQ).toLowerCase());
-      if (!t) { console.error(`unknown GGUF tier "${rawQ}" — one of: ${GPU_QUANTS.map((x) => x.tier).join(', ')}`); process.exit(2); }
-      tiers = [{ label: t.tier, bpw: t.bpw }];
-    } else tiers = [...GPU_QUANTS].sort((a, b) => b.bpw - a.bpw).map((t) => ({ label: t.tier, bpw: t.bpw }));
-  } else {
-    const b = parseInt(rawQ, 10);
-    tiers = ([4, 8, 16].includes(b) ? [b] : [16, 8, 4]).map((bits) => ({ label: `${bits}-bit`, bpw: bits }));
-  }
+  if (rawQ) tiers = [askedQuant(rawQ)];
+  else if (isGpu) tiers = [...GPU_QUANTS].sort((a, b) => b.bpw - a.bpw).map((t) => ({ label: t.tier, bpw: t.bpw }));
+  else tiers = [16, 8, 4].map((bits) => ({ label: `${bits}-bit`, bpw: bits }));
   const fits = [];
   for (const m of LOCAL_MODELS) {
     if (!m.totalParams) continue;
@@ -309,16 +317,11 @@ if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로
     console.error(error.message);
     process.exit(2);
   }
-} else if (isGpu) {
-  const wanted = String(rawQ || asked?.tier || 'Q4_K_M');
-  const tier = GPU_QUANTS.find((x) => x.tier === standardTier(wanted));
-  if (!tier) { console.error(`unknown GGUF tier "${wanted}" — one of: ${GPU_QUANTS.map((x) => x.tier).join(', ')}`); process.exit(2); }
-  weightBpw = tier.bpw; quantLabel = tier.tier;
 } else {
-  const bits = parseInt(rawQ, 10);
-  weightBpw = [4, 8, 16].includes(bits) ? bits : 8;
-  quantLabel = `${weightBpw}-bit`;
+  const quant = askedQuant(rawQ || asked?.tier || (isGpu ? 'Q4_K_M' : '8'));
+  weightBpw = quant.bpw; quantLabel = quant.label;
 }
+const macGguf = !isGpu && (model.builds ? model.builds.kind === 'gguf' : !/-bit$/.test(quantLabel)); // 맥에서 llama.cpp로 여는 파일
 const ctx = Math.min(ctxRequested, model.maxContext);
 
 // ── verdict ──
@@ -382,6 +385,7 @@ if (has('--json')) {
     model: model.name, hardware: hwLabel, quant: quantLabel, kvBits, ctx,
     verdict: s.verdict, usedGB: +s.used.toFixed(2), memoryGB: s.memoryGB, freeGB: +s.free.toFixed(2),
     breakdown: { paramGB: +s.param.toFixed(2), kvGB: +s.kv.toFixed(2), linearStateGB: +s.linearState.toFixed(2), overheadGB: +s.rtDyn.toFixed(2), reserveGB: +s.reserve.toFixed(2) }, // reserve 병기 분해는 rtDyn(s.rt는 Apple 고정 2GB 중복). linearState=선형어텐션 고정상태(표준 어텐션은 0)
+    ...(isGpu || macGguf ? {} : { promptTableGB: +s.promptTableGB.toFixed(2) }), // overheadGB 가운데 MLX가 긴 프롬프트를 읽을 때 잡는 점수 표
     maxContext: maxCtx, engine: 'fitllm-engine', detection, modelSource,
     ...(offload ? { offload: {
       verdict: offload.verdict, ...(offload.reason ? { reason: offload.reason } : {}), cpuMoe: offload.cpuMoe, layersInRam: offload.layers, expertLayers: offload.expertLayers,
@@ -402,7 +406,7 @@ if (has('--json')) {
   }
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
   const lsPart = s.linearState > 0 ? ` + linear-state ${fmtGB(s.linearState)}` : ''; // 하이브리드 선형 어텐션만 표시(표준 어텐션은 0이라 생략)
-  console.log(`  weights ${fmtGB(s.param)} + KV ${fmtGB(s.kv)}${lsPart} + overhead ${fmtGB(s.rtDyn)} + reserve ${fmtGB(s.reserve)} = ${fmtGB(s.used)} / ${s.memoryGB} GB  (${s.verdict === 'no' ? 'short by ' + fmtGB(-s.free) : 'free ' + fmtGB(s.free)} GB)`);
+  console.log(`  weights ${fmtGB(s.param)} + KV ${fmtGB(s.kv)}${lsPart} + overhead ${fmtGB(s.rtDyn)}${s.promptTableGB > 0.25 ? ` (${fmtGB(s.promptTableGB)} of it to read the prompt)` : ''} + reserve ${fmtGB(s.reserve)} = ${fmtGB(s.used)} / ${s.memoryGB} GB  (${s.verdict === 'no' ? 'short by ' + fmtGB(-s.free) : 'free ' + fmtGB(s.free)} GB)`);
   if (modelSource?.file) console.log(`  weights are the real size of the ${modelSource.file.tier} ${model.builds.kind === 'gguf' ? 'file' : 'build'} in ${modelSource.id}; structure from ${modelSource.baseModel}`);
   for (const { id, statement } of s.structuralAssumptions || []) {
     console.log(`  premise [${id}]: ${statement}`);
@@ -424,20 +428,26 @@ if (has('--json')) {
       else if (need) console.log(`  → it runs in a PC with ${need} GB of system RAM: ${split} stay there (llama.cpp --n-cpu-moe ${offload.cpuMoe}), slower than on the card${here ? `. This PC has ${fmtGB(here)} GB, ${here >= offload.ramNeededGB ? 'enough' : `it needs ${fmtGB(offload.ramNeededGB)}`}` : `. Check yours: --system-ram ${need}`}`);
     }
     console.log(`  → ${fix.text}`);
+    if (s.promptTableGB > 0 && !s.device.chip) {
+      const m5 = simulate(model, appleDevice(s.memoryGB, { chip: 'M5' }), ctx, { weightBpw, kvBits });
+      const newer = Object.keys(MACBOOK_RAM_GROUPS).find((chip) => /^M[5-9]/.test(chip) && MACBOOK_RAM_GROUPS[chip].includes(s.memoryGB)) || 'M5';
+      if (m5.verdict !== 'no') console.log(`  → an M5 or newer Mac with this much memory ${m5.verdict === 'yes' ? 'fits it' : 'just fits it'} (${fmtGB(m5.used)} GB): name yours, e.g. --mac "${newer} ${s.memoryGB}"`);
+    }
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
     console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that ${offload ? '' : 'overflow to RAM or '}stream from SSD are not calculated)`);
   }
   // canonical 슬러그(v2 /r 파서와 동일 규칙) — 비기본 ctx/kv도 영수증이 같은 조건으로 재계산하게 토큰 포함.
   // v2가 표현 못 하는 입력(카탈로그 밖 GPU·9카드+·Mac 2048GB 초과)은 깨진 URL 대신 명시 안내만.
-  if (receiptCatalogModel && receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : device, totalCards: receiptCards, catalogGpu: receiptCatalogGpu })) {
+  // fitllm.run 영수증은 맥의 GGUF 단계와 칩 이름을 아직 읽지 못한다 — 다른 조건의 답을 여는 주소는 내지 않는다.
+  if (receiptCatalogModel && !macGguf && !(s.device.chip && s.promptTableGB === 0 && simulate(model, s.memoryGB, ctx, { weightBpw, kvBits }).promptTableGB > 0) && receiptRepresentable({ isGpu, ramGB: isGpu ? 0 : s.memoryGB, totalCards: receiptCards, catalogGpu: receiptCatalogGpu })) {
     const slug = canonicalReceiptSlug({
       modelName: model.name, quantLabel, isGpu,
-      hwLabel: hwLabel.split(' (')[0], ramGB: isGpu ? 0 : device,
+      hwLabel: hwLabel.split(' (')[0], ramGB: isGpu ? 0 : s.memoryGB,
       ctx, kvBits, maxContext: model.maxContext,
     });
     console.log(`  receipt: https://fitllm.run/r/${slug}`);
   } else {
-    console.log('  receipt: n/a — fitllm.run receipts cover catalog GPUs, up to 8 cards, Macs 8–2048GB (the calculation above is still valid)');
+    console.log('  receipt: n/a — fitllm.run receipts cover catalog GPUs, up to 8 cards, and Macs 8–2048GB with MLX (the calculation above is still valid)');
   }
   if (basis) {
     console.log(`  basis: model ${basis.model.name} (${basis.model.source.type}) · ${basis.model.totalParamsB}B params · ${basis.model.layers} layers`);

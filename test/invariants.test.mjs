@@ -121,14 +121,15 @@ test('PLE: GPU weights = (totalParams - pleParams) × bpw — hand-derived liter
   assert.ok(Math.abs(calcParamMemory(e4b, 4.8944, gpu).totalGB - 2.9520) < 5e-4, 'e4b GPU Q4');
 });
 
-test('PLE: Apple unified memory path unchanged (same pool — totalParams stays)', async () => {
+test('PLE: on Apple unified memory the whole file counts (same pool — totalParams stays)', async () => {
   const { calcParamMemory } = await import('../engine.js');
   const e2b = LOCAL_MODELS.find((m) => m.name === 'Gemma 4 e2b');
   // 회귀 고정: 5.1e9 × 0.5 × quantAdjust 1.39 ÷ 1024³ = 3.3011 GB (변경 전과 동일해야 함)
   assert.ok(Math.abs(calcParamMemory(e2b, 4).totalGB - 3.3011) < 5e-4, 'e2b Mac 4bit param drifted');
-  // 3.3011 × 1.12 + KV 0.0527 × 1.15 + 8192 × 0.00003 + 런타임 2 + macOS 7 = 13.0036 — KV는 캐시를 갖는 전역 3층(폭 512)·지역 12층(2.24.0까지 13.0216)
+  // 2.26.0: 3.3011(측정한 저장소 크기라 스케일 몫 없음) + KV 전역 3층 × 2,048 B × 8,192 + 지역 12층 × 1,024 B × (512 + 2,048 − 1) = 0.0762
+  //   + 점수 표 2,048 × 8,192 × (8 × 2 + 1) = 0.2656 + 한 층 복사 2,048 B × 8,192 = 0.0156 + 런타임 2 + macOS 7 = 12.6585 (2.25.0: 13.0036)
   const s = simulate(e2b, 16, 8192, { weightBpw: 4, kvBits: 16 });
-  assert.ok(Math.abs(s.used - 13.0036) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
+  assert.ok(Math.abs(s.used - 12.6585) < 5e-4, `e2b mac16 used drifted: ${s.used}`);
   assert.equal(s.pleOffloadGB, 0, 'pleOffloadGB must be 0 on Apple');
 });
 

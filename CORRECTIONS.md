@@ -4,11 +4,33 @@ Calculation errors we found in FitLLM: what was wrong, which answers it changed,
 
 ## Known, not fixed yet
 
-- **Macs with stock mlx-lm: the estimate is too low for long prompts.** On an M4 Max with 36 GB, Qwen3.8-27B at 4-bit peaked at 19.5, 22.0, 24.4 and 28.2 GiB with 4K, 8K, 32K and 64K contexts ([NVSpool benchmark table](https://github.com/jhdcho/nvspool/blob/75d1cd3dda60aefdc60598e52a27efe76912b8b0/README.md)). For the same four FitLLM counts 17.0, 17.5, 19.9 and 23.2 GiB before the macOS share, which is 4.5 to 5.0 GiB too low from 8K on. Very short prompts, and engines that cap their cache, stayed below our figure in the reports we found, so one constant does not fix it. This is one model on one Mac. Until we model it, leave at least that much more room for long prompts.
+- **DeepSeek-V4 models on a Mac still use a flat allowance for long prompts.** We have not measured what MLX needs for their compressed cache, so answers at a long context may be too low.
 - **Several graphics cards still use the old percentages** (12% of the weights, 15% of the KV cache). They are probably too high there as well, but the public logs for such rigs vary too much to calibrate on yet.
 - **The image encoder of vision models is not counted.** With `-hf`, llama.cpp also downloads a model's `mmproj` file and puts it on the card: 1.1 GiB for Gemma 4 31B and 0.9 GiB for Qwen3.6-27B and Qwen3.8-27B at 16-bit, plus its own buffer. If you do not send images, add `--no-mmproj`.
 - **Weights follow the largest public file of a tier.** Files with the same tier name differ between uploaders (Qwen3.6-27B Q4_K_M: 15.4 to 17.8 GiB), so a smaller one can fit where we say it does not. Where the largest file is less than 1% above the tier average we count the average, so a file can be slightly larger than our figure (0.77% at most).
 - **The 2.0 GiB kept for Windows with a display is an estimate**, not a measurement.
+
+## 2.26.0 — 2026-12-31
+
+### Macs: long prompts needed more memory than we said
+
+**What was wrong.** For Macs the engine added 12% of the weights, 15% of the KV cache and about 31 KiB per token, none of it measured. While MLX reads a long prompt it keeps a score table that grows with the context, and for many models that table is larger than the KV cache. We did not count it.
+
+**What it did.** Long contexts were answered "fits" on Macs that run out of memory. Qwen3.8-27B at 4-bit with 128K tokens peaked at 37.0 GiB on an M5 Max; FitLLM said 29.8. Of 33 published peaks for our catalog models, 12 were above our figure, by up to 7.3 GiB. In the other direction, 8-bit weights were counted 5% too high, 16-bit weights 12%, and Gemma 4 at 4 and 8 bits 12%.
+
+**The fix.** The engine now counts what MLX allocates: the real size of its 4-bit and 8-bit weights, the score table, and its work buffers. It knows that M5 and newer chips do not need the table for most models, so give your chip: `--mac "M5 Pro 48"`. If only the table is in the way, the answer now says that `--prefill-step-size 512` makes it fit.
+
+**How it was checked.** 49 peaks that mlx-lm printed, from five public reports, [stored here](test/fixtures/mlx-peak-memory-2026-12-31.json). None is above the new figure; it is 1.1 to 1.8 GiB above them when the weights of the same build are used. [The table is in the README](README.md#macs-with-mlx-calculated-vs-measured), with what we could not check. Compared with 2.25.0 over 152,361 combinations of Mac, model, precision, cache type and context, 5,378 answers became stricter and 2,410 looser. At the default 8K context with a 16-bit cache it is 44 and 142.
+
+We listed this error as "known, not fixed yet" on 2026-12-30.
+
+### Macs: a GGUF file was answered as 8-bit MLX
+
+`--mac 36 --quant Q4_K_M` ignored the file type and answered for 8-bit without a word, and so did a pasted file name or Ollama tag. GGUF files on a Mac are now counted at their own size with llama.cpp's buffers, and an unknown precision ends with exit 2.
+
+### `fitllm scan` and `measure --from-ollama` did not look at what is installed
+
+`fitllm scan` never recognised the hardware of a real machine: it listed the models and gave no verdict. Its tests passed the hardware in directly, so they did not notice. It also treated every model as Q4_K_M, whatever was installed. `measure --from-ollama` wrote Q4_K_M and an 8K context into its report for every model. Both now use what the runtime reports, and the report skips a precision we have no size for. No published measurement came from this command.
 
 ## 2.25.0 — 2026-12-30
 
