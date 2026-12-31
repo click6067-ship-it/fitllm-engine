@@ -193,7 +193,8 @@ const QUANTS = WEIGHT_BPW.flatMap((bpw) => [
 const withoutModel = (sim) => JSON.stringify({ ...sim, model: undefined });
 
 test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identical except the model field over ≥5,000 cases', () => {
-  assert.deepEqual(glm52(), GLM52_BASELINE_ROW);
+  const { aliases, ...math } = glm52(); // 별칭은 이름이라 계산과 무관하다
+  assert.deepEqual(math, GLM52_BASELINE_ROW);
   const a = glm52();
   const b = glm53();
   assert.ok(b, 'GLM-5.3 in LOCAL_MODELS');
@@ -220,8 +221,8 @@ test('AC4_parity_with_glm52: simulate/calcKVCache/calcMaxContext are JSON-identi
   assert.ok(cases >= 5000, `only ${cases} cases`);
   assert.equal(seen.has('yes') && seen.has('no'), true); // 퇴화 매트릭스가 아니다(512GB Mac 4bit는 yes, 24GB GPU는 no)
   assert.deepEqual(mismatches, []);
-  const { name: _n1, desc: _d1, added: _a1, officialParams: _o1, ...shape52 } = a; // added = 행 메타데이터(카탈로그 진입일)·officialParams(카드 표기)는 행 메타데이터라 모양 비교에서 뺀다
-  const { name: _n2, desc: _d2, added: _a2, officialParams: _o2, ...shape53 } = b;
+  const { name: _n1, desc: _d1, added: _a1, officialParams: _o1, aliases: _l1, ...shape52 } = a; // added = 행 메타데이터(카탈로그 진입일)·officialParams(카드 표기)는 행 메타데이터라 모양 비교에서 뺀다
+  const { name: _n2, desc: _d2, added: _a2, officialParams: _o2, aliases: _l2, ...shape53 } = b;
   assert.deepEqual(shape53, shape52);
 });
 

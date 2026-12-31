@@ -123,8 +123,12 @@ test('붙여 쓴 이름도 모호·버전·단일문자 접두를 지킨다', ()
 });
 
 test('org/model과 파생 이름은 붙여 쓰기 해석으로 카탈로그에 끌려오지 않는다', () => {
-  // CLI는 카탈로그 unknown일 때만 HF config 경로로 간다 — 이 경로를 가리면 안 된다
-  for (const q of ['Qwen/Qwen3.8-27B', 'Qwen/Qwen3.6-27B', 'Qwen/Qwen3.8-Flash-Next-NVFP4']) {
+  // 2.26.0: 공식 저장소 주소는 그 행의 별칭이다(API로 하나씩 확인) — 승인이 필요한 저장소도 네트워크 없이 답한다.
+  for (const [q, name] of [['Qwen/Qwen3.8-27B', 'Qwen 3.8 27B'], ['Qwen/Qwen3.6-27B', 'Qwen 3.6 27B'], ['meta-llama/Llama-3.1-8B-Instruct', 'Llama-3.1-8B-Instruct']]) {
+    assert.equal(resolveLocalModel(q).canonicalName, name, q);
+  }
+  // 그 밖의 저장소(파생·남의 것)는 unknown이어야 CLI가 그 저장소를 직접 읽는다 — 이 경로를 가리면 안 된다
+  for (const q of ['Qwen/Qwen3.8-27B-FP8', 'someone/Qwen3.8-27B', 'unsloth/Qwen3.8-27B-GGUF', 'Qwen/Qwen3.8-Flash-Next-NVFP4']) {
     assert.equal(resolveLocalModel(q).status, 'unknown', q);
   }
   // 미지원 아키텍처·양자화 파생은 내장 모델로 둔갑하지 않는다

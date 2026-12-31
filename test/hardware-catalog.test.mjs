@@ -2,7 +2,7 @@
 // v2(src/lib/engine.gpu.test.js)에 있던 무결성 검사를 공개 엔진에도 둔다: 하드웨어 숫자는 여기서 먼저 들어온다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GPUS, resolveGpuByName } from '../engine.js';
+import { GPUS, LOCAL_MODELS, gpuDevice, resolveGpuByName, suggestFixGpu } from '../engine.js';
 
 const host = (u) => new URL(u).hostname.replace(/^www\./, '');
 
@@ -232,4 +232,16 @@ test('노트북 카드는 같은 번호의 데스크톱 카드로 해석되지 �
     const mem = (n) => GPUS.find((g) => g.name === n).vramGB;
     assert.notEqual(mem(desktop), mem(laptop), laptop);
   }
+});
+
+test('"더 큰 카드면 들어가요"는 지금 살 수 있는 세대만 말한다 — 노트북용·단종 세대(GTX·RTX 20·30)는 추천하지 않는다', () => {
+  const named = new Set();
+  const sizes = [...new Map(GPUS.map((g) => [g.vramGB, g])).values()]; // 추천은 지금 카드의 메모리 크기에만 달려 있다
+  for (const m of LOCAL_MODELS) for (const g of sizes) for (const ctx of [8192, 131072]) {
+    const fix = suggestFixGpu(m, gpuDevice(g), ctx, { weightBpw: 4.8944, kvBits: 16 });
+    if (fix?.kind === 'gpu') named.add(fix.gpu);
+  }
+  const series = new Set([...named].map((n) => GPUS.find((g) => g.name === n).series));
+  assert.ok(named.has('RTX 5090') && named.size >= 8, [...named].join(', '));
+  assert.deepEqual([...series].filter((x) => ['laptop', 'gtx', '20', '30', 'multi', 'unified'].includes(x)), [], [...named].join(', '));
 });

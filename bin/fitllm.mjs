@@ -2,14 +2,20 @@
 // fitllm — "will it run?" in one line. Zero deps. MIT. https://fitllm.run
 import { canonicalReceiptSlug, receiptRepresentable } from './receipt-slug.mjs';
 import { detectHardware } from './detect-hardware.mjs';
-import { fetchHfModel, parseHfId } from './hf-model.mjs';
+import { fetchHfModel, fetchTableBytes } from './hf-model.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { buildExplanation } from './explain.mjs';
 import {
   LOCAL_MODELS, GPUS, GPU_QUANTS, MACBOOK_RAM_GROUPS,
-  gpuDevice, combineGpus, simulate, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB, parseHfConfig,
-  resolveLocalModel, resolveGpuByName,
+  gpuDevice, combineGpus, simulate, calcMaxContext, suggestFix, suggestFixGpu, formatTokens, fmtGB,
+  resolveLocalModel, resolveGpuByName, readModelInput, standardTier, modelFromHfRepo, pickHfBuild, hfBuildFor, hostTableTensor,
 } from '../engine.js';
+
+// 종료 코드 1은 "안 돌아감"이라는 답이다. 프로그램이 스스로 죽을 때 Node가 내는 코드도 1이라, 답이 아니라는 뜻의 2로 바꾼다.
+process.on('uncaughtException', (error) => {
+  console.error(`fitllm stopped because of its own bug, this is not an answer: ${error?.stack || error}\nplease report it: https://github.com/click6067-ship-it/fitllm-engine/issues`);
+  process.exit(2);
+});
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -26,11 +32,13 @@ usage:
   npx fitllm <model> --mac 64                Apple Silicon fit (8-bit default)
   npx fitllm <model> --detect                read this machine's real hardware (best-effort)
   npx fitllm <org/model> --detect             load a supported public Hugging Face config (fail closed)
+  npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090   any GGUF, MLX or FP8 repository: real file sizes
+  npx fitllm "ollama run gpt-oss:20b" --mac 32                  paste the run command as it is
   npx fitllm --top [N] --gpu 4090            what CAN I run? — best quant per model that fits
   npx fitllm measure <model> --detect --measured 15.3 --kind system_total_peak --unit GiB --runtime "llama.cpp b6400"
   npx fitllm --list                          list built-in models & hardware
 options:
-  --quant Q4_K_M|Q5_K_M|Q6_K|Q8_0|FP16 | 4|8|16    weight quant (GPU tiers | Mac bits)
+  --quant Q4_K_M|Q5_K_M|Q6_K|Q8_0|FP16 | 4|8|16    weight quant (GPU tiers | Mac bits | any file in the linked repository)
   --ctx N          context tokens (default 8192)
   --kv 16|8|4      KV-cache quant (default 16 = F16)
   --count N        copies of --gpu (1-8, default 1)
@@ -93,24 +101,29 @@ if (positional[0] === 'scan') {
 let model = null;
 let receiptCatalogModel = true;
 let modelSource;
+let asked = null; // 모델 칸에 넣은 것(readModelInput) — 링크·파일 이름에 단계가 있으면 --quant의 기본값이 된다
 if (!TOP) {
   const modelInput = positional[MEASURE ? 1 : 0] || '';
   // 해석은 엔진 정본만 쓴다 — CLI와 웹(fitllm.run)이 같은 질의에 다른 모델을 답하면 안 된다.
   // 모호하면 임의로 고르지 않고 후보를 보여주고 exit 2 (fail-closed).
   // 붙여넣은 Hugging Face 주소는 org/model로 줄여 카탈로그부터 찾는다(org/model을 직접 준 것과 같은 답).
-  const mr = resolveLocalModel(parseHfId(modelInput) || modelInput);
+  // 모델 카드의 실행 명령(ollama run … · llama-server -hf …)도 그대로 받는다.
+  // 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-q4_K_M)에서는 단계를 떼어 --quant의 기본값으로 쓴다.
+  asked = readModelInput(modelInput);
+  const mr = resolveLocalModel(asked.name);
   if (mr.status === 'ambiguous') {
     console.error(`ambiguous model: "${modelInput}" — ${mr.total} matches: ${mr.candidates.map((c) => c.name).join(', ')}${mr.total > mr.candidates.length ? ', …' : ''}`);
     console.error('pass one exactly — refusing to guess which model you meant.');
     process.exit(2);
   }
   model = mr.status === 'resolved' ? mr.match : null;
-  if (!model && parseHfId(modelInput)) {
+  if (!model && asked.ref) {
     try {
       const remote = await fetchHfModel(modelInput);
-      model = parseHfConfig(remote.id, remote.config, remote.totalSize, remote.parameterEvidence ?? undefined);
+      model = modelFromHfRepo(remote);
+      asked.tier = remote.tier;
       receiptCatalogModel = false;
-      modelSource = { type: 'huggingface', id: remote.id, revision: remote.revision };
+      modelSource = { type: 'huggingface', id: remote.id, revision: remote.revision, ...(model.builds ? { baseModel: model.builds.baseId } : {}) };
     } catch (error) {
       console.error(`Hugging Face model rejected: ${error.message}`);
       process.exit(2);
@@ -267,9 +280,28 @@ if (TOP) {
   process.exit(top.length ? 0 : 1);
 }
 let weightBpw, quantLabel;
-if (isGpu) {
-  const tier = GPU_QUANTS.find((x) => x.tier.toLowerCase() === String(rawQ || 'Q4_K_M').toLowerCase());
-  if (!tier) { console.error(`unknown GGUF tier "${rawQ}" — one of: ${GPU_QUANTS.map((x) => x.tier).join(', ')}`); process.exit(2); }
+if (rawQ && asked?.tier && standardTier(rawQ) !== standardTier(asked.tier) && !(model.builds && pickHfBuild(model.builds.files, rawQ) === pickHfBuild(model.builds.files, asked.tier))) {
+  console.error(`"${positional[MEASURE ? 1 : 0]}" asks for ${asked.tier}, but you also passed --quant ${rawQ} — keep one of them`);
+  process.exit(2);
+}
+if (model.builds) { // 양자화 저장소 — 그 저장소에 있는 파일로만 답한다
+  const want = rawQ || asked.tier;
+  try {
+    const tier = pickHfBuild(model.builds.files, want);
+    if (tier && hostTableTensor(model, device)) {
+      model.builds.files[tier].tableBytes = await fetchTableBytes(model, tier, { revision: modelSource.revision }) ?? undefined;
+    }
+    const build = hfBuildFor(model, want, device);
+    weightBpw = build.weightBpw; quantLabel = build.tier;
+    modelSource.file = { tier: build.tier, bytes: build.bytes };
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+} else if (isGpu) {
+  const wanted = String(rawQ || asked?.tier || 'Q4_K_M');
+  const tier = GPU_QUANTS.find((x) => x.tier === standardTier(wanted));
+  if (!tier) { console.error(`unknown GGUF tier "${wanted}" — one of: ${GPU_QUANTS.map((x) => x.tier).join(', ')}`); process.exit(2); }
   weightBpw = tier.bpw; quantLabel = tier.tier;
 } else {
   const bits = parseInt(rawQ, 10);
@@ -347,6 +379,7 @@ if (has('--json')) {
   console.log(`${mark} ${WORD[s.verdict]} — ${model.name} on ${hwLabel} @ ${quantLabel}, ${formatTokens(ctx, EN)}${kvBits !== 16 ? `, KV Q${kvBits}` : ''}`);
   const lsPart = s.linearState > 0 ? ` + linear-state ${fmtGB(s.linearState)}` : ''; // 하이브리드 선형 어텐션만 표시(표준 어텐션은 0이라 생략)
   console.log(`  weights ${fmtGB(s.param)} + KV ${fmtGB(s.kv)}${lsPart} + overhead ${fmtGB(s.rtDyn)} + reserve ${fmtGB(s.reserve)} = ${fmtGB(s.used)} / ${s.memoryGB} GB  (${s.verdict === 'no' ? 'short by ' + fmtGB(-s.free) : 'free ' + fmtGB(s.free)} GB)`);
+  if (modelSource?.file) console.log(`  weights are the real size of the ${modelSource.file.tier} ${model.builds.kind === 'gguf' ? 'file' : 'build'} in ${modelSource.id}; structure from ${modelSource.baseModel}`);
   for (const { id, statement } of s.structuralAssumptions || []) {
     console.log(`  premise [${id}]: ${statement}`);
   }
@@ -357,7 +390,7 @@ if (has('--json')) {
   }
   if (maxCtx >= 1024) console.log(`  max context at this quant: ~${formatTokens(maxCtx, EN)}`);
   if (s.verdict === 'no') {
-    const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, weightBpw, EN);
+    const fix = isGpu ? suggestFixGpu(model, s.device, ctx, { weightBpw, kvBits }, EN) : suggestFix(model, device, ctx, { weightBpw, kvBits }, EN);
     console.log(`  → ${fix.text}`);
     // 판정 범위 — 이 장비 메모리에 전부 올리는 계산이다. RAM으로 넘치거나 SSD에서 스트리밍하는 엔진까지 '실행 불가'라고 하지 않는다.
     console.log(`  (checked before a ~${fmtGB(s.param + (s.pleOffloadGB || 0))} GB download; engines that overflow to RAM or stream from SSD are not calculated)`);

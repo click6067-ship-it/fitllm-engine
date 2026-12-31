@@ -240,8 +240,8 @@ test('test_census_contains_spark_rows', () => {
   const census = readJson('../census/census-v1.json');
   const manifest = readJson('../census/manifest.json');
   const sparkRows = census.data.filter((r) => r.model === 'Spark-X2.5-4B');
-  assert.equal(sparkRows.length, 57 * 3 + 47 * 5); // Mac 57구성 × 3 tiers + GPU 47종 × 5 tiers = 406 rows/model
-  const total = LOCAL_MODELS.length * (57 * 3 + 47 * 5); // 35 × 406 = 14,210 (Spark-X2.6-4B)
+  assert.equal(sparkRows.length, 57 * 3 + 50 * 5); // Mac 57구성 × 3 tiers + GPU 50종 × 5 tiers = 421 rows/model (census/devices.csv의 107대)
+  const total = LOCAL_MODELS.length * (57 * 3 + 50 * 5); // 46 × 421 = 19,366
   assert.equal(census.verdicts, total);
   assert.equal(census.data.length, total);
   assert.equal(manifest.rows, total);

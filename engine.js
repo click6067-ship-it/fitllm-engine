@@ -16,14 +16,14 @@ export const MODELS = [
   //   카드가 '백본'만 세거나(DeepSeek-V4.1 Engram 별도) 비전·오디오를 빼면 두 값이 다르다. null = 카드 미공표(2.21.3).
 
   // --- GLM (zAI, MLA) — 압축 KV(kv_lora_rank 512 + qk_rope 64 = 576 elem/tok/layer, ×1) ---
-  { name: 'GLM-4.7-Flash', group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
+  { name: 'GLM-4.7-Flash', aliases: ['zai-org/GLM-4.7-Flash'], group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
     // Exact tensor count: HF API at pinned revision; 30B-A3B class corroboration: official model card.
     // https://huggingface.co/api/models/zai-org/GLM-4.7-Flash/revision/7dd20894a642a0aa287e9827cb1a1f7f91386b67
     // https://huggingface.co/zai-org/GLM-4.7-Flash
     totalParams: 31.2, activeParams: 3, layerCount: 47, kvHeads: 20, kvHeadDim: 256, attnHeads: 20, hiddenSize: 2048, vocabSize: 154880,
     numExperts: 64, expertsPerToken: 4, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 202752, benchmarks: null,
     desc: 'MoE · MLA · ~31B / ~3B active · 64 experts(top-4) · 압축 KV(576/tok/layer) · 최대 202K' }, // config.json: zai-org/GLM-4.7-Flash
-  { name: 'GLM-5.2', group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
+  { name: 'GLM-5.2', aliases: ['zai-org/GLM-5.2'], group: 'GLM', added: '2026-07-09', tags: ['moe', 'mla'],
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
     desc: 'MoE · MLA · 753B / ~40B active · 256 experts(top-8) · 압축 KV · 최대 1M (4bit도 512GB급만 fit)' }, // config.json+index(1.5TB÷2 bf16): zai-org/GLM-5.2
@@ -63,7 +63,7 @@ export const MODELS = [
   //  2.21.4까지는 전부 선택 단계 평균 bit로 세서 120b Q8_0이 115.6 GiB(실파일 59.0), Q4_K_M이 66.6 GiB(실파일 58.5)였다.
   //  MXFP4 전문가를 K-quant·Q8_0으로 다시 편 빌드는 기준이 아니다(FP4_STORAGE_BPW 주석, 2026-10-23 조회): mradermacher/gpt-oss-20b-GGUF@07fca4b
   //   Q4_K_M 15,805,136,896 · Q8_0 22,261,912,576 · DevQuasar/openai.gpt-oss-120b-GGUF@05ec54f Q4_K_M 87,850,986,112 · Q8_0 124,301,418,400.
-  { name: 'gpt-oss-20b', group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
+  { name: 'gpt-oss-20b', aliases: ['openai/gpt-oss-20b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 20.9, activeParams: 3.6, layerCount: 24, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
     numExperts: 32, expertsPerToken: 4, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 12, benchmarks: null,
     nativeFp4Params: 19.1102976, // 19,110,297,600 = 24층 × 32 전문가 × (2880×5760 + 2880×2880)
@@ -71,7 +71,7 @@ export const MODELS = [
     ggufFileBytes: { Q4_K_M: 11673418816, Q5_K_M: 11728415296, Q6_K: 12041000128, Q8_0: 12109567168, FP16: 13792639168 },
     ggufFileSource: { parameters: { BF16: 1804459584, U8: 19110297600 }, config: { num_hidden_layers: 24, hidden_size: 2880, intermediate_size: 2880, num_local_experts: 32, num_attention_heads: 64, num_key_value_heads: 8, head_dim: 64, vocab_size: 201088, tie_word_embeddings: false } },
     desc: 'MoE · 20.9B / 3.6B active · 32 experts(top-4) · 슬라이딩128(full 12/24) · 최대 128K' }, // config.json: openai/gpt-oss-20b @ 6cee5e8
-  { name: 'gpt-oss-120b', group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
+  { name: 'gpt-oss-120b', aliases: ['openai/gpt-oss-120b'], group: 'gpt-oss', added: '2026-07-09', tags: ['moe'],
     totalParams: 116.8, activeParams: 5.1, layerCount: 36, kvHeads: 8, kvHeadDim: 64, attnHeads: 64, hiddenSize: 2880,
     numExperts: 128, expertsPerToken: 4, maxContext: 131072, slidingWindow: 128, globalAttnLayers: 18, benchmarks: null,
     nativeFp4Params: 114.6617856, // 114,661,785,600 = 36층 × 128 전문가 × (2880×5760 + 2880×2880)
@@ -82,7 +82,7 @@ export const MODELS = [
 
   // === Qwen 3.6 27B (dense, 하이브리드 linear+full attn ~3:1) — HF config.json ===
   {
-    name: 'Qwen 3.6 27B',
+    name: 'Qwen 3.6 27B', aliases: ['Qwen/Qwen3.6-27B'],
     group: 'Qwen 3.6',
     added: '2026-05-25',
     tags: ['dense'],
@@ -108,7 +108,7 @@ export const MODELS = [
   },
   // === Qwen 3.6 35B-A3B (MoE) — HF config.json (qwen3_5_moe) ===
   {
-    name: 'Qwen 3.6 35B-A3B',
+    name: 'Qwen 3.6 35B-A3B', aliases: ['Qwen/Qwen3.6-35B-A3B'],
     group: 'Qwen 3.6',
     added: '2026-05-25',
     tags: ['moe'],
@@ -133,7 +133,7 @@ export const MODELS = [
     desc: 'MoE · ~35B total / ~3B active · 256 experts · 풀어텐션 10/40(linear 30) · 최대 256K',
   },
   // --- Qwen3.5 하이브리드 linear (AgentWorld) — 40레이어 중 full 10 + linear 30(DeltaNet), KV는 full 10만 ---
-  { name: 'Qwen-AgentWorld-35B-A3B', group: 'Qwen3.5', added: '2026-07-09', tags: ['moe'],
+  { name: 'Qwen-AgentWorld-35B-A3B', aliases: ['Qwen/Qwen-AgentWorld-35B-A3B'], group: 'Qwen3.5', added: '2026-07-09', tags: ['moe'],
     totalParams: 34.7, activeParams: 3.0, layerCount: 40, fullAttnLayers: 10, kvHeads: 2, kvHeadDim: 256, attnHeads: 16, hiddenSize: 2048, vocabSize: 248320,
     linearAttn: { layers: 30, numKHeads: 16, numVHeads: 32, headKDim: 128, headVDim: 128, convKernel: 4 }, // config.json linear_* 필드
     numExperts: 256, expertsPerToken: 8, maxContext: 262144, benchmarks: null,
@@ -141,7 +141,7 @@ export const MODELS = [
 
   // === Gemma 4 E2B (Dense + Per-Layer-Embeddings, NOT MoE) — HF config.json ===
   {
-    name: 'Gemma 4 e2b',
+    name: 'Gemma 4 e2b', aliases: ['google/gemma-4-E2B-it', 'google/gemma-4-E2B'],
     group: 'Gemma 4',
     added: '2026-05-25',
     tags: ['dense', 'ple'],
@@ -174,7 +174,7 @@ export const MODELS = [
   },
   // === Gemma 4 E4B (Dense + PLE) — HF config.json ===
   {
-    name: 'Gemma 4 e4b',
+    name: 'Gemma 4 e4b', aliases: ['google/gemma-4-E4B-it', 'google/gemma-4-E4B'],
     group: 'Gemma 4',
     added: '2026-05-25',
     tags: ['dense', 'ple'],
@@ -206,7 +206,7 @@ export const MODELS = [
   },
   // === Gemma 4 12B Unified (dense) — https://huggingface.co/google/gemma-4-12B-it/blob/main/config.json ===
   {
-    name: 'Gemma 4 12b',
+    name: 'Gemma 4 12b', aliases: ['google/gemma-4-12B-it', 'google/gemma-4-12B'],
     group: 'Gemma 4',
     added: '2026-06-05',
     tags: ['dense'],
@@ -231,7 +231,7 @@ export const MODELS = [
   },
   // === Gemma 4 26B A4B (true MoE) — HF config.json ===
   {
-    name: 'Gemma 4 26b A4B',
+    name: 'Gemma 4 26b A4B', aliases: ['google/gemma-4-26B-A4B-it', 'google/gemma-4-26B-A4B'],
     group: 'Gemma 4',
     added: '2026-05-25',
     tags: ['moe'],
@@ -258,7 +258,7 @@ export const MODELS = [
   },
   // === Gemma 4 31B (dense) — HF config.json ===
   {
-    name: 'Gemma 4 31b',
+    name: 'Gemma 4 31b', aliases: ['google/gemma-4-31B-it', 'google/gemma-4-31B'],
     group: 'Gemma 4',
     added: '2026-05-25',
     tags: ['dense'],
@@ -282,7 +282,7 @@ export const MODELS = [
     desc: 'Dense · 30.7B · 60레이어 · 슬라이딩윈도우 1024(5:1, 글로벌 10레이어 head_dim 512) · 최대 256K',
   },
   // --- Llama (Meta) — 별개 생태계 기준점(유지). 공식 config gated(401), unsloth·NousResearch 미러 교차검증(동일) ---
-  { name: 'Llama-3.2-3B-Instruct', group: 'Llama', added: '2026-07-09', tags: ['dense'],
+  { name: 'Llama-3.2-3B-Instruct', aliases: ['meta-llama/Llama-3.2-3B-Instruct', 'meta-llama/Llama-3.2-3B'], group: 'Llama', added: '2026-07-09', tags: ['dense'],
     totalParams: 3.2, activeParams: 3.2, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 3072,
     maxContext: 131072, benchmarks: null,
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
@@ -290,13 +290,13 @@ export const MODELS = [
     ggufFileBytes: { Q4_K_M: 2019377696, Q5_K_M: 2322154016 },
     ggufFileSource: { parameters: { BF16: 3212749824 }, config: { num_hidden_layers: 28, hidden_size: 3072, intermediate_size: 8192, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 128256, tie_word_embeddings: true } }, // meta-llama/Llama-3.2-3B-Instruct@0cb88a4 수 · config는 gated라 unsloth/Llama-3.2-3B-Instruct@006f5dc 미러(같은 수)
     desc: 'Dense · 3.2B · 28레이어 · GQA(24/8) · 최대 128K' }, // meta-llama/Llama-3.2-3B-Instruct (gated) ↔ unsloth 미러
-  { name: 'Llama-3.1-8B-Instruct', group: 'Llama', added: '2026-07-09', tags: ['dense'],
+  { name: 'Llama-3.1-8B-Instruct', aliases: ['meta-llama/Llama-3.1-8B-Instruct', 'meta-llama/Meta-Llama-3.1-8B-Instruct', 'meta-llama/Llama-3.1-8B'], group: 'Llama', added: '2026-07-09', tags: ['dense'],
     totalParams: 8.0, activeParams: 8.0, layerCount: 32, kvHeads: 8, kvHeadDim: 128, attnHeads: 32, hiddenSize: 4096, vocabSize: 128256,
     maxContext: 131072, benchmarks: null,
     desc: 'Dense · 8.0B · 32레이어 · GQA(32/8) · 최대 128K' }, // meta-llama/Llama-3.1-8B-Instruct (gated) ↔ unsloth/Meta-Llama-3.1-8B-Instruct 미러
 
   // --- MiniCPM (openbmb) — on-device/edge 계열 ---
-  { name: 'MiniCPM5-1B', group: 'MiniCPM', added: '2026-07-16', tags: ['dense'],
+  { name: 'MiniCPM5-1B', aliases: ['openbmb/MiniCPM5-1B', 'openbmb/MiniCPM5-1B-Base'], group: 'MiniCPM', added: '2026-07-16', tags: ['dense'],
     totalParams: 1.081, activeParams: 1.081, layerCount: 24, kvHeads: 2, kvHeadDim: 128, attnHeads: 16, hiddenSize: 1536,
     maxContext: 131072, benchmarks: null,
     // openbmb/MiniCPM5-1B config.json(model_type=llama·tie_word_embeddings=false). 2독립출처 파라미터: safetensors.index total_size 2,161,265,664B ÷ 2(bf16) = 1,080,632,832 == config-dim 손계산(embed 130560×1536 + 미tied lm_head + 24층×(attn 7,077,888 + mlp 21,233,664)) = 1,080,632,832 정확 일치
@@ -311,7 +311,7 @@ export const MODELS = [
   //    검증(2026-07-09 verifier): Qwen3-0.6B-Q8_0.gguf 실측 639,446,688B = 596.0M×Q8_0+메타 ✓ / 1.7B GGUF 1,834,426,016B ✓ (2출처+GGUF 실측)
   //    단, 그건 공식 Qwen GGUF·unsloth 빌드다. bartowski·ggml-org·lmstudio·mradermacher GGUF는 lm_head를 output으로 따로 담는다
   //    (bartowski Q8_0 헤더 실측 751.6M = token_embd 155.6M + output 155.6M + 본체, 2026-10-23) — 그 파일 크기를 하한(ggufFileBytes)으로 둔다.
-  { name: 'Qwen3-0.6B', group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
+  { name: 'Qwen3-0.6B', aliases: ['Qwen/Qwen3-0.6B', 'Qwen/Qwen3-0.6B-Base'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 0.596, activeParams: 0.596, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 16, hiddenSize: 1024,
     maxContext: 40960, benchmarks: null, // config max_position_embeddings 40960 (모델카드 공표 native 32K — config 기준 원칙)
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
@@ -319,7 +319,7 @@ export const MODELS = [
     ggufFileBytes: { Q4_K_M: 484220672, Q5_K_M: 551378688, Q6_K: 622734080, Q8_0: 804753952, FP16: 1509347872 },
     ggufFileSource: { parameters: { BF16: 751632384 }, config: { num_hidden_layers: 28, hidden_size: 1024, intermediate_size: 3072, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, vocab_size: 151936, tie_word_embeddings: true } }, // Qwen/Qwen3-0.6B@c1899de
     desc: 'Dense · 0.6B · vLLM 표준 draft — Qwen 계열 타깃 페어 (vocab 151936 호환)' }, // Qwen/Qwen3-0.6B config.json + HF API + GGUF 실측
-  { name: 'Qwen3-1.7B', group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
+  { name: 'Qwen3-1.7B', aliases: ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-1.7B-Base'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.721, activeParams: 1.721, layerCount: 28, kvHeads: 8, kvHeadDim: 128, attnHeads: 16, hiddenSize: 2048,
     maxContext: 40960, benchmarks: null,
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
@@ -327,7 +327,7 @@ export const MODELS = [
     ggufFileBytes: { Q4_K_M: 1282439936, Q5_K_M: 1471806208, Q6_K: 1673007872, Q8_0: 2165039648, FP16: 4069679648 },
     ggufFileSource: { parameters: { BF16: 2031739904 }, config: { num_hidden_layers: 28, hidden_size: 2048, intermediate_size: 6144, num_attention_heads: 16, num_key_value_heads: 8, head_dim: 128, vocab_size: 151936, tie_word_embeddings: true } }, // Qwen/Qwen3-1.7B@70d244c
     desc: 'Dense · 1.7B · 30B급 타깃엔 0.6B보다 스루풋 우위(vLLM 벤치) — Qwen 계열 draft' }, // Qwen/Qwen3-1.7B config.json + HF API + GGUF 실측
-  { name: 'Llama-3.2-1B-Instruct', group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
+  { name: 'Llama-3.2-1B-Instruct', aliases: ['meta-llama/Llama-3.2-1B-Instruct', 'meta-llama/Llama-3.2-1B'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.236, activeParams: 1.236, layerCount: 16, kvHeads: 8, kvHeadDim: 64, attnHeads: 32, hiddenSize: 2048,
     maxContext: 131072, benchmarks: null, // params 1,235,814,400 = 분석 카운트 바이트단위 일치(tied·lm_head 미저장 — 그대로 디스크 기준)
     // 공개 GGUF 하한(ggufFileFloorBytes · HF 파일 목록 2026-10-23 조회 · 분할 파일 합) — 공식보다 1% 넘게 큰 단계만:
@@ -335,7 +335,7 @@ export const MODELS = [
     ggufFileBytes: { Q4_K_M: 807694464, Q5_K_M: 911503488 },
     ggufFileSource: { parameters: { BF16: 1235814400 }, config: { num_hidden_layers: 16, hidden_size: 2048, intermediate_size: 8192, num_attention_heads: 32, num_key_value_heads: 8, head_dim: 64, vocab_size: 128256, tie_word_embeddings: true } }, // meta-llama/Llama-3.2-1B-Instruct@9213176 수 · config는 gated라 unsloth/Llama-3.2-1B-Instruct@5a8abab 미러(같은 수)
     desc: 'Dense · 1.2B · Llama 3.x 타깃 표준 draft (vocab 128256 호환) · 최대 128K' }, // meta-llama(gated) ↔ unsloth·NousResearch 미러 2종 일치
-  { name: 'Gemma-3-1B-it', group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
+  { name: 'Gemma-3-1B-it', aliases: ['google/gemma-3-1b-it', 'google/gemma-3-1b-pt'], group: 'Draft', added: '2026-07-09', tags: ['dense', 'draft'],
     totalParams: 1.0, activeParams: 1.0, layerCount: 26, kvHeads: 1, kvHeadDim: 256, attnHeads: 4, hiddenSize: 1152,
     maxContext: 32768, slidingWindow: 512, globalAttnLayers: 4, // transformers gemma3 + google/gemma_pytorch 2출처: 26층 중 full-attention 4(레이어 6·12·18·24), 나머지 22층 window 512
     benchmarks: null,
@@ -375,7 +375,7 @@ export const MODELS = [
   // ⚠️ 배열 끝 append 고정(?m= 링크 보존). BF16 확정: HF API safetensors BF16 298,786,140,416 + F32 15,360
   //    → ×2B(+×4B) = index total 597,572,342,272 B 바이트 정확 일치. FP8은 별도 레포(tencent/Hy3-FP8).
   {
-    name: 'Hy3',
+    name: 'Hy3', aliases: ['tencent/Hy3'],
     group: 'Hunyuan',
     added: '2026-07-13',
     tags: ['moe'],
@@ -407,7 +407,7 @@ export const MODELS = [
   //               ③ 모델카드 "Hidden Layout" 서술 — 셋이 완전 일치.
   // ==========================================================================
   {
-    name: 'Qwen 3.8 27B',
+    name: 'Qwen 3.8 27B', aliases: ['Qwen/Qwen3.8-27B'],
     group: 'Qwen 3.8',
     added: '2026-08-24',
     tags: ['dense', 'vlm'],
@@ -433,7 +433,7 @@ export const MODELS = [
     desc: 'Dense · 27.8B(비전 인코더 포함) · 64레이어(풀어텐션 16 + DeltaNet 48) · KV는 16레이어만 · 최대 256K',
   },
   {
-    name: 'Qwen 3.8 2.4T-A95B',
+    name: 'Qwen 3.8 2.4T-A95B', aliases: ['Qwen/Qwen3.8-2.4T-A95B'],
     group: 'Qwen 3.8',
     added: '2026-08-24',
     tags: ['moe'],
@@ -461,7 +461,7 @@ export const MODELS = [
   //  교차검증: config.json layer_types 카운트 ↔ 모델카드 서술 일치.
   // ==========================================================================
   {
-    name: 'Laguna XS 2.1',
+    name: 'Laguna XS 2.1', aliases: ['poolside/Laguna-XS-2.1'],
     group: 'Laguna',
     added: '2026-08-24',
     tags: ['moe'],
@@ -486,7 +486,7 @@ export const MODELS = [
     desc: 'MoE · 33.4B / 3B active · 256 experts(top-8) · 슬라이딩512(full 10/40) · 최대 256K · OpenMDW-1.1',
   },
   {
-    name: 'Laguna S 2.1',
+    name: 'Laguna S 2.1', aliases: ['poolside/Laguna-S-2.1'],
     group: 'Laguna',
     added: '2026-08-24',
     tags: ['moe'],
@@ -526,7 +526,7 @@ export const MODELS = [
   //  늘고 K/V 캐시 shape(4 kvh × 256)는 불변. 라이선스 Apache-2.0(모델카드·LICENSE). 1.7B 형제 모델은 이번 변경에 미포함.
   // ==========================================================================
   {
-    name: 'Spark-X2.5-4B', onlySize: true,
+    name: 'Spark-X2.5-4B', aliases: ['XHToken/Spark-X2.5-4B'], onlySize: true,
     group: 'Spark',
     added: '2026-09-05',
     tags: ['dense'],
@@ -571,7 +571,7 @@ export const MODELS = [
   //  미반영(config 기준 원칙). 라이선스 Apache-2.0(모델카드·HF cardData). 3B/8B 형제·base 모델은 이번 변경에 미포함.
   // ==========================================================================
   {
-    name: 'Granite-4.2-30B',
+    name: 'Granite-4.2-30B', aliases: ['ibm-granite/granite-4.2-30b'],
     group: 'Granite',
     added: '2026-09-05',
     tags: ['dense'],
@@ -609,7 +609,7 @@ export const MODELS = [
   //  핀 리비전의 저장 정밀도는 FP8이지만 판정 입력은 사용자가 고르는 양자화라 행은 논리 파라미터 수만 갖는다(Hy3-FP8 관례).
   //  벤치마크 미기입(엔진 원칙). ?m= 인덱스 26 — append-only, 표시 순서는 MODEL_GROUP_ORDER('GLM').
   // ==========================================================================
-  { name: 'GLM-5.3', group: 'GLM', added: '2026-09-06', tags: ['moe', 'mla'],
+  { name: 'GLM-5.3', aliases: ['zai-org/GLM-5.3'], group: 'GLM', added: '2026-09-06', tags: ['moe', 'mla'],
     totalParams: 753, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     officialParams: 744, // HF 카드(@aca966e)엔 미기재 · 공식 GitHub 모델 표 "GLM-5.3 | 744B-A40B" — https://github.com/zai-org/GLM-5/blob/83c03d317378f86f0a012f7c4cd48b6243c7e69b/README.md · AWS Bedrock 모델 카드 "744B total parameters" — https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-zai-glm-5-3.html (저장 텐서 753B는 MTP 층 포함)
     numExperts: 256, expertsPerToken: 8, mlaKvLoraRank: 512, mlaRopeDim: 64, maxContext: 1048576, benchmarks: null,
@@ -628,7 +628,7 @@ export const MODELS = [
   //  maxContext = config max_position_embeddings 131072(rope_scaling null — 확장 없음). 라이선스 Apache-2.0(HF cardData).
   //  벤치 미기입: 모델카드 표에 GPQA Diamond·MMLU-Pro·SWE-Bench Verified 귀속 표기가 없다(엔진 원칙).
   // ==========================================================================
-  { name: 'MiniCPM5-2B', group: 'MiniCPM', added: '2026-09-14', tags: ['dense'],
+  { name: 'MiniCPM5-2B', aliases: ['openbmb/MiniCPM5-2B'], group: 'MiniCPM', added: '2026-09-14', tags: ['dense'],
     totalParams: 2.517, activeParams: 2.517, layerCount: 42, kvHeads: 2, kvHeadDim: 128, attnHeads: 16, hiddenSize: 2048,
     officialParams: 2.517, // 모델카드 "Number of Parameters: 2,516,756,480" — https://huggingface.co/openbmb/MiniCPM5-2B/blob/12a3808a956f869c767195e9266b59c4d21d92e2/README.md (= 위 3중 교차검증 값)
     maxContext: 131072, benchmarks: null,
@@ -681,7 +681,7 @@ export const MODELS = [
   {
     // 35,107,181,936 = HF API safetensors BF16 == index total_size 70,214,363,872 ÷ 2 (바이트 정확 일치)
     // https://huggingface.co/nex-agi/Nex-N2.5-mini/blob/87420286149d9cce9bd46cd335ef9bda33c37c1b/config.json
-    name: 'Nex-N2.5-mini',
+    name: 'Nex-N2.5-mini', aliases: ['nex-agi/Nex-N2.5-mini'],
     group: 'Nex',
     added: '2026-09-14',
     tags: ['moe', 'vlm'],
@@ -711,7 +711,7 @@ export const MODELS = [
     // (GLM-5.3 · Hy3-FP8 관례). F8 텐서 수는 config 손계산과 정확 일치: 60 × 512 × 3 × 4096 × 1024.
     // index total_size 407,104,850,912 B 와의 차이는 FP8 블록 스케일 텐서(파라미터 아님)로 설명된다.
     // https://huggingface.co/nex-agi/Nex-N2.5-Pro/blob/0f389abfca976dcbab5c7638268d01cfe8ace4fe/config.json
-    name: 'Nex-N2.5-Pro',
+    name: 'Nex-N2.5-Pro', aliases: ['nex-agi/Nex-N2.5-Pro'],
     group: 'Nex',
     added: '2026-09-14',
     tags: ['moe', 'vlm'],
@@ -1732,6 +1732,7 @@ const quantAdjust = {
 };
 // 텐서 목록이 카탈로그 행과 같은 체크포인트(이름만 다른 미러·파인튜닝)는 파서가 적어 둔 그 행의 보정을 쓴다.
 function quantAdjustOf(model, bits) {
+  if (buildOf(model, bits)) return 1; // 저장소 링크: 실제 파일 크기에는 보정할 것이 없다
   return quantAdjust[model.quantAdjustRow ?? model.name]?.[bits] || 1.0;
 }
 
@@ -1807,6 +1808,10 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
     id: 'llamacpp-one-chat-slot',
     statement: 'Memory that llama.cpp keeps for each chat (the sliding window, or the recurrent state of a hybrid model) is counted for one chat slot, which is what -np 1 allocates and what Ollama uses by default. llama-server and LM Studio open four slots by default and then keep four of them: about 2.3 GiB more for Gemma 4 31B at 16-bit, about 0.4 GiB more for Qwen 3.6 27B. If memory is short, start llama-server with -np 1 or set Max Concurrent Predictions to 1 in LM Studio.',
   }),
+  safetensorsBuild: Object.freeze({
+    id: 'safetensors-build-runtime',
+    statement: 'Weights are the real size of the safetensors files in this repository. Such a build runs on vLLM, SGLang or Transformers, not on llama.cpp, while the cache and buffers here follow llama.cpp; vLLM also claims most of the card in advance (--gpu-memory-utilization).',
+  }),
   unquantizableKv: Object.freeze({
     id: 'llamacpp-unquantizable-kv-cache',
     statement: "The KV cache is counted at 16-bit, not at the precision you chose: llama.cpp stores 8-bit and 4-bit caches in blocks of 32 values, this model's attention head width is not a multiple of 32, and llama.cpp refuses to start with such a cache. Leave the cache type at its default (f16).",
@@ -1866,6 +1871,7 @@ export function structuralAssumptions(model, device, kvBits) {
     result.push(model.pleKind === 'ngram' ? STRUCTURAL_ASSUMPTIONS.pleNgram : STRUCTURAL_ASSUMPTIONS.ple);
   }
   if (nativeFp4ParamsB(model)) result.push(STRUCTURAL_ASSUMPTIONS.nativeFp4);
+  if (model.builds?.kind === 'safetensors') result.push(STRUCTURAL_ASSUMPTIONS.safetensorsBuild);
   if (cacheStaysF16(model, kvBits, device)) result.push(STRUCTURAL_ASSUMPTIONS.unquantizableKv);
   if (slotCountMatters(model, device)) result.push(STRUCTURAL_ASSUMPTIONS.oneChatSlot);
   if (model.mtpLayerCount > 0) result.push(STRUCTURAL_ASSUMPTIONS.mtp);
@@ -1941,6 +1947,8 @@ function ggufFileFloorBytes(model, bits, device) {
 function pleHostBytes(model, bits, device) {
   if (!pleDeductionApplies(device)) return 0;
   const ple = guardedPleParamsB(model);
+  const table = ple && buildOf(model, bits)?.tableBytes;
+  if (table) return table;
   const file = ggufTierBytes(model, bits, 'ggufFileBytes');
   const resident = ggufTierBytes(model, bits, 'ggufGpuResidentBytes');
   return ple && file > resident && resident ? file - resident : ple * 1e9 * (bits / 8);
@@ -1962,6 +1970,13 @@ function fp4ReleaseFloorBytes(model, bits) {
 }
 // 가중치 바이트의 단일 진실원 — calcParamMemory·calcMaxContext가 같은 식을 쓴다(인라인 중복 금지).
 function weightBytes(model, bits, device) {
+  const build = buildOf(model, bits); // 붙여넣은 저장소의 파일 — 공식 대신 실제 바이트
+  if (build) {
+    if (!hostTableTensor(model, device)) return build.bytes;
+    if (build.tableBytes) return build.bytes - build.tableBytes;
+    // 표의 크기를 모르는 비표준 단계는 전부 카드에 올린 것으로 센다(거짓 "들어간다" 방지). 표준 단계는 아래 목록 행의 값으로 간다.
+    if (!GPU_QUANTS.some((x) => x.bpw === bits)) return build.bytes;
+  }
   const resident = residentParamsB(model, device);
   const fp4 = bits > FP4_STORAGE_BPW ? Math.min(nativeFp4ParamsB(model), resident) : 0;
   const bytes = fp4
@@ -2063,7 +2078,8 @@ function oneCardKvBytes(model, ctx, kvBits) {
   return kvCacheBytes(model, padCells(ctx), padCells((model.slidingWindow || 0) + LLAMACPP_UBATCH), bpe).totalBytes;
 }
 // 한 장이 아닌 장비의 비율 몫 — 판정(calcRuntimeOverhead)과 최대 문맥 역산(calcMaxContext)이 같은 값을 쓴다.
-function weightOverheadRatio(device) {
+function weightOverheadRatio(device, model, bits) {
+  if (device?.type !== 'gpu' && buildOf(model, bits)) return 0; // 맥에서 저장소 파일: 스케일·바이어스가 이미 파일 크기 안에 있다
   return device?.unifiedMemory && clusterUnitsOf(device) === 1 ? 0 : WEIGHT_OVERHEAD_RATIO;
 }
 export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
@@ -2079,7 +2095,7 @@ export function calcRuntimeOverhead(model, ctx, bitsOrQuant, device) {
     activationOverhead = oneCardBufferGB(model, ctx);
   } else {
     const paramMem = calcParamMemory(model, quant.weightBpw, device).totalGB; // PLE: GPU면 상주분만(오버헤드도 상주 가중치 비례)
-    paramOverhead = paramMem * weightOverheadRatio(device);
+    paramOverhead = paramMem * weightOverheadRatio(device, model, quant.weightBpw);
     kvOverhead = kv.totalGB * KV_OVERHEAD_RATIO;
     activationOverhead = ctx * ACTIVATION_GB_PER_TOKEN * clusterUnitsOf(device); // 활성화 버퍼는 대마다 생긴다
   }
@@ -2119,7 +2135,7 @@ export function calcMaxContext(model, deviceOrRam, bitsOrQuant) {
     }
     return low;
   }
-  const budget = usable - paramBytes * weightOverheadRatio(device) - device.reserveGB * 1024 ** 3 - linearStateBytes;
+  const budget = usable - paramBytes * weightOverheadRatio(device, model, weightBpw) - device.reserveGB * 1024 ** 3 - linearStateBytes;
   if (!(budget > 0)) return 0; // NaN(정밀도 값이 잘못됨)도 0
   const overhead = 1 + KV_OVERHEAD_RATIO; // KV 블록 할당 padding
   const perLocal = 2 * km.kvHeads * km.kvHeadDim * kbpe * overhead;
@@ -2276,12 +2292,16 @@ export function simulateStack(entries, deviceOrRam) {
 
 // 안 들어갈 때(또는 빠듯할 때) "이렇게 하면 들어가요" 한 가지 제안을 찾는다.
 // 우선순위: 정밀도 낮추기 → 대화 길이 줄이기 → 더 큰 RAM.
+// bits = 가중치 비트(캐시도 같은 비트로 본다) 또는 { weightBpw, kvBits } — 캐시 정밀도를 따로 고른 화면은 객체로 준다.
 export function suggestFix(model, ram, ctx, bits, L) {
   const t = L || ((ko) => ko);
-  // 1) 더 낮은 정밀도로 현재 길이가 들어가나?
-  const lowerBits = [8, 4].filter((b) => b < bits);
+  const split = typeof bits === 'object' && bits;
+  // 1) 더 낮은 정밀도로 현재 길이가 들어가나? 저장소 링크면 그 저장소에 있는 더 작은 파일
+  const smaller = model.builds && smallerBuildThatFits(model, ram, ctx, split || { weightBpw: bits, kvBits: bits }, t);
+  if (smaller) return smaller;
+  const lowerBits = model.builds ? [] : [8, 4].filter((b) => b < (split ? bits.weightBpw : bits));
   for (const b of lowerBits) {
-    if (simulate(model, ram, ctx, b).verdict !== 'no') {
+    if (simulate(model, ram, ctx, split ? { ...bits, weightBpw: b } : b).verdict !== 'no') {
       return { kind: 'bits', bits: b, text: t(`${b}bit로 양자화하면 들어가요 (품질 소폭 손실).`, `Quantize to ${b}-bit and it fits (small quality cost).`) };
     }
   }
@@ -2297,13 +2317,28 @@ export function suggestFix(model, ram, ctx, bits, L) {
   return { kind: 'none', text: t('더 작은 모델이나 더 강한 양자화가 필요해요.', 'You need a smaller model or stronger quantization.') };
 }
 
+function smallerBuildThatFits(model, device, ctx, quant, t) {
+  const { files } = model.builds;
+  const now = buildOf(model, quant.weightBpw)?.bytes ?? Infinity;
+  for (const tier of Object.keys(files).filter((x) => files[x].bytes < now).sort((a, b) => files[b].bytes - files[a].bytes)) {
+    let build;
+    try { build = hfBuildFor(model, tier, device); } catch { continue; } // 표의 크기를 읽지 않은 단계는 권하지 않는다
+    if (simulate(model, device, ctx, { weightBpw: build.weightBpw, kvBits: quant.kvBits ?? 16 }).verdict !== 'no') {
+      return { kind: 'gguf', tier, text: t(`같은 저장소의 ${tier} 파일이면 들어가요 (품질은 낮아져요).`, `The ${tier} file in the same repository fits (lower quality).`) };
+    }
+  }
+  return null;
+}
+
 // GPU 탭용 suggestFix — Apple과 대칭인 "계산된" 제안 (하드코딩 문구 대체).
 // 우선순위: 낮은 GGUF 티어(최소 변화부터) → KV 캐시 양자화 → 컨텍스트 축소 → 더 큰 VRAM 단일 카드.
 export function suggestFixGpu(model, device, ctx, quant, L) {
   const t = L || ((ko) => ko);
   const kvBits = quant.kvBits ?? 16;
-  // 1) 더 낮은 GGUF weight 티어 — bpw 내림차순(품질 손실 최소인 것부터)
-  const lower = GPU_QUANTS.filter((q) => q.bpw < quant.weightBpw).sort((a, b) => b.bpw - a.bpw);
+  // 1) 더 낮은 GGUF weight 티어 — bpw 내림차순(품질 손실 최소인 것부터). 저장소 링크면 그 저장소에 있는 더 작은 파일
+  const smaller = model.builds && smallerBuildThatFits(model, device, ctx, { ...quant, kvBits }, t);
+  if (smaller) return smaller;
+  const lower = model.builds ? [] : GPU_QUANTS.filter((q) => q.bpw < quant.weightBpw).sort((a, b) => b.bpw - a.bpw);
   for (const q of lower) {
     if (simulate(model, device, ctx, { weightBpw: q.bpw, kvBits }).verdict !== 'no') {
       return { kind: 'gguf', tier: q.tier, text: t(`${q.label}로 양자화하면 들어가요 (품질 소폭 손실).`, `Quantize to ${q.label} and it fits (small quality cost).`) };
@@ -2321,7 +2356,8 @@ export function suggestFixGpu(model, device, ctx, quant, L) {
     return { kind: 'ctx', ctx: maxCtx, text: t(`컨텍스트를 ${formatTokens(maxCtx, L)}까지 줄이면 들어가요.`, `Shorten context to ${formatTokens(maxCtx, L)} and it fits.`) };
   }
   // 4) 더 큰 VRAM 단일 카드 (멀티GPU 프리셋 제외 — "카드를 늘려라"는 별개 결정)
-  const bigger = GPUS.filter((g) => !g.count && !g.unifiedMemory && g.vramGB > device.memoryGB) // 통합 메모리 완제품은 '카드 교체'가 아니다
+  // 통합 메모리 완제품은 '카드 교체'가 아니고, 노트북용은 따로 살 수 없고, GTX·RTX 20·30은 단종됐다
+  const bigger = GPUS.filter((g) => !g.count && !g.unifiedMemory && !['laptop', 'gtx', '20', '30'].includes(g.series) && g.vramGB > device.memoryGB)
     .sort((a, b) => a.vramGB - b.vramGB)
     .find((g) => simulate(model, gpuDevice(g, device.env), ctx, quant).verdict !== 'no');
   if (bigger) {
@@ -2501,6 +2537,14 @@ const BENIGN_STRUCTURAL_KEYS = new Set([
   'max_window_layers',
 ]);
 
+// 이름만 구조처럼 생긴 값 — 토큰 번호(image_token_index · eoa_token_index …)와 이미지 인코더의 어느 층 출력을 쓸지(vision_feature_layer).
+// 정수(층은 정수 배열도)일 때만이다. 같은 이름에 다른 모양의 값이 오면 모르는 필드로 남긴다.
+// 옛 transformers가 config마다 같이 적던 기본값(OFF_DEFAULTS)은 꺼진 값 그대로일 때만 지나간다.
+const OFF_DEFAULTS = { output_hidden_states: false, output_attentions: false, add_cross_attention: false, cross_attention_hidden_size: null, pruned_heads: {} };
+const isNumberTag = (k, v) => (/_token_(?:index|id)$/.test(k) && Number.isInteger(v))
+  || (k === 'vision_feature_layer' && [v].flat().every(Number.isInteger))
+  || (Object.hasOwn(OFF_DEFAULTS, k) && JSON.stringify(v) === JSON.stringify(OFF_DEFAULTS[k]));
+
 // MLA(kv_lora_rank) 경로에서만 무해한 키 — 압축 latent가 캐시되므로 아래 치수들은 캐시 크기와 무관하다.
 // MLA가 아닐 때는 같은 이름이라도 K/V 텐서 치수를 직접 바꿀 수 있어 허용하지 않는다.
 // (예: v_head_dim은 비-MLA에서 V의 head_dim이 K와 다르다는 뜻이 되어 2×kvHeads×headDim 공식이 깨진다.)
@@ -2573,7 +2617,23 @@ const FAMILY_STRUCTURAL_KEYS = new Map([
   // minicpm5_moe = 전 층 GQA MoE. use_gated_attention은 어텐션 출력에 곱하는 게이트 — 가중치만 늘고 KV 불변.
   //   https://github.com/huggingface/transformers/blob/4c65d3e7283797846c02152f6fcec1d8bc86823c/src/transformers/models/minicpm5_moe/modeling_minicpm5_moe.py
   ['minicpm5_moe', new Set(['use_gated_attention'])],
+  // gemma3 = GQA + 슬라이딩/전체. 층 배치를 숫자 하나(sliding_window_pattern)로 적는 config가 많다 — withGemma3Layers가 푼다.
+  //   query_pre_attn_scalar는 점수에 곱하는 수, attn_logit_softcapping · use_bidirectional_attention은 꺼져 있을 때만 연다.
+  ['gemma3', new Set(['query_pre_attn_scalar', 'sliding_window_pattern', '_sliding_window_pattern', 'attn_logit_softcapping', 'use_bidirectional_attention'])],
 ]);
+
+// Gemma 3 옛 config: 여섯 층마다 전역 층 하나(기본 6). 두 구현이 같은 규칙으로 푼다 —
+//   https://github.com/huggingface/transformers/blob/ecff27cf19b4fbbd7a75167eb40c8a35e12bfff6/src/transformers/models/gemma3/configuration_gemma3.py
+//   https://github.com/ggml-org/llama.cpp/blob/43f93ee8f1614e5d9b8af3ffa3be8af5c21d8100/src/models/gemma3.cpp (load_swa_pattern(ml, 6))
+function withGemma3Layers(c) {
+  if (c.attn_logit_softcapping != null || c.use_bidirectional_attention) throw new Error('Gemma 3와 어텐션 방식이 다른 config라 계산하지 않아요');
+  if (c.layer_types != null) return c;
+  const every = c.sliding_window_pattern ?? c._sliding_window_pattern ?? 6;
+  if (!Number.isInteger(every) || every < 1 || !Number.isInteger(c.num_hidden_layers) || c.num_hidden_layers < 1) {
+    throw new Error('config의 sliding_window_pattern 값이 양의 정수가 아니에요 — 계산하지 않습니다');
+  }
+  return { ...c, layer_types: Array.from({ length: c.num_hidden_layers }, (_, i) => ((i + 1) % every ? 'sliding_attention' : 'full_attention')) };
+}
 
 // 구조 전체를 손계산으로 검증한 config — 표준 공식 밖의 상태·캐시가 있는 계열은 키 이름이 아니라 *값까지* 카탈로그 행의 pinned config와
 // 같을 때만 연다. match가 하나라도 다르면 프로필은 없는 것이고 아래 기존 게이트(모르는 구조 키 · num_loops · Mamba/SSM)가 거부한다.
@@ -2609,6 +2669,39 @@ const VERIFIED_STRUCTURES = Object.freeze({
     fields: { fullAttnLayers: 6, recurrentStateBytes: 49930240 },
   },
 });
+// 목록의 모델과 구조 값이 전부 같은 config(개조판 · 미러 · QAT 원본) → 그 행. 표준 공식이 모르는 키를 쓰는 Gemma 4 다섯 모델만 있다.
+// 값 = 공식 text_config의 구조 키 전부(google/gemma-4-{E2B,E4B,12B,26B-A4B,31B}-it config.json, 2026-12-31). 하나라도 다르거나 여기 없는 구조 키가 있으면 인정하지 않는다.
+const GEMMA4_COMMON = { head_dim: 256, global_head_dim: 512, vocab_size: 262144, vocab_size_per_layer_input: 262144, tie_word_embeddings: true, expert_intermediate_size: null };
+const gemma4Shape = (row, fullEvery, type, layers, hidden, ffn, heads, kv, globalKv, shared, window, kEqV, experts, topK, ple) => ({
+  row, fullEvery, type,
+  shape: {
+    ...GEMMA4_COMMON, num_hidden_layers: layers, hidden_size: hidden, intermediate_size: ffn, num_attention_heads: heads, num_key_value_heads: kv, num_global_key_value_heads: globalKv,
+    num_kv_shared_layers: shared, sliding_window: window, attention_k_eq_v: kEqV, enable_moe_block: experts !== null, num_experts: experts, top_k_experts: topK, hidden_size_per_layer_input: ple,
+  },
+});
+const ROW_SHAPES = [
+  gemma4Shape('Gemma 4 e2b', 5, 'gemma4_text', 35, 1536, 6144, 8, 1, null, 20, 512, false, null, null, 256),
+  gemma4Shape('Gemma 4 e4b', 6, 'gemma4_text', 42, 2560, 10240, 8, 2, null, 18, 512, false, null, null, 256),
+  gemma4Shape('Gemma 4 12b', 6, 'gemma4_unified_text', 48, 3840, 15360, 16, 8, 1, 0, 1024, true, null, null, 0),
+  gemma4Shape('Gemma 4 26b A4B', 6, 'gemma4_text', 30, 2816, 2112, 16, 8, 2, 0, 1024, true, 128, 8, 0),
+  gemma4Shape('Gemma 4 31b', 6, 'gemma4_text', 60, 5376, 21504, 32, 16, 4, 0, 1024, true, null, null, 0),
+];
+const SHAPE_NEUTRAL_KEYS = new Set(['layer_types', 'use_bidirectional_attention']); // 둘 다 아래에서 값으로 본다
+function rowOfShape(raw, c) {
+  const type = c.model_type || raw.model_type;
+  const hit = ROW_SHAPES.find((s) => s.type === type
+    && Object.entries(s.shape).every(([k, v]) => (v === null ? c[k] == null : c[k] === v))
+    && Array.isArray(c.layer_types) && c.layer_types.length === s.shape.num_hidden_layers
+    && c.layer_types.every((t, i) => t === ((i + 1) % s.fullEvery === 0 ? 'full_attention' : 'sliding_attention')));
+  if (!hit || (c.use_bidirectional_attention ?? 'vision') !== 'vision') return null; // 'vision' = 그림 토큰끼리만 양방향. 글을 만드는 캐시는 그대로다
+  const unknown = (scope) => Object.entries(scope).some(([k, v]) => STRUCTURAL_KEY_RE.test(k) && !(k in hit.shape) && !SHAPE_NEUTRAL_KEYS.has(k) && !BENIGN_STRUCTURAL_KEYS.has(k) && !isNumberTag(k, v));
+  return unknown(c) || (raw !== c && unknown(raw)) ? null : MODELS.find((m) => m.name === hit.row);
+}
+// 목록 행의 구조를 다른 저장소 이름으로
+const rowAs = (row, id) => ({
+  ...row, name: id.split('/').pop(), aliases: undefined, group: 'HuggingFace', custom: true, sourceId: id, desc: id, benchmarks: null, quantAdjustRow: row.quantAdjustRow ?? row.name,
+});
+
 function verifiedStructure(family, c) {
   const profile = Object.hasOwn(VERIFIED_STRUCTURES, family) ? VERIFIED_STRUCTURES[family] : undefined;
   const same = (want, got) => (want === null ? got == null : JSON.stringify(want) === JSON.stringify(got));
@@ -2623,6 +2716,7 @@ function familyOf(modelType) {
   if (t === 'muse_spark' || t === 'muse_spark_text') return 'muse_spark';
   if (t === 'muse_glimmer' || t === 'muse_glimmer_text') return 'muse_glimmer';
   if (t === 'qwen4_moe' || t === 'qwen4_moe_text') return 'qwen4_moe';
+  if (t === 'gemma3' || t === 'gemma3_text') return 'gemma3';
   return t;
 }
 
@@ -2832,7 +2926,7 @@ export function resolveParameterCount({
   }
   if (!(totalParams > 0)) throw new Error('safetensors 파라미터 합계가 양수가 아니에요');
   if (safetensorsTotal != null &&
-      (!(Number.isSafeInteger(safetensorsTotal) && safetensorsTotal > 0) || safetensorsTotal !== totalParams)) {
+      (!(Number.isSafeInteger(safetensorsTotal) && safetensorsTotal > 0) || Math.abs(safetensorsTotal - totalParams) > totalParams * 1e-4)) { // HF 집계가 천 개쯤 어긋나는 저장소가 있다(Ornith 1,536개 / 89.5억)
     throw new Error('safetensors 파라미터 dtype별 합계와 total 합계가 서로 달라요');
   }
 
@@ -2906,6 +3000,14 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
       HYBRID_LINEAR_TYPES.has(String(raw.model_type)) !== HYBRID_LINEAR_TYPES.has(String(inner.model_type))) {
     throw new Error('최상위와 text_config의 model_type 계열이 서로 달라요 — 계산하지 않습니다');
   }
+  const twin = rowOfShape(raw, inner);
+  if (twin) {
+    const counts = parameterEvidence?.safetensorsParameters;
+    const params = counts ? Object.values(counts).reduce((a, n) => a + n, 0) : (totalSize || 0) / 2; // 증거가 바이트뿐이면 BF16
+    const ratio = params / (twin.totalParams * 1e9);
+    if (!(ratio >= 0.75 && ratio <= 1.03)) throw hfError('base_mismatch', `${id} has the layer settings of ${twin.name} but not its parameter count, so its layer structure is unknown`);
+    return { ...rowAs(twin, id), parameterSource: 'catalog-shape' };
+  }
   // 래퍼와 본체의 계열이 다르면 어느 쪽 구조인지 알 수 없다 — 검증 프로필을 쓰지 않는다.
   const profile = raw !== inner && raw.model_type && inner.model_type && familyOf(raw.model_type) !== familyOf(inner.model_type)
     ? undefined
@@ -2919,8 +3021,8 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   if (raw.cross_attention_layers || raw.cross_attention_config || inner.cross_attention_layers || inner.cross_attention_config) {
     throw new Error('cross-attention 융합 멀티모달은 아직 지원하지 않아요');
   }
-  const c = inner;
-  const modelType = familyOf(c.model_type || raw.model_type);
+  const modelType = familyOf(inner.model_type || raw.model_type);
+  const c = modelType === 'gemma3' ? withGemma3Layers(inner) : inner;
   // MTP는 디코더 본체 밖이라 KV·가중치 계산에 들어가지 않는 메타데이터지만, 공시(structuralAssumptions)의
   // 입력이다. 래퍼(top-level)에만 이 키가 있는 config은 구조 키 정책이 이미 통과시키므로
   // (num_nextn_predict_layers=BENIGN, mtp_num_hidden_layers=qwen3_5 family key) text body만 읽으면
@@ -2981,6 +3083,7 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   const unknownStructural = [...new Set(scanScopes.flatMap((s) => Object.keys(s)))].filter(
     (k) =>
       STRUCTURAL_KEY_RE.test(k) &&
+      !scanScopes.every((s) => !Object.hasOwn(s, k) || isNumberTag(k, s[k])) &&
       !ENGINE_READ_KEYS.has(k) &&
       !BENIGN_STRUCTURAL_KEYS.has(k) &&
       !(c.kv_lora_rank && MLA_ONLY_KEYS.has(k)) &&
@@ -3400,6 +3503,280 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     benchmarks: null,
     desc: id,
   };
+}
+
+// ============================================================================
+//  붙여넣은 Hugging Face 저장소 — 저장소를 붙이면 그 저장소에 실제로 있는 파일로 답한다
+//  구조(층·헤드·창)는 원본 모델에서, 가중치는 고른 파일의 바이트에서 가져온다. 네트워크는 bin/hf-model.mjs와 웹 api/가 맡고,
+//  여기에는 같은 목록이면 어디서나 같은 답이 나와야 하는 규칙만 둔다.
+// ============================================================================
+const HF_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const RUN_COMMAND = /^(?:ollama|llama-[a-z-]+|lms|hf|huggingface-cli|vllm|docker|mlx_(?:lm|vlm)(?:\.[a-z_]+)?)$/;
+const hfError = (code, message) => Object.assign(new Error(message), { code }); // 화면 문구는 표면이 code로 고른다
+
+function readHfRef(value) {
+  let text = value;
+  let file = null;
+  const hosted = /^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(text);
+  if (hosted) {
+    const parts = hosted[1].split('/').filter(Boolean);
+    if (/^(?:datasets|spaces|models|docs|blog|papers|collections)$/i.test(parts[0] || '')) return null;
+    if (/^(?:blob|resolve|raw)$/.test(parts[2] || '') && /\.gguf$/i.test(parts.at(-1))) file = parts.slice(4).join('/');
+    text = parts.slice(0, 2).join('/');
+  }
+  const m = /^([^:]+)(?::([A-Za-z0-9_-]+))?$/.exec(text);
+  if (!m || !HF_ID.test(m[1]) || (!hosted && /\.gguf$/i.test(m[1]))) return null; // 'models/x.gguf'는 내 컴퓨터의 파일 경로다
+  const tag = m[2] && !/^latest$/i.test(m[2]) ? m[2].toUpperCase() : null;
+  return { id: m[1], tier: file ? ggufNameParts(file).tier : tag, file };
+}
+
+// 모델 카드에서 복사한 실행 명령(ollama run … · llama-server -hf … · vllm serve …)이면 모델을 가리키는 낱말만, 아니면 입력 그대로.
+export function modelArgument(input) {
+  const text = String(input ?? '').trim();
+  const words = text.split(/\s+/).map((w) => w.replace(/^["']+|["']+$/g, ''));
+  let name = text;
+  if (words.length > 1 && RUN_COMMAND.test(words[0])) {
+    name = words.slice(1).find((w) => readHfRef(w))
+      ?? (words[0] === 'ollama' && /^(?:run|pull|show)$/.test(words[1]) ? words[2] : '') ?? '';
+  }
+  return name.replace(/^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i, '');
+}
+
+// 주소·명령·'org/model:Q4_K_M' → { id, tier, file }. Hugging Face 모델 저장소가 아니면 null.
+export function parseHfRef(input) {
+  return readHfRef(modelArgument(input));
+}
+
+// 우리 단계표의 이름으로 — GGUF 배포자는 16비트를 F16 · BF16이라고 적는다
+export const standardTier = (tier) => (/^B?F16$/i.test(tier) ? 'FP16' : String(tier).toUpperCase());
+
+// 사용자가 모델 칸에 넣은 것 → { name, tier, ref }. 저장소 링크면 ref가 있고, 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-instruct-q4_K_M)에서는
+// 우리가 계산하는 단계일 때만 떼어 낸다 — 모르는 형식(…-FP8)은 이름에 남겨 다른 크기로 답하지 않는다.
+export function readModelInput(input) {
+  const ref = parseHfRef(input);
+  if (ref) return { name: ref.id, tier: ref.tier, ref };
+  const name = modelArgument(input);
+  const { stem, tier } = ggufNameParts(/\.gguf$/i.test(name) ? name : name.replaceAll('/', ' '));
+  const known = stem && tier && GPU_QUANTS.some((q) => q.tier === standardTier(tier));
+  return known ? { name: stem, tier: standardTier(tier), ref: null } : { name, tier: null, ref: null };
+}
+
+// 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' → 줄기 · 단계 · 조각 번호
+const GGUF_TIER = /(?:^|[-._])((?:UD-)?(?:(?:I?Q|TQ)\d(?:_(?:[A-Z]{1,3}|\d))*|BF16|FP?16|F32|FP8|MXFP4(?:_MOE)?|NVFP4))(?=$|[-._])/gi;
+function ggufNameParts(file) {
+  const [, name, part, parts] = /^(.*?)(?:-(\d{5})-of-(\d{5}))?(?:\.gguf)?$/is.exec(file.split('/').pop());
+  const hit = [...name.matchAll(GGUF_TIER)].pop();
+  return {
+    stem: hit ? name.slice(0, hit.index) + name.slice(hit.index + hit[0].length) : name,
+    tier: hit ? hit[1].toUpperCase() : null, part: Number(part || 1), parts: Number(parts || 1),
+  };
+}
+
+const fileList = (siblings) => (Array.isArray(siblings) ? siblings : [])
+  .filter((f) => typeof f?.rfilename === 'string' && Number.isSafeInteger(f.size) && f.size > 0);
+
+// 루트의 safetensors 합. 조각 묶음(model-00001-of-000NN)에 빠진 조각이 있거나 묶음이 둘 이상이면 null — 반쪽 크기로 답하지 않는다.
+export function safetensorsBytes(siblings) {
+  const files = fileList(siblings).filter((f) => /^[^/]+\.safetensors$/i.test(f.rfilename) && !/^consolidated/i.test(f.rfilename)); // consolidated = 같은 가중치의 다른 묶음
+  const sets = new Map();
+  for (const f of files) {
+    const m = /^(.*)-(\d{5})-of-(\d{5})\.safetensors$/i.exec(f.rfilename);
+    if (m) sets.set(`${m[1]}/${m[3]}`, (sets.get(`${m[1]}/${m[3]}`) || new Set()).add(Number(m[2])));
+  }
+  if (sets.size > 1 || [...sets].some(([key, seen]) => seen.size !== Number(key.split('/').pop()))) return null;
+  const sum = files.reduce((acc, f) => acc + f.size, 0);
+  return Number.isSafeInteger(sum) && sum > 0 ? sum : null;
+}
+
+// 본체가 아닌 파일의 이름 낱말(이미지 인코더·초안 모델·LoRA·보정 행렬) — 저장소 이름에도 있으면 그 저장소에서는 본체다.
+const HELPER_WORD = /^(?:mmproj|mtp|nextn|dflash|dspark|eagle\d*|medusa|draft|drafter|imatrix|ngram|engram|lora|adapter|projector|vocoder)$/;
+const wordsOf = (text) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const lettersOf = (text) => wordsOf(text).join('');
+
+// 낱말 표(n-gram · Engram)만 따로 올린 파일 — 모든 단계가 이 파일 하나를 같이 쓴다. 여럿이면 가장 작은 것(그것으로 돌아가면 돌아가는 것이다).
+const sharedTable = (list, repoWords) => list
+  .filter((f) => /\.gguf$/i.test(f.rfilename) && wordsOf(f.rfilename).some((w) => /^(?:ngram|engram)$/.test(w) && !repoWords.has(w)))
+  .sort((a, b) => a.size - b.size)[0];
+
+// file: 링크가 콕 집은 파일 — 여러 모델을 모아 둔 저장소에서는 그 파일의 묶음만 본다
+function ggufFilesOf(repo, list, file) {
+  const repoWords = new Set(wordsOf(repo));
+  const table = sharedTable(list, repoWords);
+  const wanted = file ? lettersOf(ggufNameParts(file).stem) : null;
+  const folderOf = (path) => path.slice(0, path.lastIndexOf('/') + 1);
+  const target = lettersOf(repo.replace(/[-._]?gguf$/i, ''));
+  const sets = new Map();
+  for (const { rfilename, size } of list) {
+    if (!/\.gguf$/i.test(rfilename)) continue;
+    const p = ggufNameParts(rfilename);
+    if (!p.tier || wordsOf(rfilename.replace(/\.gguf$/i, '')).some((w) => HELPER_WORD.test(w) && !repoWords.has(w))) continue;
+    if (wanted !== null && (lettersOf(p.stem) !== wanted || (p.tier === ggufNameParts(file).tier && folderOf(rfilename) !== folderOf(file)))) continue;
+    const key = [lettersOf(p.stem), p.tier, p.parts].join('|');
+    if (!sets.has(key)) sets.set(key, { stem: lettersOf(p.stem), words: wordsOf(p.stem), tier: p.tier, parts: p.parts, files: new Map() });
+    sets.get(key).files.set(p.part, { rfilename, size });
+  }
+  const whole = [...sets.values()].filter((s) => s.files.size === s.parts || (table && s.parts > 1 && s.files.size === s.parts - 1 && !s.files.has(s.parts)));
+  const stems = new Set(whole.map((s) => s.stem));
+  // 저장소 이름과 앞부분이 같거나 낱말이 거의 다 들어 있는 줄기만 — 여러 모델을 모아 둔 저장소에서 아무거나 고르지 않는다
+  const shared = (stem) => { let n = 0; while (n < stem.length && stem[n] === target[n]) n += 1; return n; };
+  const named = (words) => words.length > 0 && words.filter((w) => repoWords.has(w)).length >= words.length * 0.8;
+  const related = (s) => stems.size === 1 || shared(s.stem) >= Math.min(8, s.stem.length, target.length) || named(s.words);
+  const sizeOf = (s) => [...s.files.values()].reduce((a, f) => a + f.size, 0);
+  const files = {};
+  // 같은 단계가 둘이면 저장소 이름과 똑같은 줄기, 그다음 큰 파일(작게 세지 않는다)
+  for (const s of whole.filter(related).sort((a, b) => (b.stem === target) - (a.stem === target) || sizeOf(b) - sizeOf(a))) {
+    if (files[s.tier]) continue;
+    const parts = [...s.files].sort((a, b) => a[0] - b[0]).map(([, f]) => f);
+    files[s.tier] = { bytes: sizeOf(s) + (table?.size || 0), names: parts.map((f) => f.rfilename), ...(table && { tableBytes: table.size }) };
+  }
+  return files;
+}
+
+// 양자화한 safetensors 저장소의 단계 이름 — 저장소 이름에 적힌 것, 없으면 config의 비트 수·방식
+function safetensorsTier(repo, q) {
+  const named = [...repo.matchAll(/(?:^|[-_.])(MXFP4(?:-Q\d)?|NVFP4|FP8|AWQ|GPTQ|\d(?:\.\d+)?-?bit)(?=$|[-_.])/gi)].pop()?.[1];
+  if (named) return /bit$/i.test(named) ? `${parseFloat(named)}-bit` : named.toUpperCase();
+  return q.bits ? `${q.bits}-bit` : String(q.quant_method || 'quantized').toUpperCase();
+}
+
+// 저장소 목록(HF API의 metadata) → { kind: 'gguf' | 'mlx' | 'safetensors', baseId, files: { 단계: { bytes, names } } }.
+// 양자화 저장소가 아니면(원본 가중치) null. config는 safetensors 저장소에만 필요하다. gguf: 링크가 GGUF 단계·파일(file)을 콕 집었다.
+export function hfBuilds(metadata, config, { gguf = false, file = null } = {}) {
+  const repo = String(metadata?.id || '').split('/').pop();
+  const list = fileList(metadata?.siblings);
+  const relation = (kinds) => [...new Set((metadata?.tags || []).map((t) => new RegExp(`^base_model:(?:${kinds}):(.+)$`).exec(t)?.[1]).filter(Boolean))];
+  const only = (ids) => (ids.length === 1 && HF_ID.test(ids[0]) ? ids[0] : null); // 원본이 둘 이상(병합)이면 구조를 고를 수 없다
+  const tagged = (metadata?.tags || []).some((t) => t.startsWith('base_model:'));
+  const weights = list.some((f) => /^[^/]+\.safetensors$/i.test(f.rfilename));
+  if (list.some((f) => /\.gguf$/i.test(f.rfilename)) && (gguf || !weights || wordsOf(repo).includes('gguf'))) {
+    const files = ggufFilesOf(repo, list, file);
+    if (Object.keys(files).length || !weights) return { kind: 'gguf', baseId: only(relation('quantized|finetune|adapter')), tagged, files, paramCount: metadata?.gguf?.total ?? null };
+  }
+  const text = config?.text_config || config;
+  const q = config?.quantization || config?.quantization_config || text?.quantization_config;
+  const baseId = only(relation('quantized'));
+  const mlx = Boolean(config?.quantization);
+  if (!q || !(baseId || mlx)) return null; // 원본이 처음부터 양자화 형식인 출시본(gpt-oss·GLM FP8)은 보통 모델로 읽는다
+  const bytes = safetensorsBytes(list);
+  return {
+    kind: mlx ? 'mlx' : 'safetensors', baseId, tagged,
+    files: bytes ? { [safetensorsTier(repo, q)]: { bytes, names: [] } } : {},
+    shape: { layers: text.num_hidden_layers, hidden: text.hidden_size },
+  };
+}
+
+// 단계 고르기 — 말이 없으면 Q4_K_M(Ollama·llama.cpp -hf의 기본값), 그 이름이 없고 UD- 판만 있으면 그것, 그것도 없으면 4비트에 가장 가까운 큰 파일.
+const tierBits = (tier) => Number(/^(?:UD-)?(?:F|BF|FP)(\d+)$/.exec(tier)?.[1] || /(\d)/.exec(tier)?.[1] || 4);
+export function pickHfBuild(files, want) {
+  const names = Object.keys(files);
+  const has = (tier) => names.find((n) => n.toUpperCase() === tier);
+  if (want == null || want === '') {
+    const rank = (t) => [Math.abs(tierBits(t) - 4), /^(?:UD-)?Q4_K/.test(t) ? 0 : 1, -files[t].bytes];
+    return has('Q4_K_M') || has('UD-Q4_K_M') || names.sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; })[0] || null;
+  }
+  const w = String(want).toUpperCase();
+  const bits = /^(\d+(?:\.\d+)?)(?:-?BITS?)?$/.exec(w);
+  if (bits) return has(`${bits[1]}-BIT`) || null;
+  if (w === 'FP16' || w === 'F16') return has('F16') || has('BF16') || has('FP16') || null;
+  return has(w) || has(`UD-${w}`) || null;
+}
+
+const fileBpw = (model, tier) => (model.builds.files[tier].bytes * 8) / (model.totalParams * 1e9);
+// 이 정밀도가 가리키는 저장소 파일 — 표준 단계의 bpw, 맥의 정수 비트, 또는 hfBuildFor가 준 파일 자신의 bpw
+function buildOf(model, bits) {
+  const files = model?.builds?.files;
+  if (!files) return null;
+  const q = GPU_QUANTS.find((x) => x.bpw === bits);
+  const tier = q ? pickHfBuild(files, q.tier)
+    : Object.keys(files).find((t) => fileBpw(model, t) === bits) ?? (Number.isInteger(bits) ? pickHfBuild(files, bits) : null);
+  return tier ? files[tier] : null;
+}
+
+// 이 장비에서 카드 밖(호스트 메모리)에 놓이는 표의 텐서 이름. 없으면 null — 있으면 그 크기를 읽어 files[단계].tableBytes에 넣어 준다(fetchTableBytes).
+export function hostTableTensor(model, device) {
+  return pleDeductionApplies(toDevice(device)) && guardedPleParamsB(model) ? 'per_layer_token_embd.weight' : null;
+}
+
+// 저장소에서 이 장비로 돌릴 파일 하나 → { tier, bytes, weightBpw }. weightBpw를 simulate에 그대로 넘긴다.
+export function hfBuildFor(model, want, deviceOrRam) {
+  const { kind, files, baseId } = model.builds;
+  const device = toDevice(deviceOrRam);
+  const mac = device.type !== 'gpu';
+  if (kind === 'mlx' && !mac) throw hfError('mac_only', `${model.sourceId} is an MLX build, which runs on Macs. For a graphics card, use a GGUF repository or the original model ${baseId}.`);
+  if (kind === 'safetensors' && mac) throw hfError('card_only', `${model.sourceId} is built for graphics cards (vLLM, SGLang). For a Mac, use an MLX or GGUF repository, or the original model ${baseId}.`);
+  const tier = pickHfBuild(files, want);
+  if (!tier) {
+    const names = Object.keys(files).sort((a, b) => files[b].bytes - files[a].bytes);
+    throw hfError('no_such_file', `no ${want || 'Q4_K_M'} file in ${model.sourceId} — it has: ${names.join(', ')}`);
+  }
+  const standard = GPU_QUANTS.find((x) => pickHfBuild(files, x.tier) === tier);
+  if (hostTableTensor(model, device) && !files[tier].tableBytes && !standard) {
+    throw hfError('table_size_unknown', `${tier} of ${model.sourceId} holds a lookup table that stays outside the card, and its size could not be read from the file`);
+  }
+  return { tier, bytes: files[tier].bytes, weightBpw: standard ? standard.bpw : fileBpw(model, tier) };
+}
+
+// 원본과 맞는 파일인가 — 단계 이름의 비트 수로 본 크기. 이름만 같은 다른 모델(가지치기·초안)을 원본 구조로 계산하지 않는다.
+// 낱말 표(table = 표의 파라미터 수)는 본체보다 높은 비트로 두는 배포자가 많아 16비트까지 인정한다.
+function plausibleFile(tier, bytes, params, table, fp4) {
+  const nominal = tierBits(tier);
+  const low = 0.8 * (fp4 ? Math.min(nominal, 4) : nominal);
+  const high = 1.5 * (nominal + 2);
+  return bytes * 8 >= low * (params - table) + Math.min(low, 3.2) * table && bytes * 8 <= high * (params - table) + Math.max(high, 16.5) * table;
+}
+
+// 읽어 온 저장소(bin/hf-model.mjs fetchHfModel의 결과) → 엔진 모델. 양자화 저장소면 원본 구조에 파일 크기(builds)를 붙인다.
+export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, builds, base }) {
+  if (!builds) return parseHfConfig(id, config, totalSize, parameterEvidence ?? undefined);
+  if (!builds.baseId) throw hfError('no_base_model', `${id} does not name one original model (base_model), so its layer structure is unknown`);
+  if (!Object.keys(builds.files).length) throw hfError('no_main_file', `${id} has no complete model file that can be told apart by its name — paste the link of the .gguf file you want`);
+  const wanted = builds.baseId.toLowerCase();
+  const origin = LOCAL_MODELS.find((m) => (m.aliases || []).some((a) => a.toLowerCase() === wanted))
+    || (base && parseHfConfig(base.id, base.config, base.totalSize, base.parameterEvidence ?? undefined));
+  if (!origin?.totalParams) throw hfError('base_model_unread', `the original model ${builds.baseId} could not be read`);
+  const params = origin.totalParams * 1e9;
+  const source = origin.ggufFileSource?.config;
+  const hidden = origin.hiddenSize || source?.hidden_size;
+  const vocab = origin.vocabSize || source?.vocab_size;
+  const fp4 = nativeFp4ParamsB(origin) > 0;
+  const mismatch = (why) => hfError('base_mismatch', `${id} does not match its original model ${builds.baseId} (${why}), so its layer structure is unknown`);
+  // GGUF에는 이미지 인코더·MTP 층이 빠질 수 있고(−25%까지), 묶인 임베딩을 한 번 더 담을 수 있다(+어휘 × 폭).
+  // 파라미터 수는 저장소의 보조 파일에서 읽힌 경우가 있어(LoRA 34M) 원본의 절반이 안 되면 근거로 쓰지 않는다 — 파일 크기가 대신 거른다.
+  const most = params * 1.02 + (vocab && hidden ? vocab * hidden : params * 0.05);
+  if (builds.paramCount >= params / 2 && !(builds.paramCount >= params * 0.75 && builds.paramCount <= most)) throw mismatch('its parameter count differs');
+  const layers = source?.num_hidden_layers || origin.layerCount / (origin.layerLoops || 1);
+  if ((builds.shape?.layers && builds.shape.layers !== layers) || (builds.shape?.hidden && hidden && builds.shape.hidden !== hidden)) throw mismatch('its layers differ');
+  const all = Object.entries(builds.files);
+  const files = Object.fromEntries(all.filter(([tier, f]) => plausibleFile(tier, f.bytes, params, (origin.pleParams || 0) * 1e9, fp4)).map(([tier, f]) => [tier, { ...f }]));
+  if (Object.keys(files).length * 2 < all.length) throw mismatch('its file sizes differ'); // 섞여 든 파일 한둘은 빼고 답하지만, 절반이 안 맞으면 다른 모델이다
+  return {
+    ...rowAs(origin, id),
+    ...(builds.kind === 'gguf' ? {} : { pleOffloadVerified: false }), // 표를 카드 밖에 두는 것은 llama.cpp 경로다
+    builds: { kind: builds.kind, baseId: builds.baseId, files },
+  };
+}
+
+// GGUF 머리글 조각에서 텐서 하나의 바이트를 읽는다 — 이름 길이(u64) · 이름 · 차원 수(u32) · 차원(u64) · 형식(u32). 없거나 끊겼으면 null.
+// 형식별 [블록 원소 수, 블록 바이트]: https://github.com/ggml-org/llama.cpp/blob/46974534e211561782ef15fe145db495d09871de/ggml/include/ggml.h (enum ggml_type) · ggml/src/ggml-common.h (block_*)
+const GGML_BLOCKS = {
+  0: [1, 4], 1: [1, 2], 2: [32, 18], 3: [32, 20], 6: [32, 22], 7: [32, 24], 8: [32, 34], 10: [256, 84], 11: [256, 110], 12: [256, 144], 13: [256, 176], 14: [256, 210],
+  16: [256, 66], 17: [256, 74], 18: [256, 98], 19: [256, 50], 20: [32, 18], 21: [256, 110], 22: [256, 82], 23: [256, 136], 29: [256, 56], 30: [1, 2], 39: [32, 17], 40: [64, 36], 43: [1, 1],
+};
+export function ggufTensorBytes(bytes, name) {
+  const want = new TextEncoder().encode(name);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = bytes.indexOf(want[0], 8); i >= 0; i = bytes.indexOf(want[0], i + 1)) {
+    const end = i + want.length;
+    if (end + 4 > bytes.length) return null;
+    if (!want.every((b, k) => bytes[i + k] === b) || view.getBigUint64(i - 8, true) !== BigInt(want.length)) continue;
+    const dims = view.getUint32(end, true);
+    if (dims < 1 || dims > 4 || end + 8 + dims * 8 > bytes.length) return null;
+    let values = 1;
+    for (let d = 0; d < dims; d += 1) values *= Number(view.getBigUint64(end + 4 + d * 8, true));
+    const block = GGML_BLOCKS[view.getUint32(end + 4 + dims * 8, true)];
+    return block && values % block[0] === 0 ? (values / block[0]) * block[1] : null;
+  }
+  return null;
 }
 
 // ============================================================================

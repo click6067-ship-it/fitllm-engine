@@ -181,8 +181,9 @@ test('test_catalog_append_index_and_group_order_stable', () => {
   for (const q of ['granite-4.2-30b', 'granite 4.2 30b', 'Granite 4.2 30B', 'GRANITE_4_2_30B']) {
     assert.equal(resolveLocalModel(q).canonicalName, 'Granite-4.2-30B', q);
   }
-  // HF id 형태(org 접두)는 카탈로그가 아니라 종전대로 라이브 HF 경로로 간다 — 토큰 'ibm'이 이름에 없어 카탈로그 일치가 아니다.
-  assert.equal(resolveLocalModel('ibm-granite/granite-4.2-30b').status, 'unknown');
+  // 공식 HF id는 2.26.0부터 별칭이다. 다른 조직이 올린 같은 이름은 라이브 HF 경로로 간다 — 토큰 'ibm'이 이름에 없어 카탈로그 일치가 아니다.
+  assert.equal(resolveLocalModel('ibm-granite/granite-4.2-30b').canonicalName, 'Granite-4.2-30B');
+  assert.equal(resolveLocalModel('someone/granite-4.2-30b').status, 'unknown');
   // 다른 카탈로그 항목과 충돌 없음 — 기존 모호 질의는 그대로 모호
   for (const q of ['llama', 'gemma', 'qwen', 'glm']) assert.equal(resolveLocalModel(q).status, 'ambiguous', q);
 });
@@ -251,8 +252,8 @@ test('test_census_contains_granite_rows', () => {
   const census = readJson('../census/census-v1.json');
   const manifest = readJson('../census/manifest.json');
   const rows = census.data.filter((r) => r.model === 'Granite-4.2-30B');
-  assert.equal(rows.length, 57 * 3 + 47 * 5); // Mac 57구성 × 3 tiers + GPU 47종 × 5 tiers = 406 rows/model (2.19.0: GPU 9행, 2.20.0: GB10 클러스터 2행)
-  const total = LOCAL_MODELS.length * (57 * 3 + 47 * 5); // 35 × 406 = 14,210 (Spark-X2.6-4B)
+  assert.equal(rows.length, 57 * 3 + 50 * 5); // Mac 57구성 × 3 tiers + GPU 50종 × 5 tiers = 421 rows/model (census/devices.csv의 107대)
+  const total = LOCAL_MODELS.length * (57 * 3 + 50 * 5); // 46 × 421 = 19,366
   assert.equal(census.verdicts, total);
   assert.equal(census.data.length, total);
   assert.equal(manifest.rows, total);
