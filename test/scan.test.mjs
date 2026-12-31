@@ -10,6 +10,7 @@ import { listOllama, listLmStudio } from '../bin/scan-providers.mjs';
 import {
   buildScan, renderScan, catalogQueryFor, resolveInstalled, detectDevice,
 } from '../bin/scan.mjs';
+import { detectHardware } from '../bin/detect-hardware.mjs';
 import { GPUS, gpuDevice } from '../engine.js';
 
 // 공식 GET /api/tags 스키마 그대로(ollama/docs/api.md).
@@ -178,4 +179,31 @@ test('scanAddsNoSpeedClaim: 속도 주장을 싣지 않는다 (2026-06-05 봉인
 
 test('scanDetectFailureIsNotFatal: 하드웨어 감지가 던져도 scan 은 죽지 않는다', () => {
   assert.equal(detectDevice({ detect: () => { throw new Error('nvidia-smi exploded'); } }), null);
+});
+
+// 가짜 장비 객체가 아니라 진짜 감지기의 출력으로 묶는다 — 2.25.0까지 scan은 감지기가 내지 않는 필드(gpu·unifiedMemoryGB)를 읽어
+// 실제 컴퓨터에서 장비를 한 번도 인식하지 못했고, 위 테스트들은 device를 직접 넣어 그것을 보지 못했다.
+const nvidia = (rows) => (options) => detectHardware({ ...options, platform: 'linux', arch: 'x64', env: {}, execFile: (cmd) => { if (cmd === 'nvidia-smi') return rows; throw new Error('ENOENT'); } });
+const mac = (gb, brand) => (options) => detectHardware({ ...options, platform: 'darwin', arch: 'arm64', env: {}, execFile: (cmd, args) => { if (cmd !== 'sysctl') throw new Error('ENOENT'); return args.includes('hw.memsize') ? String(gb * 1024 ** 3) : brand; } });
+
+test('scan recognises the machine that --detect recognises: one card, two cards, a Mac', async () => {
+  const run = (detect) => buildScan({ fetchImpl: async () => okResponse(OLLAMA_TAGS), execImpl: () => { throw new Error('ENOENT'); }, detect });
+  const one = await run(nvidia('NVIDIA GeForce RTX 4090, 24564\n'));
+  assert.deepEqual(one.device, { label: 'RTX 4090 (24GB)', type: 'gpu', memoryGB: 24 });
+  assert.equal(one.providers[0].models[0].fit.verdict, 'yes');
+  assert.ok(one.providers[0].models[0].fit.maxContext > 8192);
+  assert.equal((await run(nvidia('NVIDIA GeForce RTX 3090, 24576\nNVIDIA GeForce RTX 3090, 24576\n'))).device.memoryGB, 48);
+  const m = await run(mac(36, 'Apple M5 Max'));
+  assert.deepEqual(m.device, { label: 'M5 Max Mac (36GB unified memory)', type: 'apple', memoryGB: 36 });
+  assert.equal(m.providers[0].models[0].fit.verdict, 'yes');
+});
+
+test('an installed model is judged at its own quantization, and at Q4_K_M only when that is unknown', async () => {
+  const tags = (level) => ({ models: [{ name: 'gemma4:31b', size: 33e9, details: { quantization_level: level } }] });
+  const run = async (level) => (await buildScan({ fetchImpl: async () => okResponse(tags(level)), execImpl: () => { throw new Error('ENOENT'); }, device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }) })).providers[0].models[0].fit;
+  const q8 = await run('Q8_0');
+  assert.equal(q8.quant, 'Q8_0');
+  assert.equal(q8.verdict, 'no'); // 24GB 카드에 33GB 파일
+  assert.equal((await run('Q4_K_M')).quant, 'Q4_K_M');
+  assert.equal((await run('unknown')).quant, 'Q4_K_M');
 });

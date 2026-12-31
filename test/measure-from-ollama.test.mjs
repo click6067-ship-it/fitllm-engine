@@ -222,3 +222,16 @@ test('measureRenderComparesLikeWithLike: 사람용 줄이 비교 가능한 양�
   assert.match(totalLine, /not what this measures/);
   assert.ok(!compareLine.includes('total'), '비교 줄에 총량이 섞여 있다');
 });
+
+test('a report names the precision and context that were really loaded', async () => {
+  const run = (over, extra = {}) => buildRuntimeMeasurements({ fetchImpl: stubFetch({ models: [psEntry(over)] }), env: {}, device: device(), ...extra });
+  const q8 = await run({ details: { quantization_level: 'Q8_0' }, context_length: 32768 });
+  assert.equal(q8.candidates[0].report.candidate.quant, 'Q8_0');
+  assert.equal(q8.candidates[0].report.candidate.ctx ?? q8.candidates[0].report.candidate.contextTokens, 32768);
+  const q4 = await run({ context_length: 32768 });
+  assert.ok(q8.candidates[0].report.candidate.predictedGB > q4.candidates[0].report.candidate.predictedGB);
+  // 우리가 세지 않는 양자화는 Q4_K_M이라고 적지 않고 건너뛴다
+  const odd = await run({ details: { quantization_level: 'IQ2_XXS' } });
+  assert.equal(odd.candidates.length, 0);
+  assert.match(odd.skipped[0].reason, /IQ2_XXS/);
+});

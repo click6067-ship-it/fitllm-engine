@@ -12,13 +12,12 @@
 // 제출은 사람이 한다. 이 명령은 이슈를 열지 않고 네트워크로 아무것도 보내지 않는다.
 // 제보는 주장이고, 검증 없이 census 에 들어가면 그 오류는 우리 책임이 된다.
 import { listRunningOllama } from './scan-providers.mjs';
-import { resolveInstalled, detectDevice } from './scan.mjs';
+import { resolveInstalled, detectDevice, tierOf } from './scan.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName, appleDevice } from '../engine.js';
 
 const BYTES_PER_GIB = 1073741824;
 const DEFAULT_CTX = 8192;
-const DEFAULT_QUANT = { weightBpw: 4.8944, kvBits: 16 };
 
 // size_vram 은 **상주량**이지 생성 중 최대가 아니다. 우리 판정은 system_total_peak 계열이라
 // 이 실측은 그 일부만 검증한다. 후보에 그 사실을 같이 싣지 않으면, 읽는 사람이 전체 검증으로
@@ -64,7 +63,6 @@ export async function buildRuntimeMeasurements(deps = {}) {
     return { ok: false, note: 'could not read the Ollama version; nothing submitted', candidates: [], skipped: [] };
   }
   const device = deps.device !== undefined ? deps.device : detectDevice(deps);
-  const ctx = Number.isFinite(deps.ctx) ? deps.ctx : DEFAULT_CTX;
   const candidates = [];
   const skipped = [];
 
@@ -83,19 +81,25 @@ export async function buildRuntimeMeasurements(deps = {}) {
       skipped.push({ id: entry.id, reason: 'hardware not detected, so the report would not identify the machine' });
       continue;
     }
+    const tier = tierOf(entry.quant);
+    if (!tier) {
+      skipped.push({ id: entry.id, reason: `loaded as ${entry.quant || 'an unknown quantization'}, which this engine has no size for` });
+      continue;
+    }
+    const ctx = Number.isFinite(deps.ctx) ? deps.ctx : entry.ctx ?? DEFAULT_CTX;
     const measuredGiB = entry.residentBytes / BYTES_PER_GIB;
     let sim;
-    try { sim = simulate(resolution.model, device, ctx, DEFAULT_QUANT); } catch {
+    try { sim = simulate(resolution.model, device, ctx, { weightBpw: tier.bpw, kvBits: 16 }); } catch {
       skipped.push({ id: entry.id, reason: 'engine could not produce a prediction for this configuration' });
       continue;
     }
     try {
       const report = buildMeasurementReport({
         model: resolution.model.name,
-        hardware: device.type === 'gpu' ? device.gpu.name : `Mac ${device.memoryGB}GB unified`,
-        quant: 'Q4_K_M',
+        hardware: device.type === 'gpu' ? device.gpu.name : `${device.chip ? `${device.chip} ` : ''}Mac ${device.memoryGB}GB unified`,
+        quant: tier.tier,
         ctx,
-        kvBits: DEFAULT_QUANT.kvBits,
+        kvBits: 16,
         measured: Number(measuredGiB.toFixed(3)),
         kind: 'idle_resident',
         unit: 'GiB',

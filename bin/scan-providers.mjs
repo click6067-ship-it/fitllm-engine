@@ -111,12 +111,17 @@ export function residentFromPsEntry(entry) {
   // MAX_SAFE_INTEGER 초과값이 전부 통과한다(Grok 교차검수 2026-09-23 지적). Ollama 의 JSON 으로
   // 그런 값이 오기는 어렵지만, 타입이 다른 값은 그 자체로 "해석할 수 없는 값"이고 이 게이트가
   // 막기로 한 것이 정확히 그것이다. 강제변환 대신 타입을 요구한다.
+  // 양자화와 문맥은 있는 그대로 전한다 — 측정 기록이 다른 정밀도·문맥으로 적히지 않게(없으면 null)
+  const loaded = {
+    quant: typeof entry.details?.quantization_level === 'string' ? entry.details.quantization_level : null,
+    ctx: Number.isInteger(entry.context_length) && entry.context_length > 0 ? entry.context_length : null,
+  };
   const isByteCount = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
   const { size, size_vram: vram } = entry;
   if (!isByteCount(size) || !isByteCount(vram)) return null;
   if (vram <= 0) return { id, residentBytes: null, reason: 'not resident in VRAM' };
   if (vram !== size) return { id, residentBytes: null, reason: 'only part of the model is in VRAM' };
-  return { id, residentBytes: vram, reason: null };
+  return { id, residentBytes: vram, reason: null, ...loaded };
 }
 
 export async function listRunningOllama({ fetchImpl = fetch, env = process.env } = {}) {

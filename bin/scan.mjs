@@ -8,13 +8,18 @@
 // 갖다 붙이면, 사용자는 자기가 가진 것과 다른 모델의 숫자를 받는다. 그건 숫자가
 // 없는 것보다 나쁘다. 해석 못 하면 런타임이 알려준 **측정된 사실만** 인용한다.
 import { listAllInstalled } from './scan-providers.mjs';
-import { detectHardware } from './detect-hardware.mjs';
+import { detectHardware, deviceFromDetection } from './detect-hardware.mjs';
 import {
-  LOCAL_MODELS, GPUS, gpuDevice, simulate, resolveLocalModel, fmtGB,
+  LOCAL_MODELS, GPUS, GPU_QUANTS, calcMaxContext, simulate, resolveLocalModel, standardTier, fmtGB,
 } from '../engine.js';
 
 const DEFAULT_CTX = 8192;
-const DEFAULT_QUANT = { weightBpw: 4.8944, kvBits: 16 }; // Q4_K_M — GGUF 배포본의 사실상 기본
+const DEFAULT_TIER = 'Q4_K_M'; // GGUF 배포본의 사실상 기본 — 런타임이 양자화를 알려 주지 않을 때만 쓴다
+
+// 런타임이 알려 준 양자화 이름 → 우리가 세는 단계. 모르는 이름이면 null.
+export function tierOf(quant) {
+  return GPU_QUANTS.find((q) => q.tier === standardTier(quant ?? '')) ?? null;
+}
 
 function bytesLabel(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return null;
@@ -48,19 +53,12 @@ function describeDevice(device) {
     const count = device.gpuCount && device.gpuCount > 1 ? ` ×${device.gpuCount}` : '';
     return `${device.gpu?.name || 'GPU'}${count} (${device.memoryGB}GB)`;
   }
-  return `Mac ${device.memoryGB}GB unified`;
+  return `${device.chip ? `${device.chip} ` : ''}Mac (${device.memoryGB}GB unified memory)`;
 }
 
 // 감지에 실패하면 판정을 지어내지 않는다. 목록은 그대로 보여주되 판정 자리는 비운다.
 export function detectDevice({ detect = detectHardware } = {}) {
-  let detection;
-  try { detection = detect({ catalog: { GPUS } }); } catch { return null; }
-  const gpu = detection?.gpu || detection?.resolved || null;
-  if (gpu && Number.isFinite(gpu.vramGB)) return gpuDevice(gpu);
-  if (Number.isFinite(detection?.unifiedMemoryGB)) {
-    return { type: 'apple', memoryGB: detection.unifiedMemoryGB, ram: detection.unifiedMemoryGB };
-  }
-  return null;
+  try { return deviceFromDetection(detect({ catalog: GPUS })).device; } catch { return null; }
 }
 
 export async function buildScan(deps = {}) {
@@ -77,8 +75,10 @@ export async function buildScan(deps = {}) {
       let verdict = null;
       if (resolution.status === 'resolved' && device) {
         try {
-          const sim = simulate(resolution.model, device, ctx, DEFAULT_QUANT);
-          verdict = { verdict: sim.verdict, usedGB: sim.used, freeGB: sim.free, maxContext: sim.maxContext };
+          const tier = tierOf(installed.quant) ?? tierOf(DEFAULT_TIER);
+          const quant = { weightBpw: tier.bpw, kvBits: 16 };
+          const sim = simulate(resolution.model, device, ctx, quant);
+          verdict = { verdict: sim.verdict, quant: tier.tier, usedGB: sim.used, freeGB: sim.free, maxContext: calcMaxContext(resolution.model, device, quant) };
         } catch { verdict = null; }
       }
       return {
@@ -98,7 +98,7 @@ export async function buildScan(deps = {}) {
   return {
     device: device ? { label: describeDevice(device), type: device.type, memoryGB: device.memoryGB } : null,
     ctx,
-    quant: 'Q4_K_M',
+    quant: DEFAULT_TIER,
     providers: groups,
     installedCount: groups.reduce((n, g) => n + g.models.length, 0),
     availableProviders: groups.filter((g) => g.ok).map((g) => g.provider),
@@ -120,7 +120,7 @@ export function renderScan(scan) {
   }
 
   lines.push(scan.device
-    ? `Hardware: ${scan.device.label} · quant ${scan.quant} · ctx ${scan.ctx.toLocaleString('en-US')}`
+    ? `Hardware: ${scan.device.label} · ctx ${scan.ctx.toLocaleString('en-US')} · each model at its installed quant (${scan.quant} if unknown)`
     : 'Hardware: not detected — listing installed models without a verdict');
   lines.push('');
 
@@ -133,7 +133,7 @@ export function renderScan(scan) {
       const facts = [size, item.reported.quant].filter(Boolean).join(' · ');
       if (item.fit) {
         const mark = VERDICT_MARK[item.fit.verdict] || item.fit.verdict;
-        lines.push(`  ${mark}  ${item.installedId}  →  ${item.catalogModel}`);
+        lines.push(`  ${mark}  ${item.installedId}  →  ${item.catalogModel} @ ${item.fit.quant}`);
         lines.push(`        ${fmtGB(item.fit.usedGB)} used, ${fmtGB(item.fit.freeGB)} free${facts ? `  (on disk: ${facts})` : ''}`);
       } else if (item.resolution === 'resolved') {
         lines.push(`  —      ${item.installedId}  →  ${item.catalogModel}  (no hardware detected)`);
