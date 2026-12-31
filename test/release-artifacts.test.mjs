@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { ENGINE_VERSION, GPUS, GPU_QUANTS, LOCAL_MODELS, MACBOOK_RAM_GROUPS, gpuDevice, simulate } from '../engine.js';
 
-const RELEASE_VERSION = '2.25.0';
+const RELEASE_VERSION = '2.26.0';
 const url = (rel) => new URL(`../${rel}`, import.meta.url);
 const read = (rel) => readFileSync(url(rel), 'utf8');
 const readJson = (rel) => JSON.parse(read(rel));
@@ -29,7 +29,7 @@ const sha256 = (rel) => createHash('sha256').update(readFileSync(url(rel))).dige
 const VECTORS_JSON_SHA256 = '994377deff253bbb11a7f857711ab2a14a380053011bfb4b2ee4d7ca9ff49bf3';
 const VECTORS_RUNNER_SHA256 = '48817061aad84af5ee786d5da79c2de8549036e9466b29a6621c827639bd7cd2';
 
-test('release version surfaces agree on 2.25.0 and the package contract is unchanged', () => {
+test('release version surfaces agree on 2.26.0 and the package contract is unchanged', () => {
   const pkg = readJson('package.json');
   const lock = readJson('package-lock.json');
   assert.equal(pkg.version, RELEASE_VERSION);
