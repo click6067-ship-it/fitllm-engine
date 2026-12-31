@@ -9,7 +9,7 @@ import { residentFromPsEntry, listRunningOllama } from '../bin/scan-providers.mj
 import {
   buildRuntimeMeasurements, deviceFromFlags, renderRuntimeMeasurements, PARTIAL_VERIFICATION_NOTE,
 } from '../bin/measure-from-runtime.mjs';
-import { GPUS, gpuDevice } from '../engine.js';
+import { GPUS, LOCAL_MODELS, gpuDevice, ollamaFile, simulate } from '../engine.js';
 
 const GiB = 1073741824;
 const device = () => gpuDevice(GPUS.find((g) => g.name === 'RTX 4090'));
@@ -166,12 +166,11 @@ test('measurePassesThroughListRunningShape: provider 반환 모양이 계약대�
 });
 
 test('measurePairsLikeWithLike: idle_resident 에는 상주 예측을 짝지어야 한다', async () => {
-  const { simulate, LOCAL_MODELS } = await import('../engine.js');
   const result = await buildRuntimeMeasurements({
     fetchImpl: stubFetch({ models: [psEntry()] }), env: {}, device: device(),
   });
   const c = result.candidates[0].report.candidate;
-  const sim = simulate(LOCAL_MODELS.find((m) => m.name === 'Qwen3-0.6B'), device(), 8192,
+  const sim = simulate(ollamaFile(LOCAL_MODELS.find((m) => m.name === 'Qwen3-0.6B')).model, device(), 8192,
     { weightBpw: 4.8944, kvBits: 16 });
 
   // 측정한 양과 예측한 양이 같아야 비교가 성립한다.
@@ -235,6 +234,22 @@ test('a report names the precision and context that were really loaded', async (
   const odd = await run({ details: { quantization_level: 'IQ2_XXS' } });
   assert.equal(odd.candidates.length, 0);
   assert.match(odd.skipped[0].reason, /IQ2_XXS/);
+});
+
+test('the prediction beside a measurement is for the file Ollama loaded', async () => {
+  // glm-4.7-flash: Ollama의 파일은 이름으로 물을 때 세는 파일보다 0.7 GiB 크다 — 남의 파일 크기와 견주면 원장이 틀린다
+  const run = async (name, level) => (await buildRuntimeMeasurements({
+    fetchImpl: stubFetch({ models: [psEntry({ name, model: name, size: 18 * GiB, size_vram: 18 * GiB, details: { quantization_level: level } })] }), env: {}, device: device(),
+  })).candidates[0].report.candidate;
+  for (const [name, level, catalog] of [['glm-4.7-flash:latest', 'Q4_K_M', 'GLM-4.7-Flash'], ['gpt-oss:20b', 'MXFP4', 'gpt-oss-20b']]) {
+    const { model, label } = ollamaFile(LOCAL_MODELS.find((m) => m.name === catalog));
+    const s = simulate(model, device(), 8192, { weightBpw: 4.8944, kvBits: 16 });
+    const { predictedGB, quant } = await run(name, level);
+    assert.deepEqual([quant, predictedGB.toFixed(6)], [label, (s.param + s.kv + s.linearState).toFixed(6)], name);
+  }
+  // Hugging Face에서 받은 파일은 Ollama의 파일이 아니다
+  const [hub, library] = [await run('hf.co/unsloth/GLM-4.7-Flash-GGUF:Q4_K_M', 'Q4_K_M'), await run('glm-4.7-flash:latest', 'Q4_K_M')];
+  assert.ok(library.predictedGB - hub.predictedGB > 0.5, `${library.predictedGB} ${hub.predictedGB}`);
 });
 
 test('the context comes from the runtime, never from a guess', async () => {

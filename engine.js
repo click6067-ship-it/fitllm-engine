@@ -974,7 +974,7 @@ export const MODELS = [
     totalParams: 753.98586061, activeParams: 40, layerCount: 78, kvHeads: 64, kvHeadDim: 256, attnHeads: 64, hiddenSize: 6144, vocabSize: 154880,
     mlaKvLoraRank: 512, mlaRopeDim: 64, indexerKeyDim: 128, indexerLayers: 21, globalAttnLayers: 78, slidingAttnLayers: 28, slidingWindow: 128,
     promptBuffer: { baseMiB: 266, bytesPerCell: 5248 }, numExperts: 256, expertsPerToken: 8, mtpLayerCount: 1,
-    experts: { count: 256, used: 8, width: 2048, first: 3, others: 17649718274 }, maxContext: 1048576,
+    experts: { count: 256, used: 8, width: 2048, first: 3, others: 17649718274 }, maxContext: 1048576, releasedBytes: 780238652828, // 8비트 32개마다 배율 1바이트가 더 있다 — https://huggingface.co/api/models/zai-org/GLM-5.4?blobs=true (2026-12-31)
     ggufFileSource: { parameters: { BF16: 2759649282, F8_E4M3: 751226191872, F32: 19456 }, config: { num_hidden_layers: 78, hidden_size: 6144, intermediate_size: 12288, moe_intermediate_size: 2048, n_routed_experts: 256, num_attention_heads: 64, num_key_value_heads: 64, vocab_size: 154880, tie_word_embeddings: false } }, // zai-org/GLM-5.4@76230be
     benchmarks: null, desc: 'MoE · MLA · 754B / 40B active · 256 experts(top-8) · 78층 중 28층을 두 번 돈다(두 번째는 창 128) · 최대 1M · GLM-5.4 License',
   },
@@ -999,12 +999,13 @@ export const MODELS = [
   // https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c/config.json (loop_config 6·18·3)
   // https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c/README.md ("The middle 12 layers run three times with shared weights")
   // https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/src/models/inkling2-loop.cpp#L66
+  // releasedBytes: 출시본부터 섞인 정밀도다(전문가 4비트 · 일부 8비트) — 본체 파일 하나, 따로 있는 초안 층 0.64 GB는 뺐다. https://huggingface.co/api/models/thinkingmachines/Inkling-2-Mini?blobs=true (2026-12-31)
   {
     name: 'Inkling 2 Mini', group: 'Inkling', added: '2026-12-31', tags: ['moe', 'vlm'], aliases: ['thinkingmachines/Inkling-2-Mini', 'unsloth/Inkling-2-Mini'], officialParams: 26.4,
     totalParams: 26.38864128, activeParams: 3.4, layerCount: 48, kvHeads: 8, kvHeadDim: 128, attnHeads: 24, hiddenSize: 2304, vocabSize: 201024,
     globalAttnLayers: 8, slidingAttnLayers: 40, slidingWindow: 1024, slidingPattern: '5:1', recurrentStateBytes: 3833856,
     promptBuffer: { minMiB: 792, baseMiB: 157, bytesPerCell: 3072 }, metalBiasTableBytes: 102400, numExperts: 128, expertsPerToken: 8,
-    experts: { count: 128, used: 8, width: 1152, at: Array.from({ length: 24 }, (_, i) => i), others: 1146044928 }, maxContext: 1048576,
+    experts: { count: 128, used: 8, width: 1152, at: Array.from({ length: 24 }, (_, i) => i), others: 1146044928 }, maxContext: 1048576, releasedBytes: 19526019168,
     benchmarks: null, desc: 'MoE · 26.4B / 3.4B active · 24층을 48층처럼 돈다(캐시 전체 8 + 창 1,024짜리 40) · 최대 1M · Apache 2.0',
     ggufFileSource: { parameters: { BF16: 26388641280 }, config: { num_hidden_layers: 24, hidden_size: 2304, moe_intermediate_size: 1152, n_routed_experts: 128, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128, vocab_size: 201024, tie_word_embeddings: false } },
   },
@@ -1060,7 +1061,7 @@ export const MODELS = [
 //  사람들이 받는 파일보다 커서, RTX 4090에서 실제로 도는 문맥을 "안 맞음"이라고 하기도 했다. 2.26.0부터:
 //   counted  30일 동안 가장 많이 받은 파일(가중치를 바꾸지 않았고 공식 llama.cpp가 여는 것). 4비트로 출시된 모델은 출시 형식 그대로의 파일
 //   largest  그보다 3% 넘게 큰 것 가운데 가장 큰 파일 — 이 파일이면 넘칠 때 '넉넉'을 '빠듯'으로 낮춘다(headroomGB)
-//   smallest 카드에서 3% 넘게 덜 차지하는 가장 작은 파일 — 안 맞을 때 먼저 권한다(suggestFixGpu)
+//   smallest 1% 넘게 작은 것 가운데 가장 작은 파일(카드에 올라가는 몫으로든 파일 전체로든) — 안 맞을 때 먼저 권한다(suggestFixGpu · suggestFix)
 //  값 = [저장소, 파일 바이트(조각이면 합), 입력 단어표, 낱말 표(per_layer_token_embd)] — 뒤의 둘은 카드 밖에 놓이는 몫이고 파일 머리글에서 읽었다.
 //  저장소 리비전 · 내려받은 수 · 고른 방법 · 뺀 파일과 그 까닭 = test/fixtures/gguf-public-files-2026-12-31.json.
 //  손으로 고치지 않는다: 그 파일을 새로 만들고 node scripts/public-gguf.mjs. 여기 없는 모델 · 단계는 단계 평균 비트로 센다(GPU_QUANTS).
@@ -1081,8 +1082,8 @@ const PUBLIC_GGUF = {
     FP16: { counted: ['unsloth/GLM-5.2-GGUF', 1507988023008, 1903165440] },
   },
   'gpt-oss-20b': {
-    Q4_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
-    Q5_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
+    Q4_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880], smallest: ['unsloth/gpt-oss-20b-GGUF', 11624759488, 398154240] },
+    Q5_K_M: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880], smallest: ['unsloth/gpt-oss-20b-GGUF', 11717357248, 434350080] },
     Q6_K: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
     Q8_0: { counted: ['ggml-org/gpt-oss-20b-GGUF', 12109566624, 615329280], largest: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880] },
     FP16: { counted: ['unsloth/gpt-oss-20b-GGUF', 13792639168, 1158266880] },
@@ -1095,9 +1096,9 @@ const PUBLIC_GGUF = {
     FP16: { counted: ['unsloth/gpt-oss-120b-GGUF', 65369017728, 1158266880] },
   },
   'Qwen 3.6 27B': {
-    Q4_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 16817244384, 715161600], largest: ['ggml-org/Qwen3.6-27B-GGUF', 19403677888, 715161600] },
-    Q5_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 19509790944, 874086400], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 20965122560, 874086400] },
-    Q6_K: { counted: ['unsloth/Qwen3.6-27B-GGUF', 22523238624, 1042944000], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 23675466240, 1042944000] },
+    Q4_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 16817244384, 715161600], largest: ['ggml-org/Qwen3.6-27B-GGUF', 19403677888, 715161600], smallest: ['lmstudio-community/Qwen3.6-27B-GGUF', 16547398784, 715161600] },
+    Q5_K_M: { counted: ['unsloth/Qwen3.6-27B-GGUF', 19509790944, 874086400], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 20965122560, 874086400], smallest: ['mradermacher/Qwen3.6-27B-i1-GGUF', 19231098848, 874086400] },
+    Q6_K: { counted: ['unsloth/Qwen3.6-27B-GGUF', 22523238624, 1042944000], largest: ['bartowski/Qwen_Qwen3.6-27B-GGUF', 23675466240, 1042944000], smallest: ['lmstudio-community/Qwen3.6-27B-GGUF', 22082528384, 1042944000] },
     Q8_0: { counted: ['unsloth/Qwen3.6-27B-GGUF', 28595763424, 1350860800] },
     FP16: { counted: ['unsloth/Qwen3.6-27B-GGUF', 53808281760, 2542796800] },
   },
@@ -1105,8 +1106,8 @@ const PUBLIC_GGUF = {
     Q4_K_M: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 22663387424, 540344320], smallest: ['ggml-org/Qwen3.6-35B-A3B-GGUF', 20542732576, 286064640] },
     Q5_K_M: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 27087812896, 540344320], smallest: ['mradermacher/Qwen3.6-35B-A3B-GGUF', 24729131488, 349634560] },
     Q6_K: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 30011242784, 540344320], largest: ['bartowski/Qwen_Qwen3.6-35B-A3B-GGUF', 30947309184, 417177600], smallest: ['lmstudio-community/Qwen3.6-35B-A3B-GGUF', 28514152288, 417177600] },
-    Q8_0: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 37801097504, 540344320] },
-    FP16: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 71065942560, 1017118720] },
+    Q8_0: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 37801097504, 540344320], smallest: ['lmstudio-community/Qwen3.6-35B-A3B-GGUF', 36903139168, 540344320] },
+    FP16: { counted: ['unsloth/Qwen3.6-35B-A3B-MTP-GGUF', 71065942560, 1017118720], smallest: ['ggml-org/Qwen3.6-35B-A3B-GGUF', 69376637536, 1017118720] },
   },
   'Qwen-AgentWorld-35B-A3B': {
     Q4_K_M: { counted: ['unsloth/Qwen-AgentWorld-35B-A3B-GGUF', 22134529280, 540344320] },
@@ -1117,14 +1118,14 @@ const PUBLIC_GGUF = {
   },
   'Gemma 4 e2b': {
     Q4_K_M: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 3106738272, 0, 1614807040], largest: ['ollama.com/library/gemma4:e2b', 3502493472, 0, 1926758400] },
-    Q5_K_M: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 3356037216, 0, 1614807040], largest: ['bartowski/google_gemma-4-E2B-it-GGUF', 3658384864, 0, 1926758400] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 3356037216, 0, 1614807040], largest: ['bartowski/google_gemma-4-E2B-it-GGUF', 3658384864, 0, 1926758400], smallest: ['mradermacher/gemma-4-E2B-it-GGUF', 3630286272, 0, 1926758400] },
     Q6_K: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 4501721184, 0, 2495610880], smallest: ['mradermacher/gemma-4-E2B-it-GGUF', 3845344704, 0, 1926758400] },
     Q8_0: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 5048352864, 0, 2495610880], smallest: ['ggml-org/gemma-4-E2B-it-GGUF', 4967491520, 0, 2495610880] },
     FP16: { counted: ['unsloth/gemma-4-E2B-it-GGUF', 9311305568, 0, 4697620480] },
   },
   'Gemma 4 e4b': {
     Q4_K_M: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 4977171584, 0, 1937768448], largest: ['ollama.com/library/gemma4:e4b', 5493439296, 0, 2312110080] },
-    Q5_K_M: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 5481798784, 0, 1937768448], largest: ['bartowski/google_gemma-4-E4B-it-GGUF', 5820883424, 0, 2312110080] },
+    Q5_K_M: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 5481798784, 0, 1937768448], largest: ['bartowski/google_gemma-4-E4B-it-GGUF', 5820883424, 0, 2312110080], smallest: ['mradermacher/gemma-4-E4B-it-GGUF', 5762912704, 0, 2312110080] },
     Q6_K: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 7074929792, 0, 2994733056], smallest: ['lmstudio-community/gemma-4-E4B-it-GGUF', 6217260864, 0, 2312110080] },
     Q8_0: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 8192953472, 0, 2994733056], smallest: ['ggml-org/gemma-4-E4B-it-GGUF', 8031237344, 0, 2994733056] },
     FP16: { counted: ['unsloth/gemma-4-E4B-it-GGUF', 15053097856, 0, 5637144576] },
@@ -1139,7 +1140,7 @@ const PUBLIC_GGUF = {
   'Gemma 4 26b A4B': {
     Q4_K_M: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 16947541728] },
     Q5_K_M: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 21150365408], smallest: ['mradermacher/gemma-4-26B-A4B-it-GGUF', 19132885824] },
-    Q6_K: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 23172478688] },
+    Q6_K: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 23172478688], smallest: ['mradermacher/gemma-4-26B-A4B-it-GGUF', 22638394688] },
     Q8_0: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 26859861728] },
     FP16: { counted: ['unsloth/gemma-4-26B-A4B-it-GGUF', 50505137824] },
   },
@@ -1165,7 +1166,7 @@ const PUBLIC_GGUF = {
     FP16: { counted: ['unsloth/Llama-3.1-8B-Instruct-GGUF', 16068895872, 1050673152] },
   },
   'MiniCPM5-1B': {
-    Q4_K_M: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 688061504, 106536960] },
+    Q4_K_M: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 688061504, 106536960], smallest: ['mradermacher/MiniCPM5-1B-GGUF', 688067584, 112803840] },
     Q5_K_M: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 786813760, 137871360] },
     Q6_K: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 891833408, 164505600] },
     Q8_0: { counted: ['Xylolabs/MiniCPM5-1B-GGUF', 1153137728, 213073920] },
@@ -1209,8 +1210,8 @@ const PUBLIC_GGUF = {
     Q4_K_M: { counted: ['unsloth/Qwen3.8-27B-GGUF', 16564259744, 715161600], largest: ['ggml-org/Qwen3.8-27B-GGUF', 19403678976, 715161600] },
     Q5_K_M: { counted: ['unsloth/Qwen3.8-27B-GGUF', 19870878624, 715161600], largest: ['bartowski/Qwen3.8-27B-GGUF', 20923877088, 874086400] },
     Q6_K: { counted: ['unsloth/Qwen3.8-27B-GGUF', 21980441504, 1042944000], largest: ['bartowski/Qwen3.8-27B-GGUF', 23860565728, 1042944000] },
-    Q8_0: { counted: ['unsloth/Qwen3.8-27B-GGUF', 29047086048, 1350860800] },
-    FP16: { counted: ['unsloth/Qwen3.8-27B-GGUF', 54657735616, 2542796800] },
+    Q8_0: { counted: ['unsloth/Qwen3.8-27B-GGUF', 29047086048, 1350860800], smallest: ['ggml-org/Qwen3.8-27B-GGUF', 28595758336, 1350860800] },
+    FP16: { counted: ['unsloth/Qwen3.8-27B-GGUF', 54657735616, 2542796800], smallest: ['ggml-org/Qwen3.8-27B-GGUF', 53808276736, 2542796800] },
   },
   'Qwen 3.8 2.4T-A95B': {
     Q4_K_M: { counted: ['DevQuasar/Qwen.Qwen3.8-2.4T-A95B-GGUF', 1481448502048, 1144258560] },
@@ -1236,7 +1237,7 @@ const PUBLIC_GGUF = {
     Q5_K_M: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 2977895232] },
     Q6_K: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 3379171392] },
     Q8_0: { counted: ['abenzerps/Spark-X2.5-4B-GGUF', 4375020352] },
-    FP16: { counted: ['mradermacher/Spark-X2.5-4B-GGUF', 8229920480] },
+    FP16: { counted: ['eaddario/Spark-X2.5-4B-GGUF', 8229920032] },
   },
   'Granite-4.2-30B': {
     Q4_K_M: { counted: ['ibm-granite/granite-4.2-30b-GGUF', 17721455328, 231211008] },
@@ -1317,11 +1318,11 @@ const PUBLIC_GGUF = {
     Q4_K_M: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 35184587040, 349634560, 11520258048], largest: ['bartowski/Qwen4-35B-A3B-GGUF', 37308182816, 540344320, 14080315392], smallest: ['ggml-org/Qwen4-35B-A3B-GGUF', 32897838496, 540344320, 11520258048] },
     Q5_K_M: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 42378167072, 349634560, 15360344064], smallest: ['mradermacher/Qwen4-35B-A3B-GGUF', 41019016960, 349634560, 15360344064] },
     Q6_K: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 50947469600, 417177600, 21760487424], largest: ['bartowski/Qwen4-35B-A3B-GGUF', 53339214112, 540344320, 21760487424] },
-    Q8_0: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 59993231392, 540344320, 21760487424] },
+    Q8_0: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 59993231392, 540344320, 21760487424], smallest: ['ggml-org/Qwen4-35B-A3B-GGUF', 49003965856, 540344320, 11520258048] },
     FP16: { counted: ['unsloth/Qwen4-35B-A3B-GGUF', 112810988000, 1017118720, 40960917504] },
   },
   'Muse-Glimmer-1.5-30B': {
-    Q4_K_M: { counted: ['AtomicChat/Muse-Glimmer-1.5-30B-GGUF', 16935315776, 756467712], largest: ['ggml-org/Muse-Glimmer-1.5-30B-GGUF', 19246235712, 1428883456] },
+    Q4_K_M: { counted: ['AtomicChat/Muse-Glimmer-1.5-30B-GGUF', 16935315776, 756467712], largest: ['ggml-org/Muse-Glimmer-1.5-30B-GGUF', 19246235712, 1428883456], smallest: ['ollama.com/library/muse-glimmer:30b', 16756681056, 756467712] },
     Q5_K_M: { counted: ['unsloth/Muse-Glimmer-1.5-30B-GGUF', 19194299168, 1103182080], largest: ['bartowski/Muse-Glimmer-1.5-30B-GGUF', 20105595520, 924571648] },
     Q6_K: { counted: ['AtomicChat/Muse-Glimmer-1.5-30B-GGUF', 22867239488, 1103182080] },
     Q8_0: { counted: ['unsloth/Muse-Glimmer-1.5-30B-GGUF', 29612982336, 1428883456] },
@@ -1363,7 +1364,7 @@ const PUBLIC_GGUF = {
   },
   'Hy4.1-flash': {
     Q4_K_M: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 133453292576, 394395648, 35640346464], smallest: ['bartowski/Hy4.1-flash-GGUF', 136305479232, 394395648, 43560423456] },
-    Q5_K_M: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 149005771808, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 158932292288, 394395648, 47520461952] },
+    Q5_K_M: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 149005771808, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 158932292288, 394395648, 47520461952], smallest: ['bartowski/Hy4.1-flash-GGUF', 158932292288, 394395648, 47520461952] },
     Q6_K: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 165530280992, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 204467808544, 394395648, 67320654432] },
     Q8_0: { counted: ['Xylolabs/Hy4.1-flash-GGUF', 201514263360, 394395648, 35640346464], largest: ['bartowski/Hy4.1-flash-GGUF', 232819431584, 394395648, 67320654432] },
     FP16: { counted: ['Serveurperso/Hy4.1-flash-GGUF', 438772951168, 742391808, 126721231872] },
@@ -1386,7 +1387,7 @@ const PUBLIC_GGUF = {
     Q4_K_M: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 119599030080, 357580800, 35200168960] },
     Q5_K_M: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 134668639040, 437043200, 38400184320] },
     Q6_K: { counted: ['bartowski/Qwen3.8-Flash-Next-GGUF', 168113805248, 521472000, 54400261120] },
-    Q8_0: { counted: ['unsloth/Qwen3.8-Flash-Next-GGUF', 188225033248, 675430400, 54400261120] },
+    Q8_0: { counted: ['unsloth/Qwen3.8-Flash-Next-GGUF', 188225033248, 675430400, 54400261120], smallest: ['ggml-org/Qwen3.8-Flash-Next-GGUF', 162624816992, 675430400, 28800138240] },
     FP16: { counted: ['unsloth/Qwen3.8-Flash-Next-GGUF', 354029930496, 1271398400, 102400491520] },
   },
   'GLM-5.3-Flash': {
@@ -1593,9 +1594,38 @@ const PUBLIC_GGUF_RAM_SPLIT = {
     FP16: { counted: [17065158496, 4831838208, 1268776960, [14495514624, 42]] },
   },
 };
+// 'ollama run <이름>'이 받는 파일(2026-12-31, registry.ollama.ai의 목록과 파일 머리글) — 이름만으로 답할 때의 파일과 다르다. 같은 스크립트가 만든다.
+//  tier 이 파일로 답할 단계 · format 우리 단계에 없는 형식의 이름 · file [이름, 파일 바이트, 입력 단어표, 낱말 표] · encoder 따로 받는 이미지 인코더(세지 않는다) · split 위 표와 같은 층별 크기
+const OLLAMA_FILES = {
+  'Qwen 3.8 27B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3.8:27b', 16810714464, 715161600], encoder: 931146016 },
+  'Qwen 3.6 27B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3.6:27b', 16837919680, 715161600], encoder: 931145568 },
+  'Qwen 3.6 35B-A3B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3.6:35b', 21718480960, 286064640], encoder: 902821728, split: [1406711872, 220200960, 286064640, [522190848, 5, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
+  'Qwen4-35B-A3B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen4:35b-a3b', 36078191648, 286064640, 14080315392], encoder: 902822112, split: [1686107168, 220200960, 286064640, [522190848, 5, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
+  'Gemma 4 e2b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e2b', 3502493472, 0, 1926758400], encoder: 986833664 },
+  'Gemma 4 e4b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:e4b', 5493439296, 0, 2312110080], encoder: 991552256 },
+  'Gemma 4 12b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:12b', 7381383680], encoder: 175115616 },
+  'Gemma 4 26b A4B': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:26b', 17074419072], encoder: 1194828128, split: [2594486656, 348913664, 784334848, [475791872, 9, 539230720, 1, 475791872, 5, 539230720, 1, 475791872, 13, 555090432, 1]] },
+  'Gemma 4 31b': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma4:31b', 18670033120], encoder: 1200726368 },
+  'gpt-oss-20b': { tier: 'Q4_K_M', format: 'MXFP4', file: ['ollama.com/library/gpt-oss:20b', 13793422816, 1158266880], split: [2456268256, 141004800, 1158266880, [424120320, 24]] },
+  'gpt-oss-120b': { tier: 'Q4_K_M', format: 'MXFP4', file: ['ollama.com/library/gpt-oss:120b', 65369800832, 1158266880], split: [3138207872, 564019200, 1158266880, [1696481280, 36]] },
+  'Llama-3.2-3B-Instruct': { tier: 'Q4_K_M', file: ['ollama.com/library/llama3.2:3b', 2019377376] },
+  'Llama-3.2-1B-Instruct': { tier: 'Q8_0', file: ['ollama.com/library/llama3.2:1b', 1321082688] },
+  'Llama-3.1-8B-Instruct': { tier: 'Q4_K_M', file: ['ollama.com/library/llama3.1:8b', 4920738944, 295501824] },
+  'Qwen3-0.6B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3:0.6b', 522640096, 87515136] },
+  'Qwen3-1.7B': { tier: 'Q4_K_M', file: ['ollama.com/library/qwen3:1.7b', 1359279776, 175030272] },
+  'Gemma-3-1B-it': { tier: 'Q4_K_M', file: ['ollama.com/library/gemma3:1b', 806058400] },
+  'GLM-4.7-Flash': { tier: 'Q4_K_M', file: ['ollama.com/library/glm-4.7-flash:latest', 19019269280, 178421760], split: [1448117408, 165150720, 178421760, [391643136, 2, 339738624, 1, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 2, 391643136, 1, 339738624, 1, 391643136, 26]] },
+  'Granite-4.2-30B': { tier: 'Q4_K_M', file: ['ollama.com/library/granite4.2:30b', 17721455328, 231211008] },
+  'Flint': { tier: 'Q4_K_M', format: 'NVFP4', file: ['ollama.com/library/flint:latest', 22863084160, 614989824], split: [957662848, 150994944, 614989824, [452987904, 47]] },
+  'Laguna XS 2.1': { tier: 'Q4_K_M', file: ['ollama.com/library/laguna-xs-2.1:latest', 20274300032, 115605504], split: [1177371776, 220200960, 115605504, [522190848, 4, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 1, 452984832, 2, 522190848, 6]] },
+  'Laguna S 2.1': { tier: 'Q4_K_M', file: ['ollama.com/library/laguna-s-2.1:latest', 96031829760, 327548928], split: [4050349824, 1610612736, 327548928, [1358954496, 39, 4831838208, 8]] },
+  'Muse-Glimmer-1.5-30B': { tier: 'Q4_K_M', file: ['ollama.com/library/muse-glimmer:30b', 16756681056, 756467712], encoder: 1400328928 },
+  'Inkling 2 Mini': { tier: 'Q4_K_M', format: 'IQ4_NL', file: ['ollama.com/library/inkling-2-mini:latest', 17627940768, 492106752], encoder: 641805984, split: [1337988000, 721944576, 492106752, [573308928, 20, 1082916864, 4]] },
+};
 for (const m of MODELS) {
   if (PUBLIC_GGUF[m.name]) m.ggufFiles = PUBLIC_GGUF[m.name];
   if (PUBLIC_GGUF_RAM_SPLIT[m.name]) m.ggufRamSplit = PUBLIC_GGUF_RAM_SPLIT[m.name];
+  if (OLLAMA_FILES[m.name]) m.ollama = OLLAMA_FILES[m.name];
 }
 
 // 카탈로그 표시 순서(최신·화제순). MODELS 배열은 ?m= 공유링크 때문에 append-only라
@@ -2425,7 +2455,7 @@ const STRUCTURAL_ASSUMPTIONS = Object.freeze({
   }),
   tableSizeUnread: Object.freeze({
     id: 'table-size-unread',
-    statement: "The size of the lookup table could not be read from this file, so the part on the card is taken from other publishers' files of the same level.",
+    statement: "The size of the lookup table could not be read from this file, so the smallest table of this model's public files is assumed to stay off the card. The card may need less than shown.",
   }),
   mlxUnquantizableKv: Object.freeze({
     id: 'mlx-unquantizable-kv-cache',
@@ -2585,12 +2615,13 @@ function publicGgufOf(model, bits) {
   const tier = GPU_QUANTS.find((q) => q.bpw === bits)?.tier;
   return (tier && model.ggufFiles?.[tier]) || null;
 }
-// 낱말 표(per_layer_token_embd)의 바이트 — 붙여넣은 파일에서 읽은 크기. 못 읽었으면 같은 단계의 공개 파일 가운데 가장 작은 표, 그것도 모르면 0(전부 카드에 올린 것으로 센다).
+// 낱말 표(per_layer_token_embd)의 바이트 — 이름으로 물으면 센 파일의 것, 붙여넣은 파일이면 그 파일에서 읽은 것. 못 읽었으면 그 모델의 공개 파일 가운데 가장 작은 표,
+// 그것도 모르면 0(전부 카드에 올린 것으로 센다). 같은 단계로 좁히지 않는다: ggml-org의 Qwen4-35B-A3B Q8_0은 표를 4비트로 둔다(10.7 GiB, 다른 배포자는 20.3).
 function lookupTableBytes(model, bits) {
+  if (!model.builds) return publicGgufOf(model, bits)?.counted[3] || 0;
   const build = buildOf(model, bits);
   if (build?.tableBytes < build?.bytes) return build.tableBytes;
-  const files = publicGgufOf(model, bits);
-  const tables = Object.values((model.builds ? files : files && { counted: files.counted }) || {}).map((f) => f[3]).filter(Boolean);
+  const tables = Object.values(model.ggufFiles || {}).flatMap((files) => Object.values(files)).map((f) => f[3]).filter(Boolean);
   return tables.length ? Math.min(...tables) : 0;
 }
 // GPU 밖(호스트 메모리)에 놓이는 낱말 표의 크기 — 파일을 모르는 단계는 단계 평균 bpw 근사.
@@ -2985,7 +3016,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
     pct: used / device.memoryGB,
     maxContext: calcMaxContext(model, device, { weightBpw, kvBits }),
     maxContextTight: calcMaxContext(model, device, { weightBpw, kvBits }, { tight: true }),
-    // 이름만으로 답할 때 센 파일(가장 많이 받는 것)과, 크기가 3% 넘게 다른 같은 이름의 파일 { repo, sizeGB, usedGB, fits }
+    // 이름만으로 답할 때 센 파일(가장 많이 받는 것)과, 이름이 같은 더 큰 파일(3% 넘게) · 더 작은 파일(1% 넘게) { repo, sizeGB, usedGB, fits }
     ...(files ? { publicFiles: { ...files, ...(files.largest ? { largest: withFile(files.largest) } : {}), ...(files.smallest ? { smallest: withFile(files.smallest) } : {}) } } : {}),
     ...(assumptions.length ? { structuralAssumptions: assumptions } : {}),
   };
@@ -2998,7 +3029,7 @@ export function simulate(model, deviceOrRam, ctx, bitsOrQuant) {
 //    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/arg.cpp (--n-cpu-moe)
 //    https://github.com/ggml-org/llama.cpp/blob/2924a0e26b10f75e3f970443d5fca204cea4cae1/common/fit.cpp (--fit)
 //  속도는 답하지 않는다: 카드에 다 올린 것보다 느리다는 사실만 말한다.
-//  정답지: 공개 GGUF 195개의 층별 실제 크기 · llama.cpp가 계산한 배치 72건 · 실제로 돈 공개 실행 51건(test/system-ram.test.mjs).
+//  정답지: 공개 GGUF 207개의 층별 실제 크기 · llama.cpp가 계산한 배치 72건 · 실제로 돈 공개 실행 51건(test/system-ram.test.mjs).
 // ============================================================================
 // 행의 experts: count 전문가 수 · used 토큰마다 쓰는 수 · width 전문가의 중간 폭 · first 전문가가 처음 나오는 층(기본 0) · at 띄엄띄엄 있을 때의 층 번호
 //   · parts 텐서 수(기본 3 = 게이트·업·다운, Nemotron은 게이트가 없어 2). 값은 공식 config.json이고 공개 GGUF 머리글과 같다.
@@ -3028,16 +3059,16 @@ const NON_EXPERT_BITS_16 = 17.1;
 // 이보다 큰 입력층 표는 RAM에 올리지 않고 파일에서 필요한 줄만 읽는다(--lazy-mode auto):
 //   https://github.com/ggml-org/llama.cpp/blob/4a1463166047b40dcb533ef91d66d15a485e9f75/src/llama-model-loader.cpp#L1213
 export const LLAMACPP_LAZY_TABLE_GB = 4;
-// 층별 크기를 모르는 파일: 카드는 전체의 1/16을 덜 옮긴 것으로, RAM은 1/16을 더 옮긴 것으로 센다. 머리글을 읽은 195개 파일에서 평균보다 가장 많이 어긋난 것이
-// 카드 1.38층/24층(unsloth의 Inkling 2 Mini), RAM 3.44층/60층(bartowski의 Nex-N2.5-Pro)이다. 여기서 벗어나는 하나(poolside의 Laguna S 2.1)는 이름으로 물어도
-// 붙여넣어도 층별 크기를 안다.
+// 층별 크기를 모르는 파일: 카드는 전체의 1/16을 덜 옮긴 것으로, RAM은 1/16을 더 옮긴 것으로 센다. 머리글을 읽은 207개 파일에서 평균보다 가장 많이 어긋난 것이
+// 카드 1.38층/24층(unsloth의 Inkling 2 Mini), RAM 3.44층/60층(bartowski의 Nex-N2.5-Pro)이다. 여기서 벗어나는 둘(poolside와 Ollama의 Laguna S 2.1 Q4_K_M,
+// Ollama의 Inkling 2 Mini — 끝의 몇 층만 두 배쯤 크다)은 이름으로 물어도, 붙여넣어도, Ollama로 물어도 층별 크기를 안다.
 const UNEVEN_SHARE = 1 / 16;
 
-// 같은 이름의 가장 큰 공개 파일로 센 같은 모델
-const withLargestFile = (model, tier) => ({
+// 그 단계를 파일 하나로만 센 같은 모델 — file은 ggufFiles의 값, split은 ggufRamSplit의 값
+const countedAs = (model, tier, file, split) => ({
   ...model,
-  ggufFiles: { ...model.ggufFiles, [tier]: { counted: model.ggufFiles[tier].largest } },
-  ggufRamSplit: { [tier]: { counted: model.ggufRamSplit?.[tier]?.largest } },
+  ggufFiles: { ...model.ggufFiles, [tier]: { counted: file } },
+  ggufRamSplit: { [tier]: { counted: split } },
 });
 // 단계는 weightBpw가 정확히 같을 때만 안다. 붙여넣은 저장소의 파일은 다른 파일이라, 머리글을 읽었을 때(files[단계].ramSplit)만 안다.
 function ramSplitOf(model, bpw) {
@@ -3079,7 +3110,7 @@ function splitSizes(model, x, whole) {
   return {
     upperBound: true,
     card: (k) => (k === count ? rest : whole.param - Math.max(0, k - UNEVEN_SHARE * count) * average),
-    ram: (k) => Math.min(count, k + UNEVEN_SHARE * count) * inRam + embedding,
+    ram: (k) => (k && Math.min(count, k + UNEVEN_SHARE * count) * inRam) + embedding,
     copy: () => inRam,
   };
 }
@@ -3103,7 +3134,7 @@ function offloadPlan(model, x, whole, { systemRamGB, layers }) {
   const fitsCard = plan !== null && plan.cardUsedGB <= memoryGB;
   plan ??= at(count);
   const tableOnDiskGB = whole.pleOffloadGB > LLAMACPP_LAZY_TABLE_GB ? whole.pleOffloadGB : 0;
-  const ramWeightsGB = (plan.layers === 0 ? 0 : sizes.ram(plan.layers)) + whole.pleOffloadGB - tableOnDiskGB;
+  const ramWeightsGB = sizes.ram(plan.layers) + whole.pleOffloadGB - tableOnDiskGB; // 하나도 옮기지 않아도 토큰 임베딩은 RAM에 있다
   const ramNeededGB = ramWeightsGB + SYSTEM_RAM_RESERVE_GB;
   const reason = !fitsCard ? 'card' : systemRamGB !== null && ramNeededGB > systemRamGB ? 'ram' : null;
   return {
@@ -3136,7 +3167,7 @@ export function simulateOffload(model, deviceOrRam, ctx, bitsOrQuant, { systemRa
   const plan = offloadPlan(model, x, whole, { systemRamGB, layers });
   const { tier, largest } = whole.publicFiles || {};
   if (!largest) return plan;
-  const bigger = withLargestFile(model, tier);
+  const bigger = countedAs(model, tier, model.ggufFiles[tier].largest, model.ggufRamSplit?.[tier]?.largest); // 같은 이름의 가장 큰 공개 파일
   const { layers: moved, cpuMoe, cardUsedGB, ramNeededGB, verdict, reason } = offloadPlan(bigger, x, simulate(bigger, device, ctx, bitsOrQuant), { systemRamGB, layers });
   if (ramNeededGB <= plan.ramNeededGB && reason !== 'card') return plan;
   return { ...plan, largest: { repo: largest.repo, sizeGB: largest.sizeGB, layers: moved, cpuMoe, cardUsedGB, ramNeededGB, verdict, ...(reason ? { reason } : {}) } };
@@ -3193,18 +3224,26 @@ export function simulateStack(entries, deviceOrRam) {
 // bits = 가중치 비트(캐시도 같은 비트로 본다) 또는 { weightBpw, kvBits } — 캐시 정밀도를 따로 고른 화면은 객체로 준다.
 // ram = 맥 메모리(GB) 또는 appleDevice(ram, { chip }) — 칩을 준 화면은 그 칩으로 제안까지 계산한다.
 const MLX_SMALL_STEP = 512;
+// 같은 단계의 더 작은 공개 파일이면 들어가나 — 이름만으로 답할 때는 가장 많이 받는 파일로 센다
+function smallerFileThatFits(now, t) {
+  if (now.verdict !== 'no' || !now.publicFiles?.smallest?.fits) return null;
+  const { tier, smallest: { repo, usedGB } } = now.publicFiles;
+  const need = `${usedGB.toFixed(1)} GB`;
+  return { kind: 'file', repo, tier, text: t(`${repo}의 ${tier} 파일이면 들어가요 (필요 ${need}).`, `The ${tier} file from ${repo} takes less memory and fits (${need} needed).`) };
+}
 export function suggestFix(model, ram, ctx, bits, L) {
   const t = L || ((ko) => ko);
   const split = typeof bits === 'object' && bits;
   const device = toDevice(ram);
   // 0) 긴 프롬프트를 작게 나눠 읽으면 들어가나? 품질은 그대로고 속도도 같았다(M5 Max 128K: 2048 → 431.5, 512 → 438.9 tok/s).
   //    https://github.com/ml-explore/mlx-lm/pull/1781
-  if (simulate(model, device, ctx, bits).promptTableGB > 0 && (device.prefillStep || MLX_PREFILL_STEP) > MLX_SMALL_STEP
+  const now = simulate(model, device, ctx, bits);
+  if (now.promptTableGB > 0 && (device.prefillStep || MLX_PREFILL_STEP) > MLX_SMALL_STEP
     && simulate(model, { ...device, prefillStep: MLX_SMALL_STEP }, ctx, bits).verdict !== 'no') {
     return { kind: 'step', step: MLX_SMALL_STEP, text: t(`긴 프롬프트를 ${MLX_SMALL_STEP}토큰씩 나눠 읽으면 들어가요 (mlx-lm --prefill-step-size ${MLX_SMALL_STEP}, 품질은 그대로).`, `Read the prompt in smaller steps and it fits: mlx-lm --prefill-step-size ${MLX_SMALL_STEP} (same quality).`) };
   }
-  // 1) 더 낮은 정밀도로 현재 길이가 들어가나? 저장소 링크면 그 저장소에 있는 더 작은 파일
-  const smaller = model.builds && smallerBuildThatFits(model, ram, ctx, split || { weightBpw: bits, kvBits: bits }, t);
+  // 1) 더 낮은 정밀도로 현재 길이가 들어가나? GGUF로 물었으면 같은 단계의 더 작은 파일부터, 저장소 링크면 그 저장소에 있는 더 작은 파일
+  const smaller = model.builds ? smallerBuildThatFits(model, ram, ctx, split || { weightBpw: bits, kvBits: bits }, t) : smallerFileThatFits(now, t);
   if (smaller) return smaller;
   const lowerBits = model.builds ? [] : [8, 4].filter((b) => b < (split ? bits.weightBpw : bits));
   for (const b of lowerBits) {
@@ -3242,15 +3281,9 @@ function smallerBuildThatFits(model, device, ctx, quant, t) {
 export function suggestFixGpu(model, device, ctx, quant, L) {
   const t = L || ((ko) => ko);
   const kvBits = quant.kvBits ?? 16;
-  // 0) 같은 단계의 더 작은 공개 파일 — 이름만으로 답할 때는 가장 많이 받는 파일로 센다
-  const now = simulate(model, device, ctx, { ...quant, kvBits });
-  if (now.verdict === 'no' && now.publicFiles?.smallest?.fits) {
-    const { tier, smallest: { repo, usedGB } } = now.publicFiles;
-    const need = `${usedGB.toFixed(1)} GB`;
-    return { kind: 'file', repo, tier, text: t(`${repo}의 ${tier} 파일이면 들어가요 (필요 ${need}).`, `The ${tier} file from ${repo} takes less memory and fits (${need} needed).`) };
-  }
+  // 0) 같은 단계의 더 작은 공개 파일
   // 1) 더 낮은 GGUF weight 티어 — bpw 내림차순(품질 손실 최소인 것부터). 저장소 링크면 그 저장소에 있는 더 작은 파일
-  const smaller = model.builds && smallerBuildThatFits(model, device, ctx, { ...quant, kvBits }, t);
+  const smaller = model.builds ? smallerBuildThatFits(model, device, ctx, { ...quant, kvBits }, t) : smallerFileThatFits(simulate(model, device, ctx, { ...quant, kvBits }), t);
   if (smaller) return smaller;
   const lower = model.builds ? [] : GPU_QUANTS.filter((q) => q.bpw < quant.weightBpw).sort((a, b) => b.bpw - a.bpw);
   for (const q of lower) {
@@ -4402,11 +4435,14 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
   // 카탈로그에 있는 공식 저장소면 그 행의 파일 그대로. 다른 체크포인트는 크기만 물려받는다 — 자기 파일이 아니라서 저장소 이름은 싣지 않는다
   const official = ggufTwins.find((m) => m.aliases?.some((a) => a.toLowerCase() === id.toLowerCase()));
   const ggufFiles = {};
+  const ggufRamSplit = {}; // 층별 크기는 고른 파일을 따라간다
   for (const m of official ? [official] : ggufTwins) {
     for (const [tier, files] of Object.entries(m.ggufFiles)) {
       const into = (ggufFiles[tier] ??= {});
       for (const key of official ? ['counted', 'largest', 'smallest'] : ['counted', 'largest']) {
-        if (files[key] && files[key][1] > (into[key]?.[1] ?? 0)) into[key] = [official ? files[key][0] : null, ...files[key].slice(1)];
+        if (!files[key] || files[key][1] <= (into[key]?.[1] ?? 0)) continue;
+        into[key] = [official ? files[key][0] : null, ...files[key].slice(1)];
+        (ggufRamSplit[tier] ??= {})[key] = m.ggufRamSplit?.[tier]?.[key];
       }
     }
   }
@@ -4452,7 +4488,8 @@ export function parseHfConfig(id, raw, totalSize, parameterEvidence) {
     engramParams: ds?.engramParams,
     nativeFp4Params,
     fp4ReleaseBytes: nativeFp4Params ? totalSize : undefined, // nativeFp4FromEvidence가 이 바이트로 등식을 확인했다
-    ...(ggufTwins.length ? { ggufFiles } : {}),
+    ...(ggufTwins.length ? { ggufFiles, ggufRamSplit } : {}),
+    ...(official?.ollama ? { ollama: official.ollama } : {}),
     ...(quantAdjustRow ? { quantAdjustRow } : {}),
     ...(profile?.fields.indexerKeyDim ? { indexerKeyDim: profile.fields.indexerKeyDim } : {}),
     ...(promptBuffer ? { promptBuffer } : {}),
@@ -4535,12 +4572,13 @@ function commandContext(program, words) {
   const [, n, unit = ''] = (at >= 0 && /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(all[at + 1] ?? '')) || [];
   return n ? Math.floor(Number(n) * ({ k: 1000, K: 1024, m: 1e6, M: 1024 ** 2 }[unit] || 1)) || null : null;
 }
+const OLLAMA_PAGE = /^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i;
 // 모델 카드에서 복사한 실행 명령(ollama run … · llama-server -hf … · vllm serve …)이면 모델을 가리키는 낱말만, 아니면 입력 그대로.
 export function modelArgument(input) {
   const text = String(input ?? '').trim();
   const [program, ...words] = commandWords(text);
   const name = words.length && RUN_COMMAND.test(program) ? commandModel(program, words) ?? '' : text;
-  return name.replace(/^(?:https:\/\/)?(?:www\.)?ollama\.com\/(?:library\/)?/i, '');
+  return name.replace(OLLAMA_PAGE, '');
 }
 
 // 주소·명령·'org/model:Q4_K_M' → { id, tier, file }. Hugging Face 모델 저장소가 아니면 null.
@@ -4553,15 +4591,18 @@ export const standardTier = (tier) => (/^B?F16$/i.test(tier) ? 'FP16' : String(t
 
 // 사용자가 모델 칸에 넣은 것 → { name, tier, ref }. 저장소 링크면 ref가 있고, 내려받은 파일 이름(X-Q4_K_M.gguf)과 Ollama 꼬리표(x:8b-instruct-q4_K_M)에서는
 // 우리가 계산하는 단계일 때만 떼어 낸다 — 모르는 형식(…-FP8)은 이름에 남겨 다른 크기로 답하지 않는다.
-// ctx = 명령에 적힌 문맥 길이. released = 원본 가중치를 그대로 쓰는 질문(vllm serve … · 원본의 safetensors 파일 링크) — 단계를 말하지 않아도 Q4_K_M이 아니다.
+// ctx = 명령에 적힌 문맥 길이. released = 원본 가중치를 그대로 쓰는 질문(vllm serve … · mlx_lm.… · 원본의 safetensors 파일 링크) — 단계를 말하지 않아도 Q4_K_M이 아니다.
+// ollama = Ollama의 이름(ollama run … · ollama.com 주소 · x:꼬리표) — 가장 많이 받는 파일이 아니라 Ollama가 내려받는 파일의 이야기다(ollamaFile). 이때 '이름/모델'은 Hugging Face 저장소가 아니다.
 export function readModelInput(input) {
-  const [program, ...words] = commandWords(String(input ?? '').trim());
+  const text = String(input ?? '').trim();
+  const [program, ...words] = commandWords(text);
   const isCommand = words.length > 0 && RUN_COMMAND.test(program);
   const ctx = isCommand ? commandContext(program, words) : null;
-  const extra = { ...(ctx && { ctx }) };
-  const ref = parseHfRef(input);
-  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref, ...extra, ...((ref.released || (isCommand && program === 'vllm')) && !ref.tier && { released: true }) }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
   const name = modelArgument(input);
+  const ollama = ((isCommand && program === 'ollama') || OLLAMA_PAGE.test(text) || /^[a-z0-9][\w.-]*:[\w.-]+$/i.test(name)) && !/^(?:https:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\//i.test(name);
+  const extra = { ...(ctx && { ctx }), ...(ollama && name && { ollama }) };
+  const ref = ollama ? null : parseHfRef(input);
+  if (ref) return { name: ref.file && !/\.gguf$/i.test(ref.file) ? `${ref.id}/${ref.file}` : ref.id, tier: ref.tier, ref, ...extra, ...((ref.released || (isCommand && /^(?:vllm|mlx_)/.test(program))) && !ref.tier && { released: true }) }; // 보조 파일의 링크는 목록의 모델로 읽히지 않게 한다
   const { stem, tier } = ggufNameParts(/\.gguf$/i.test(name) ? name : name.replaceAll('/', ' '));
   const known = stem && tier && GPU_QUANTS.some((q) => q.tier === standardTier(tier));
   return { ...(known ? { name: stem, tier: standardTier(tier) } : { name, tier: null }), ref: null, ...extra };
@@ -4693,7 +4734,7 @@ export function hfBuilds(metadata, config, { gguf = false, file = null } = {}) {
 }
 
 // 단계 고르기 — 말이 없으면 Q4_K_M(Ollama·llama.cpp -hf의 기본값), 그 이름이 없고 UD- 판만 있으면 그것, 그것도 없으면 4비트에 가장 가까운 큰 파일.
-const tierBits = (tier) => Number(/^(?:UD-)?(?:F|BF|FP)(\d+)$/.exec(tier)?.[1] || /^([\d.]+)BPW$/.exec(tier)?.[1] || /(\d)/.exec(tier)?.[1] || 4);
+const tierBits = (tier) => Number(/^(?:UD-)?(?:F|BF|FP)(\d+)$/.exec(tier)?.[1] || /^([\d.]+)(?:BPW|-bit)$/.exec(tier)?.[1] || /(\d)/.exec(tier)?.[1] || 4);
 export function pickHfBuild(files, want) {
   const names = Object.keys(files);
   const has = (tier) => names.find((n) => n.toUpperCase() === tier);
@@ -4719,6 +4760,38 @@ function buildOf(model, bits) {
   const tier = q ? pickHfBuild(files, q.tier)
     : Object.keys(files).find((t) => fileBpw(model, t) === bits) ?? (Number.isInteger(bits) ? pickHfBuild(files, bits) : null);
   return tier ? files[tier] : null;
+}
+
+// 'ollama run <이름>'이 받는 파일로 센 같은 모델 → { model, tier, label, encoderGB }. tier = 말한 단계(없으면 null = 그 이름의 기본 파일).
+// 그 단계로 받는 파일의 크기를 모르면 null — 이름으로 물은 답(가장 많이 받는 파일)을 쓰되 그렇게 밝힌다.
+export function ollamaFile(model, tier = null) {
+  const own = model.ollama;
+  if (!own || (tier && tier !== own.tier && tier !== own.format && !(model.nativeFp4Params && tier !== 'FP16'))) return null; // 4비트로 출시된 모델은 어느 단계로 불러도 그 파일이다
+  const { counted, smallest } = model.ggufFiles?.[own.tier] || {};
+  const less = [smallest, counted].find((f) => f && f[0] !== own.file[0] && f[1] < own.file[1] * 0.99);
+  const only = countedAs(model, own.tier, own.file, own.split);
+  if (less) only.ggufFiles[own.tier].smallest = less;
+  return { model: only, tier: own.tier, label: own.format ?? own.tier, encoderGB: (own.encoder || 0) / 1024 ** 3 };
+}
+// 원본 가중치를 그대로 올리는 실행(vLLM · SGLang)으로 센 같은 모델 — 출시 파일의 크기 그대로이고, llama.cpp처럼 카드 밖에 두는 표가 없다.
+// totalSize = 저장소에서 읽은 크기. 없으면 행의 releasedBytes · fp4ReleaseBytes, 그것도 없으면 출시 형식별 파라미터 수에서 센다(공식 저장소 52개와 0.5% 안에서 같다, 2026-12-31).
+const RELEASED_BYTES = { F32: 4, F8_E4M3: 1, I64: 8 }; // 그 밖은 BF16
+export function releasedWeights(model, totalSize = null) {
+  const params = model.totalParams * 1e9;
+  const fp4 = (model.nativeFp4Params || 0) * 1e9;
+  const counts = Object.entries(model.ggufFileSource?.parameters || {});
+  const bytes = totalSize || model.releasedBytes || model.fp4ReleaseBytes || Math.round(fp4 ? (fp4 * FP4_STORAGE_BPW) / 8 + (params - fp4) * 2
+    : counts.length ? counts.reduce((sum, [type, n]) => sum + n * (RELEASED_BYTES[type] || 2), 0) : params * 2);
+  const tier = bytes < params * 0.85 ? 'FP4' : bytes < params * 1.5 ? 'FP8' : 'FP16';
+  return { ...model, pleOffloadVerified: false, builds: { kind: 'safetensors', baseId: model.sourceId ?? model.aliases?.[0], files: { [tier]: { bytes, names: [] } } } };
+}
+// 이 컴퓨터에 받아 둔 파일로 센 같은 모델(fitllm scan). 그 모델의 그 단계일 수 없는 크기면 null — 클라우드에서 도는 모델의 빈 껍데기, 이름만 같은 다른 모델.
+// Ollama가 알려 주는 크기에는 이미지 인코더가 들어 있다 — 함께 올라가므로 그대로 센다.
+export function installedFile(model, tier, bytes, kind = 'gguf') {
+  if (!(bytes > 0) || !plausibleFile(tier, bytes, model.totalParams * 1e9, (model.pleParams || 0) * 1e9, nativeFp4ParamsB(model) > 0)) return null;
+  const own = model.ollama;
+  const facts = listedFacts(model, bytes) ?? (own && Math.abs(bytes - own.file[1] - (own.encoder || 0)) < 1e6 ? listedFacts(model, own.file[1]) : undefined);
+  return { ...model, builds: { kind, baseId: model.aliases?.[0], files: { [tier]: { bytes, names: [], ...(kind === 'gguf' && facts) } } } };
 }
 
 // 이 장비에서 카드 밖(호스트 메모리)에 놓이는 표의 텐서 이름. 없으면 null — 있으면 그 크기를 읽어 files[단계].tableBytes에 넣어 준다(fetchTableBytes).
@@ -4752,6 +4825,14 @@ function plausibleFile(tier, bytes, params, table, fp4) {
   const low = 0.8 * (fp4 ? Math.min(nominal, 4) : nominal);
   const high = 1.5 * (nominal + 2);
   return bytes * 8 >= low * (params - table) + Math.min(low, 3.2) * table && bytes * 8 <= high * (params - table) + Math.max(high, 16.5) * table;
+}
+
+// 목록이 머리글까지 읽어 둔 바로 그 파일이면 카드 밖에 놓이는 두 표와 층별 크기를 안다 — 이름으로 물은 답과 같아진다. 모르는 파일이면 undefined.
+function listedFacts(origin, bytes, repo) {
+  const known = Object.entries(origin.ggufFiles || {}).flatMap(([tier, files]) => Object.entries(files).map(([kind, file]) => ({ file, split: origin.ggufRamSplit?.[tier]?.[kind] })));
+  if (origin.ollama) known.push(origin.ollama);
+  const hit = known.find(({ file }) => file[1] === bytes && (!repo || file[0] === repo));
+  return hit && { inputTableBytes: hit.file[2] || 0, ...(hit.file[3] && { tableBytes: hit.file[3] }), ...(hit.split && { ramSplit: hit.split }) };
 }
 
 // 읽어 온 저장소(bin/hf-model.mjs fetchHfModel의 결과) → 엔진 모델. 양자화 저장소면 원본 구조에 파일 크기(builds)를 붙인다.
@@ -4788,12 +4869,7 @@ export function modelFromHfRepo({ id, config, totalSize, parameterEvidence, buil
   if (all.some(([, f]) => f.anyBits) && !sameCount) throw mismatch('its file name does not say how it is compressed, and its parameter count is not known to be the same');
   const fits = ([tier, f]) => (f.anyBits ? f.bytes * 8 >= params * 0.75 && f.bytes * 8 <= most * 17 // 1비트 ~ 16비트
     : plausibleFile(tier, f.bytes, params, (origin.pleParams || 0) * 1e9, fp4));
-  // 목록이 머리글까지 읽어 둔 바로 그 파일이면 두 표의 크기를 안다 — 이름으로 물은 답과 같아진다
-  const listed = Object.values(origin.ggufFiles || {}).flatMap((t) => [t.counted, t.largest, t.smallest]).filter((x) => x?.[0] === id);
-  const files = Object.fromEntries(all.filter(fits).map(([tier, f]) => {
-    const known = listed.find((x) => x[1] === f.bytes);
-    return [tier, { ...f, ...(known && { inputTableBytes: known[2] || 0 }), ...(known?.[3] && { tableBytes: known[3] }) }];
-  }));
+  const files = Object.fromEntries(all.filter(fits).map(([tier, f]) => [tier, { ...f, ...listedFacts(origin, f.bytes, id) }]));
   if (Object.keys(files).length * 2 < all.length) throw mismatch('its file sizes differ'); // 섞여 든 파일 한둘은 빼고 답하지만, 절반이 안 맞으면 다른 모델이다
   return {
     ...rowAs(origin, id),

@@ -58,7 +58,7 @@ test('each row equals what the parser derives from the pinned config', () => {
 });
 
 test('DeepSeek-V4.1-Flash-1214 and Flint v1.1 answer like the releases they share a config with — only the public files are their own', () => {
-  const pick = ({ name, added, aliases, officialParams, fp4ReleaseBytes, ggufFiles, ggufRamSplit, desc, ...rest }) => rest;
+  const pick = ({ name, added, aliases, officialParams, fp4ReleaseBytes, ggufFiles, ggufRamSplit, ollama, desc, ...rest }) => rest;
   assert.deepEqual(pick(byName('DeepSeek-V4.1-Flash-1214')), pick(byName('DeepSeek-V4.1-Flash-1017')));
   assert.deepEqual(pick(byName('Flint v1.1')), pick(byName('Flint')));
 });

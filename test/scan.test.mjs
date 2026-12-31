@@ -11,7 +11,7 @@ import {
   buildScan, renderScan, catalogQueryFor, resolveInstalled, detectDevice,
 } from '../bin/scan.mjs';
 import { detectHardware } from '../bin/detect-hardware.mjs';
-import { GPUS, appleDevice, gpuDevice } from '../engine.js';
+import { GPUS, LOCAL_MODELS, appleDevice, gpuDevice, ollamaFile, simulate } from '../engine.js';
 
 // 공식 GET /api/tags 스키마 그대로(ollama/docs/api.md).
 const OLLAMA_TAGS = {
@@ -158,12 +158,21 @@ test('scanJsonCarriesTheSameFacts: --json 이 사람용 출력과 같은 사실�
 test('scanIdMapping: 태그와 네임스페이스를 떼고 해석한다', () => {
   // 태그는 보존한다 — Ollama 에서 :0.6b 는 모델 정체성이고, 떼면 ambiguous 가 된다.
   assert.equal(catalogQueryFor('qwen3:0.6b'), 'qwen3:0.6b');
-  assert.equal(catalogQueryFor('lmstudio-community/Gemma-4-31b-GGUF'), 'Gemma-4-31b-GGUF');
   assert.equal(catalogQueryFor(''), '');
   assert.equal(resolveInstalled('qwen3:0.6b').model?.name, 'Qwen3-0.6B');
   // 해석기가 모르면 모르는 것 — 비슷한 이름을 갖다 붙이지 않는다.
   assert.equal(resolveInstalled('totally-made-up:7b').status, 'unresolved');
   assert.equal(resolveInstalled('totally-made-up:7b').model, null);
+});
+
+test('files pulled from Hugging Face keep their model: only the words about the file are dropped', () => {
+  for (const [id, name] of [
+    ['hf.co/unsloth/GLM-4.7-Flash-GGUF:Q4_K_M', 'GLM-4.7-Flash'], ['hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL', 'Qwen 3.8 27B'], ['lmstudio-community/Gemma-4-31b-GGUF', 'Gemma 4 31b'],
+    ['hf.co/bartowski/zai-org_GLM-4.7-Flash-GGUF:Q4_K_M', 'GLM-4.7-Flash'], ['mradermacher/Qwen3.6-27B-i1-GGUF', 'Qwen 3.6 27B'],
+    ['lmstudio-community/Qwen3.8-27B-MLX-4bit', 'Qwen 3.8 27B'], ['mlx-community/Qwen3.8-27B-4bit', 'Qwen 3.8 27B'], ['qwen3.8:27b-q8_0', 'Qwen 3.8 27B'],
+  ]) assert.equal(resolveInstalled(id).model?.name, name, id);
+  // 낱말이 더 있으면 다른 모델이다
+  for (const id of ['hf.co/someone/Qwen3.8-27B-abliterated-GGUF:Q4_K_M', 'mlx-community/Qwen3.8-27B-Distill-4bit', 'gemma4:latest']) assert.equal(resolveInstalled(id).model, null, id);
 });
 
 test('scanAddsNoSpeedClaim: 속도 주장을 싣지 않는다 (2026-06-05 봉인)', async () => {
@@ -209,17 +218,37 @@ test('an installed model is judged at its own quantization, and by its size when
   assert.equal((await run('unknown', 18.7e9)).quant, 'Q4_K_M');
   assert.equal(await run('unknown', 122e9), null); // 어느 단계의 크기도 아니다(32비트 파일)
   assert.equal(await run('unknown', null), null); // 크기도 모른다
-  assert.equal(await run('IQ2_XXS'), null); // 이름은 아는데 크기를 모르는 정밀도 — Q4_K_M의 크기로 답하지 않는다
+  assert.equal(await run('IQ2_XXS'), null); // 2비트 파일이 33 GB일 수 없다 — 이름만 같은 다른 모델이다
 });
 
-test('a precision without a known size gets no verdict and says why', async () => {
+// 설치된 파일 하나를 카드 한 장에서
+const onCard = async (name, size, level, { gpu = 'RTX 4090', ctx } = {}) => {
   const scan = await buildScan({
-    fetchImpl: async () => okResponse({ models: [{ name: 'gemma4:31b', size: 9e9, details: { quantization_level: 'IQ2_XXS' } }] }), execImpl: () => { throw new Error('ENOENT'); },
-    device: gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), resolver: () => ({ status: 'resolved', canonicalName: 'Gemma 4 31b' }),
+    fetchImpl: async () => okResponse({ models: [{ name, size, details: { format: 'gguf', quantization_level: level } }] }), execImpl: () => { throw new Error('ENOENT'); },
+    device: gpuDevice(GPUS.find((g) => g.name === gpu)), ctx,
   });
-  const text = renderScan(scan);
-  assert.match(text, /gemma4:31b +→ +Gemma 4 31b +\(installed as IQ2_XXS, which this engine has no size for\)/);
-  assert.doesNotMatch(text, /no hardware detected|FITS|TIGHT|WON'T/);
+  return { fit: scan.providers[0].models[0].fit, text: renderScan(scan) };
+};
+
+test('an installed file is counted at its own size, not at the size of the file people download most', async () => {
+  // Ollama의 glm-4.7-flash는 17.7 GiB라 90,112토큰에서 넘친다. 2.25.0까지는 다른 파일의 크기로 "빠듯"이라고 했다
+  const own = await onCard('glm-4.7-flash:latest', 19_019_269_280 + 1500, 'Q4_K_M', { ctx: 90112 });
+  assert.deepEqual([own.fit.verdict, own.fit.quant], ['no', 'Q4_K_M']);
+  // 이미지 인코더(1.1 GiB)는 Ollama가 알려 주는 크기에 들어 있고 함께 올라간다
+  const { model, encoderGB } = ollamaFile(LOCAL_MODELS.find((m) => m.name === 'Gemma 4 31b'));
+  const vision = await onCard('gemma4:31b', 18_670_033_120 + 1_200_726_368, 'Q4_K_M');
+  const alone = simulate(model, gpuDevice(GPUS.find((g) => g.name === 'RTX 4090')), 8192, { weightBpw: 4.8944, kvBits: 16 });
+  assert.ok(Math.abs(vision.fit.usedGB - alone.used - encoderGB) < 1e-6 && encoderGB > 1.1);
+  // 우리 단계표에 없는 형식도 크기를 아니까 답한다
+  assert.deepEqual([(await onCard('gpt-oss:20b', 13_793_422_816, 'MXFP4')).fit.quant, (await onCard('gemma4:31b', 9e9, 'IQ2_XXS')).fit.quant], ['MXFP4', 'IQ2_XXS']);
+});
+
+test('a size that cannot be this model gets no verdict and says why', async () => {
+  // Ollama의 클라우드 모델은 목록에 몇백 바이트짜리로 나온다 — 이 컴퓨터에서 돌지 않는다
+  const cloud = await onCard('gpt-oss:120b', 384, 'MXFP4');
+  assert.equal(cloud.fit, null);
+  assert.match(cloud.text, /gpt-oss:120b +→ +gpt-oss-120b +\(no verdict: 0\.0 GB on disk is not the size of this model at MXFP4\)/);
+  assert.doesNotMatch(cloud.text, /no hardware detected|FITS|TIGHT|WON'T/);
 });
 
 test('LM Studio reports the precision as { name, bits }', async () => {

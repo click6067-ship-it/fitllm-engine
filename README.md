@@ -42,6 +42,7 @@ Two things stated plainly rather than buried: each binary embeds its JavaScript 
 ```bash
 npx fitllm "Gemma 4 12b" --gpu "RTX 4090"     # one line, exit 0 fits / 1 won't — run before you download
 npx fitllm --top --gpu 4090                    # what can this hardware run?
+npx fitllm "Qwen 3.8 27B" --gpu 4090 --env linux-headless     # no display on the card: 0.6 GB kept for the system instead of 2.0
 npx fitllm --top --detect --json               # detect every supported local GPU; agent-ready JSON
 npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090   # paste a Hugging Face link: the real file sizes in that repository
 npx fitllm "Qwen 3.6 35B-A3B" --gpu 4060 --system-ram 32      # card + system RAM, for mixture-of-experts models
@@ -58,6 +59,8 @@ A repository, a link to one file or folder, or the run command from a model card
 ```bash
 npx fitllm hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M --gpu 4090
 npx fitllm "llama-server -hf unsloth/Qwen3.8-27B-GGUF:Q4_K_M -c 32768" --gpu 4090   # the context in the command counts too
+npx fitllm "ollama run glm-4.7-flash" --gpu 4090                                    # the file Ollama downloads
+npx fitllm "vllm serve Qwen/Qwen3.8-27B" --gpu "RTX PRO 6000 Blackwell"             # the released weights, all of them on the card
 npx fitllm "hf download unsloth/Qwen3.8-27B-GGUF --include '*UD-Q2_K_XL*'" --gpu "RTX 3060 12GB"
 npx fitllm https://huggingface.co/mlx-community/Qwen3.8-27B-4bit --mac 36
 ```
@@ -79,6 +82,8 @@ ollama (3)
           3.7 GB used, 20.3 GB free  (on disk: 0.5 GB · Q4_K_M)
   ?       some-finetune:latest  —  not in the catalog, no verdict  (on disk: 6.7 GB · Q5_K_M)
 ```
+
+Every file counts at the size it has on disk, image encoder included. A size that cannot be that model (Ollama lists its cloud models with a few hundred bytes) gets no verdict and the reason. To ask about other hardware, add `--gpu`, `--mac`, `--count` or `--env`.
 
 It reads **Ollama** through its loopback API and **LM Studio** through `lms ls --json`. Both are read-only: no pull, no load, no settings written, and nothing is sent anywhere. A non-loopback `OLLAMA_HOST` is refused rather than queried.
 
@@ -154,7 +159,7 @@ steps:
       ctx: '8192'
 ```
 
-Set exactly one of `gpu` or `mac`. The Action preserves the CLI contract: exit 0 means fits/tight, 1 means it will not fit, and 2 means the request is invalid. Inputs cross the GitHub expression boundary through environment variables and are passed to Node as a Bash argument array.
+Set exactly one of `gpu` or `mac`; `env` (`linux-headless` and so on) works as on the command line. The Action preserves the CLI contract: exit 0 means fits/tight, 1 means it will not fit, and 2 means the request is invalid. Inputs cross the GitHub expression boundary through environment variables and are passed to Node as a Bash argument array.
 
 Agents can collect a typed measurement without uploading anything:
 
@@ -235,11 +240,13 @@ Every answer names the file it counted (`publicFiles` in `--json`):
 
 - if a larger file of the same name would not fit, the answer is "tight" instead of "fits" and names that file;
 - if the counted file does not fit but a smaller one of the same name does, the answer suggests it;
+- asked with an Ollama command or tag (`ollama run gemma4:31b`), the file Ollama downloads counts, on a Mac as well. It can be a very different one: Ollama's gpt-oss-20b is 1.6 GiB larger than the file people download most, its Laguna S 2.1 23 GiB. We have read 24 of them, and for any other tag the answer says that it does not know Ollama's file;
+- asked with a `vllm serve` or `mlx_lm` command and no precision, the released weights count;
 - for any other file, paste its link and its real size counts.
 
-The list has 730 files of 48 models from 24 publishers (sizes and downloads of 2026-12-31, [stored here](test/fixtures/gguf-public-files-2026-12-31.json)), and the table in `engine.js` is generated from it (`node scripts/public-gguf.mjs`). There is none for the DeepSeek-V4 family and for some tiers of very large models: those are counted as parameters × the average bits of the tier, never below the released size. MLX builds on a Mac do not use the list. A Hugging Face checkpoint takes over a model's files only when its tensor list matches that model exactly.
+The list has 716 files of 48 models, from 24 publishers on Hugging Face and from Ollama (sizes and downloads of 2026-12-31, [stored here](test/fixtures/gguf-public-files-2026-12-31.json)), and the table in `engine.js` is generated from it (`node scripts/public-gguf.mjs`). There is none for the DeepSeek-V4 family and for some tiers of very large models: those are counted as parameters × the average bits of the tier, never below the released size. MLX builds on a Mac do not use the list. A Hugging Face checkpoint takes over a model's files only when its tensor list matches that model exactly.
 
-**The token table stays in system RAM.** llama.cpp never puts the input embedding on the card, however many layers you offload, so on one graphics card it is not counted (0.1 to 1.1 GiB, 0.7 for Qwen 3.8 27B). When a file has no separate output layer, as with Gemma 4, the same table is needed on the card and is counted. Unified memory (GB10, a GGUF file on a Mac) and several cards count the whole file.
+**The token table stays in system RAM.** llama.cpp never puts the input embedding on the card, however many layers you offload, so on one graphics card it is not counted (0.1 to 1.1 GiB at Q4_K_M, 0.7 for Qwen 3.8 27B, and up to 3.8 at 16-bit). When a file has no separate output layer, as with Gemma 4, the same table is needed on the card and is counted. Unified memory (GB10, a GGUF file on a Mac) and several cards count the whole file.
 
 **One graphics card (GGUF in llama.cpp, Ollama or LM Studio).** Since 2.25.0 the runtime share is counted from the buffers llama.cpp allocates, not from percentages:
 
@@ -374,7 +381,9 @@ Checked 2026-12-30. **Measured** is the highest whole-card reading of `nvidia-sm
 | same · 64K · 8-bit | 21.44 | 26.33 won't fit | 22.78 fits | 21.59 fits |
 | same · 64K · 16-bit | out of memory | 29.66 won't fit | 25.67 won't fit | 24.48 won't fit |
 
-**What changed:** 2.24.0 added 12% of the weights, 15% of the KV cache and about 31 KiB per token as runtime memory, and was 3.4–7.4 GiB above these readings in total. 2.25.0 counted llama.cpp's buffers instead and was 1.3–3.4 GiB above: it took the largest public Q4_K_M of a model (17.78 and 18.25 GiB), while these runs used unsloth's (15.66 to 17.07 GiB), and it counted the token table on the card. 2.26.0 counts the file people download most, which is unsloth's here too, and is 0.15–0.57 GiB above. The table therefore checks the calculation, not the choice of file: ggml-org's file of the same Qwen needs 2.6 GiB more. Unsloth has also replaced its Qwen3.8 file since these runs (15.93 GiB then, 15.43 now). With the size of the file that was measured we are 0.8 GiB above.
+**What changed:** 2.24.0 added 12% of the weights, 15% of the KV cache and about 31 KiB per token as runtime memory, and was 3.4–7.4 GiB above these readings in total. 2.25.0 counted llama.cpp's buffers instead and was 1.3–3.4 GiB above: it took the largest public Q4_K_M of a model (17.78 and 18.25 GiB), while these runs used unsloth's (15.66 to 17.07 GiB), and it counted the token table on the card. 2.26.0 counts the file people download most, which is unsloth's here too, and is 0.15–0.57 GiB above. The table therefore checks the calculation, not the choice of file: ggml-org's file of the same Qwen needs 2.6 GiB more. Unsloth has also replaced its Qwen3.8 file since these runs (15.93 GiB then, 15.43 now). With the exact file that was measured we are 0.9 GiB above.
+
+**One reading from another tester:** ComputingForGeeks (December 2026, a rented Ubuntu 24.04 machine with an RTX 4090, llama.cpp b13815) [shows 21.1 GiB in `nvidia-smi`](https://computingforgeeks.com/run-qwen4-35b-a3b-locally/) for ggml-org's Qwen4-35B-A3B Q4_K_M at 32K. For that file we calculate 21.4. The page does not say whether that is the whole card or the peak of the run, so it is not in our list of measurements.
 
 **A second check, for the verdicts:** of 220 public one-card runs that finished with every layer on the GPU, 2.24.0 answered 19 with "won't fit", 2.25.0 four and 2.26.0 none. Of 51 runs that kept experts in system RAM, no version answers any with "fits". 2.26.0 answers six with "tight": gpt-oss-20b on 12 GB cards with up to 4.6K tokens, where the released file does fit on the card. The set does not say whether they would have failed without RAM. Data: Local LLM Advisor (localllmadvisor.com), CC BY 4.0, [stored here](test/fixtures/local-llm-advisor-runs-2026-12-30.json). `test/gpu-runtime-measured.test.mjs` keeps both checks.
 
@@ -427,9 +436,9 @@ $ npx fitllm "Qwen3.8-Flash-Next" --gpu 4060 --system-ram 96
   32.8 GB of the file (a lookup table) is read from disk while it runs, so keep it on a fast SSD.
 ```
 
-**How it is counted:** the card keeps the cache, the buffers and everything that is not an expert, plus room for the expert weights llama.cpp copies to the card while it reads your prompt (up to one layer). The size of every expert layer is read from the header of the file we count, or of the file you paste. If the largest public file of the same name needs more RAM or does not fit the card at all, the answer names it: poolside's Laguna S 2.1 Q4_K_M keeps its last 8 layers in 16-bit and needs 82 GB of RAM next to an RTX 4090, bartowski's 57. When a header cannot be read we use an upper bound and say so. RAM holds the moved experts and the token table plus 10 GB for the system and other programs, the rule [Strata](https://github.com/Niko1221/Strata/blob/main/terminal/setup.py#L8529-L8548) publishes.
+**How it is counted:** the card keeps the cache, the buffers and everything that is not an expert, plus room for the expert weights llama.cpp copies to the card while it reads your prompt (up to one layer). The size of every expert layer is read from the header of the file we count, or of the file you paste. If the largest public file of the same name needs more RAM or does not fit the card at all, the answer names it: poolside's Laguna S 2.1 Q4_K_M, which is also Ollama's, keeps its last 8 layers in 16-bit and needs 82 GB of RAM next to an RTX 4090, bartowski's 57. When a header cannot be read we use an upper bound and say so. RAM holds the moved experts and the token table plus 10 GB for the system and other programs, the rule [Strata](https://github.com/Niko1221/Strata/blob/main/terminal/setup.py#L8529-L8548) publishes.
 
-**What it was checked against (2026-12-31):** 72 splits of six models that llama.cpp calculated itself (`llama-fit-params`): the weights on the card agree within 51 MiB, those in RAM within 2 MiB, and our card total is never below and at most 1.2 GiB above, because we always keep room for two expert tensors. Eight more models with every expert layer in RAM (16 results) are never below either. The upper bound for unread files was compared with the real layer sizes of 195 public GGUF files of 30 models and holds for all but that poolside file. And 51 public runs kept experts in RAM. The reports leave out how much RAM those PCs had, so we asked with 64 GB: we answer 45 with "runs", and by our count the other 6 fit on the card alone. The data is in [`test/fixtures`](test/fixtures), the checks in `test/system-ram.test.mjs`.
+**What it was checked against (2026-12-31):** 72 splits of six models that llama.cpp calculated itself (`llama-fit-params`): the weights on the card agree within 51 MiB, those in RAM within 2 MiB, and our card total is never below and at most 1.2 GiB above, because we always keep room for two expert tensors. Eight more models with every expert layer in RAM (16 results) are never below either. The upper bound for unread files was compared with the real layer sizes of 207 public GGUF files of 30 models. It holds for all but three whose last layers are about twice as large or more, Laguna S 2.1 Q4_K_M from poolside and from Ollama and Ollama's Inkling 2 Mini, and for those the layer sizes are on our list. And 51 public runs kept experts in RAM. The reports leave out how much RAM those PCs had, so we asked with 64 GB: we answer 45 with "runs", and by our count the other 6 fit on the card alone. The data is in [`test/fixtures`](test/fixtures), the checks in `test/system-ram.test.mjs`.
 
 **Limits:** one graphics card and llama.cpp only. No whole-card reading of such a run has been compared yet. Because we round to the safe side, `--n-cpu-moe` can be a few layers higher than what llama.cpp picks. We do not predict speed.
 

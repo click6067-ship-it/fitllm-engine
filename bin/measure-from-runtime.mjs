@@ -12,10 +12,10 @@
 // 제출은 사람이 한다. 이 명령은 이슈를 열지 않고 네트워크로 아무것도 보내지 않는다.
 // 제보는 주장이고, 검증 없이 census 에 들어가면 그 오류는 우리 책임이 된다.
 import { listRunningOllama } from './scan-providers.mjs';
-import { resolveInstalled, detectDevice, tierOf } from './scan.mjs';
+import { resolveInstalled, detectDevice, tierName } from './scan.mjs';
 import { buildMeasurementReport } from './measurement-report.mjs';
 import { readMacFlag } from './mac-flag.mjs';
-import { simulate, fmtGB, gpuDevice, combineGpus, resolveGpuByName } from '../engine.js';
+import { GPU_QUANTS, simulate, fmtGB, gpuDevice, combineGpus, ollamaFile, resolveGpuByName } from '../engine.js';
 
 const BYTES_PER_GIB = 1073741824;
 
@@ -30,7 +30,7 @@ export const PARTIAL_VERIFICATION_NOTE =
 // 기여할 방법이 없으면 곤란하다 — 정작 판정이 애매해 실측이 가장 필요한 사람이 그런 기기를
 // 쓰는 경우가 많다. 기존 measure 경로가 이미 --gpu/--mac 을 받으므로 같은 표기를 허용한다.
 // 사용자가 스스로 밝힌 기기는 추측이 아니라 진술이고, 보고서에 그대로 기록된다.
-export function deviceFromFlags({ gpu, mac, count } = {}) {
+export function deviceFromFlags({ gpu, mac, count, env } = {}) {
   if (mac != null && mac !== '') return readMacFlag(String(mac));
   if (gpu != null && gpu !== '') {
     const resolved = resolveGpuByName(String(gpu));
@@ -43,7 +43,7 @@ export function deviceFromFlags({ gpu, mac, count } = {}) {
     if (card.unifiedMemory && ((Number.isInteger(n) && n > 1) || card.count > 1)) {
       throw new Error(`${card.name}: Ollama runs on one unit, so a GB10 cluster measurement cannot be recorded — measure a single unit`);
     }
-    return Number.isInteger(n) && n > 1 ? combineGpus(Array(n).fill(card)) : gpuDevice(card);
+    return Number.isInteger(n) && n > 1 ? combineGpus(Array(n).fill(card), env) : gpuDevice(card, env);
   }
   return null;
 }
@@ -77,7 +77,9 @@ export async function buildRuntimeMeasurements(deps = {}) {
       skipped.push({ id: entry.id, reason: 'hardware not detected, so the report would not identify the machine' });
       continue;
     }
-    const tier = tierOf(entry.quant);
+    const quant = tierName(entry.quant ?? '');
+    const own = quant && !entry.id.includes('/') ? ollamaFile(resolution.model, quant) : null; // Ollama가 올린 파일이면 그 파일의 크기로 예측한다
+    const tier = GPU_QUANTS.find((q) => q.tier === (own?.tier ?? quant));
     if (!tier) {
       skipped.push({ id: entry.id, reason: `loaded as ${entry.quant || 'an unknown quantization'}, which this engine has no size for` });
       continue;
@@ -89,7 +91,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
     }
     const measuredGiB = entry.residentBytes / BYTES_PER_GIB;
     let sim;
-    try { sim = simulate(resolution.model, device, ctx, { weightBpw: tier.bpw, kvBits: 16 }); } catch {
+    try { sim = simulate(own?.model ?? resolution.model, device, ctx, { weightBpw: tier.bpw, kvBits: 16 }); } catch {
       skipped.push({ id: entry.id, reason: 'engine could not produce a prediction for this configuration' });
       continue;
     }
@@ -97,7 +99,7 @@ export async function buildRuntimeMeasurements(deps = {}) {
       const report = buildMeasurementReport({
         model: resolution.model.name,
         hardware: device.type === 'gpu' ? device.gpu.name : `${device.chip ? `${device.chip} ` : ''}Mac ${device.memoryGB}GB unified`,
-        quant: tier.tier,
+        quant: own?.label ?? tier.tier,
         ctx,
         kvBits: 16,
         measured: Number(measuredGiB.toFixed(3)),

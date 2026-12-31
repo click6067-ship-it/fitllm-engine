@@ -25,6 +25,12 @@ test('a tight answer says how far the context can go, instead of a maximum below
   assert.match(cli('--top', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').stdout, /Qwen 3\.6 35B-A3B .*△ .*max ctx ~39K tokens at most/);
 });
 
+test('a file that does not fit is not followed by a bigger one that does not fit either', () => {
+  const out = cli('Qwen 3.8 27B', '--gpu', 'RTX 4060').stdout;
+  assert.match(out, /counted: the Q4_K_M file people download most, unsloth\//);
+  assert.doesNotMatch(out, /files differ/);
+});
+
 test('a tight answer names the smaller file of the same tier that leaves room', () => {
   const s = json('Qwen 3.6 35B-A3B', '--gpu', 'RTX 4090');
   const { repo, sizeGB, usedGB, fits } = s.publicFiles.smallest;
@@ -82,6 +88,141 @@ test('a mistyped option is an error, never an answer to another question', () =>
   assert.deepEqual(cli('Qwen 3.8 27B', '--gpu=RTX 4090', '--ctx=262144').stdout, spaced.stdout);
   assert.match(cli('--version').stdout, /^2\.\d+\.\d+\n$/);
   assert.equal(cli('-h').stdout, cli('--help').stdout);
+});
+
+test('an option without its value, or a value that looks like an option, never ends in exit 0', () => {
+  // --gpu=--version은 버전만 찍고 0으로 끝나서 CI를 통과시켰고, 값이 빠진 --ctx는 말없이 8K의 답이 됐다
+  const card = ['Qwen 3.8 27B', '--gpu', 'RTX 4090'];
+  for (const [args, text] of [
+    [['DeepSeek-V4-Pro', '--gpu=--version'], /unknown GPU: "--version"/],
+    [['DeepSeek-V4-Pro', '--gpu=--help'], /unknown GPU: "--help"/],
+    [['DeepSeek-V4-Pro', '--gpu', '--version'], /--gpu needs a value/],
+    [['--version', '--gpu', 'RTX 4090', '--json'], /--version stands alone/],
+    [['--help', '--gpu', 'RTX 4090', '--json'], /--help stands alone/],
+    [[...card, '--ctx'], /--ctx needs a value/],
+    [[...card, '--quant='], /--quant needs a value/],
+    [[...card, '-cxt', '262144'], /unknown option -cxt/],
+    [[...card, '-c', '262144'], /unknown option -c\b/],
+  ]) {
+    const r = cli(...args);
+    assert.deepEqual([r.status, r.stdout], [2, ''], args.join(' '));
+    assert.match(r.stderr, text, args.join(' '));
+  }
+  for (const args of [['--help'], ['scan', '--help'], ['measure', '-h']]) assert.equal(cli(...args).stdout, cli('-h').stdout, args.join(' '));
+});
+
+test('no part of the question is dropped silently', () => {
+  for (const [args, text] of [
+    [['Qwen 3.8 27B', '--gpu', 'RTX 4090', '--gpu', 'RTX 5090'], /--gpu is given twice/],
+    [['Qwen 3.8 27B', '--gpu', 'RTX 4090', '--mac', '64'], /--gpu and --mac name different hardware/],
+    [['Qwen 3.8 27B', '--mac', '64', '--count', '2'], /--count is the number of --gpu cards/],
+    [['--top', 'Qwen 3.8 27B', '--gpu', 'RTX 4090'], /leave "Qwen 3\.8 27B" out/],
+    [['--top=0', '--gpu', 'RTX 4090'], /--top takes a number/],
+    [['Qwen 3.8 27B', '--json=yes', '--gpu', 'RTX 4090'], /--json takes no value/],
+    [['scan', 'Qwen 3.8 27B'], /leave "Qwen 3\.8 27B" out/],
+    [['scan', '--quant', 'Q8_0'], /--quant is not used here/],
+    [['Llama-3.1-8B-Instruct', 'FP8', '--gpu', 'RTX 4090'], /unknown model: "Llama-3\.1-8B-Instruct FP8"/],
+    [['--gpu', 'RTX 4090', '--', '--version'], /unknown model: "--version"/],
+  ]) {
+    const r = cli(...args);
+    assert.deepEqual([r.status, r.stdout], [2, ''], args.join(' '));
+    assert.match(r.stderr, text, args.join(' '));
+  }
+  // 따옴표를 빼먹은 이름과 명령은 한 덩어리로 읽는다
+  const quoted = cli('Qwen 3.8 27B', '--gpu', 'RTX 4090').stdout;
+  assert.equal(cli('Qwen', '3.8', '27B', '--gpu', 'RTX', '--json').status, 2); // 카드 이름은 따옴표가 있어야 한다
+  assert.equal(cli('Qwen', '3.8', '27B', '--gpu', 'RTX 4090').stdout, quoted);
+  assert.equal(cli('ollama', 'run', 'gpt-oss:20b', '--gpu', 'RTX 4090').stdout, cli('ollama run gpt-oss:20b', '--gpu', 'RTX 4090').stdout);
+  assert.equal(cli('--gpu', 'RTX 4090', '--', 'Qwen 3.8 27B').stdout, quoted);
+});
+
+test('scan counts the hardware it is given', () => {
+  const scan = (...args) => JSON.parse(cli('scan', '--json', ...args).stdout).device;
+  assert.equal(scan('--gpu', 'RX 7900 XTX', '--env', 'linux-headless').memoryGB, 24);
+  assert.equal(scan('--mac', '64').memoryGB, 64);
+});
+
+test('--env counts what the operating system of the PC keeps for itself', () => {
+  const windows = json('Qwen 3.8 27B', '--gpu', 'RTX 4090');
+  assert.equal(windows.env, 'windows-display');
+  for (const [env, reserve] of [['windows-display', 2], ['linux-display', 1.2], ['linux-headless', 0.6]]) {
+    const s = json('Qwen 3.8 27B', '--gpu', 'RTX 4090', '--env', env);
+    assert.deepEqual([s.env, s.breakdown.reserveGB], [env, reserve]);
+    assert.ok(Math.abs(windows.usedGB - s.usedGB - (2 - reserve)) < 0.011, env);
+  }
+  assert.match(cli('Qwen 3.8 27B', '--gpu', 'RTX 4090', '--env', 'linux-headless').stdout, /receipt: https:\/\/fitllm\.run\/r\/qwen-3-8-27b-q4_k_m-linux-headless-on-rtx-4090\n/);
+  assert.match(cli('Qwen 3.8 27B', '--gpu', 'RTX 4090').stdout, /\/r\/qwen-3-8-27b-q4_k_m-on-rtx-4090\n/);
+  // 들어가는 문맥도 그 환경으로 센다
+  assert.ok(json('Qwen 3.8 27B', '--gpu', 'RTX 4090', '--env', 'linux-headless').maxContext > windows.maxContext);
+  const bad = cli('Qwen 3.8 27B', '--gpu', 'RTX 4090', '--env', 'ubuntu');
+  assert.deepEqual([bad.status, bad.stdout], [2, '']);
+  assert.match(bad.stderr, /--env must be windows-display, linux-display or linux-headless/);
+  for (const args of [['--mac', '64'], ['--gpu', 'DGX Spark 128GB']]) {
+    const r = cli('Qwen 3.8 27B', ...args, '--env', 'linux-headless');
+    assert.equal(r.status, 2, args[1]);
+    assert.match(r.stderr, /--env is for graphics cards with their own memory/);
+  }
+});
+
+test('an Ollama command is answered for the file Ollama downloads', () => {
+  // ollama run glm-4.7-flash는 17.7 GB 파일을 받는데, 가장 많이 받는 unsloth 파일(17.1 GB)로 "빠듯, 들어간다"고 답했다
+  const args = ['--gpu', 'RTX 4090', '--ctx', '90112'];
+  for (const input of ['ollama run glm-4.7-flash:latest', 'ollama run glm-4.7-flash', 'ollama pull glm-4.7-flash', 'glm-4.7-flash:latest', 'https://ollama.com/library/glm-4.7-flash']) {
+    const s = json(input, ...args);
+    assert.deepEqual([s.verdict, s.exit, s.quant], ['no', 1, 'Q4_K_M'], input);
+    assert.deepEqual([s.publicFiles.counted, s.publicFiles.largest], [{ repo: 'ollama.com/library/glm-4.7-flash:latest', sizeGB: 17.71 }, undefined], input);
+  }
+  assert.equal(json('GLM-4.7-Flash', ...args).verdict, 'tight');
+  // 이름이 같은 더 작은 파일이면 들어간다는 것을 먼저 알려 준다
+  assert.match(cli('ollama run glm-4.7-flash', ...args).stdout, /→ The Q4_K_M file from unsloth\/GLM-4\.7-Flash-GGUF takes less memory and fits/);
+  const text = cli('ollama run glm-4.7-flash', '--gpu', 'RTX 4090').stdout;
+  assert.match(text, /counted: the file Ollama downloads, ollama\.com\/library\/glm-4\.7-flash:latest \(17\.7 GB\)/);
+  assert.match(text, /receipt: n\/a — fitllm\.run receipts count the file people download most, not Ollama's/);
+  // 꼬리표에 단계가 없으면 Ollama가 정한 단계다: llama3.2:1b는 Q8_0
+  const small = json('ollama run llama3.2:1b', '--gpu', 'RTX 4090');
+  assert.deepEqual([small.quant, small.publicFiles.counted.repo], ['Q8_0', 'ollama.com/library/llama3.2:1b']);
+  // 단계를 정하면 그 단계다. Ollama 파일의 크기를 모르는 단계면 그렇게 말한다
+  const q8 = cli('ollama run qwen3.8:27b-q8_0', '--gpu', 'RTX 5090').stdout;
+  assert.match(q8, /counted: the Q8_0 file people download most, .*; we do not know the size of Ollama's own/);
+  // 우리 단계에 없는 형식은 그 이름 그대로 적는다
+  for (const [input, format, repo] of [['ollama run gpt-oss:20b', 'MXFP4', 'gpt-oss:20b'], ['ollama run flint', 'NVFP4', 'flint:latest'], ['ollama run inkling-2-mini', 'IQ4_NL', 'inkling-2-mini:latest']]) {
+    const own = json(input, '--gpu', 'RTX 4090');
+    assert.deepEqual([own.quant, own.publicFiles.counted.repo], [format, `ollama.com/library/${repo}`]);
+  }
+  // 맥의 Ollama도 GGUF를 연다 — 8비트 MLX의 답을 주지 않는다. 함께 받는 이미지 인코더는 세지 않았다고 말한다
+  const mac = json('ollama run gemma4:31b', '--mac', '64');
+  assert.deepEqual([mac.quant, mac.publicFiles.counted.repo], ['Q4_K_M', 'ollama.com/library/gemma4:31b']);
+  assert.match(cli('ollama run gemma4:31b', '--mac', '64').stdout, /not counted: its image encoder, 1\.1 GB more/);
+  // hf.co 주소는 Hugging Face의 파일이고, 다른 사람이 Ollama에 올린 모델은 우리가 모르는 파일이다
+  const other = cli('ollama run someone/qwen3.8:27b', '--gpu', 'RTX 4090');
+  assert.deepEqual([other.status, other.stdout], [2, '']);
+});
+
+test('a vLLM command is answered for the released weights, all of them on the card', () => {
+  // 7.4 GB, "들어간다"고 답했다: GGUF 파일에서 llama.cpp가 카드 밖에 두는 표를 뺐다. vLLM은 16비트 가중치를 통째로 올린다
+  const s = json('vllm serve google/gemma-4-E2B-it --max-model-len 65536', '--gpu', 'RTX 4060');
+  assert.deepEqual([s.verdict, s.exit, s.quant, s.breakdown.paramGB], ['no', 1, 'FP16', +(10246621918 / GIB).toFixed(2)]); // 공식 저장소의 model.safetensors
+  assert.equal(s.publicFiles, undefined);
+  const text = cli('vllm serve Qwen/Qwen3.8-27B', '--gpu', 'RTX PRO 6000 Blackwell').stdout;
+  assert.match(text, /counted: the released weights \(51\.7 GB\), because that is what this command loads, all of them on the card; for a GGUF file add --quant Q4_K_M/);
+  assert.match(text, /receipt: n\/a — fitllm\.run receipts count GGUF files, not the released weights/);
+  assert.doesNotMatch(text, /system RAM however many layers/);
+  // 전문가 층을 RAM에 두는 배치는 llama.cpp의 것이다
+  assert.equal(json('vllm serve openai/gpt-oss-120b', '--gpu', 'RTX 4090', '--system-ram', '128').offload, undefined);
+  // 4비트로 출시된 모델은 그 크기다: gpt-oss-120b 65,248,893,184 B
+  const fp4 = json('vllm serve openai/gpt-oss-120b', '--gpu', 'RTX 4090');
+  assert.deepEqual([fp4.quant, fp4.breakdown.paramGB], ['FP4', +(65248893184 / GIB).toFixed(2)]);
+  // 맥의 mlx-lm에 원본 저장소를 주면 16비트 그대로 올린다
+  assert.equal(json('mlx_lm.generate --model Qwen/Qwen3.8-27B', '--mac', '64').quant, '16-bit');
+  // GGUF 단계를 정하면 종래대로 그 파일이다
+  assert.equal(json('vllm serve Qwen/Qwen3.8-27B', '--gpu', 'RTX 4090', '--quant', 'Q4_K_M').publicFiles.counted.repo, 'unsloth/Qwen3.8-27B-GGUF');
+});
+
+test('--top names the file of every row in its JSON', () => {
+  const top = json('--top', '5', '--gpu', 'RTX 4090');
+  assert.equal(top.fits.length, 5);
+  for (const f of top.fits) assert.ok(f.publicFiles?.counted.sizeGB > 0 || /DeepSeek/.test(f.model), f.model);
+  assert.equal(json('--top', '5', '--mac', '64').fits[0].publicFiles, undefined); // MLX
 });
 
 test('an answer without a receipt says why: which part of it the site cannot open yet', () => {

@@ -30,6 +30,10 @@ inputs:
     description: Copies of the selected GPU.
     required: false
     default: '1'
+  env:
+    description: What the system keeps on the graphics card, windows-display (2.0 GB, the default), linux-display (1.2) or linux-headless (0.6).
+    required: false
+    default: ''
 
 outputs:
   result:
@@ -52,6 +56,7 @@ runs:
         INPUT_CTX: ${{ inputs.ctx }}
         INPUT_KV: ${{ inputs.kv }}
         INPUT_COUNT: ${{ inputs.count }}
+        INPUT_ENV: ${{ inputs.env }}
       run: bash "$GITHUB_ACTION_PATH/scripts/action-entry.sh"
 
 branding:

@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  GPUS, GPU_QUANTS, LOCAL_MODELS, appleDevice, calcMaxContext, calcParamMemory, gpuDevice, parseHfConfig, simulate, simulateOffload, simulateStack, suggestFixGpu,
+  GPUS, GPU_QUANTS, LOCAL_MODELS, appleDevice, calcMaxContext, calcParamMemory, gpuDevice, modelFromHfRepo, ollamaFile, parseHfConfig, releasedWeights, simulate, simulateOffload, simulateStack, suggestFix, suggestFixGpu,
 } from '../engine.js';
-import { publicGguf, ramSplits } from '../scripts/public-gguf.mjs';
+import { ollamaFiles, publicGguf, ramSplits } from '../scripts/public-gguf.mjs';
 
 const GiB = 1024 ** 3;
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -39,10 +39,12 @@ test('정답지: 공개 GGUF가 있는 모든 행을 덮고, 저장소마다 리
   }
 });
 
-test('engine.js의 두 표는 정답지에서 만든 그대로다(node scripts/public-gguf.mjs)', () => {
+test('engine.js의 세 표는 정답지에서 만든 그대로다(node scripts/public-gguf.mjs)', () => {
   const stored = (field) => Object.fromEntries(LOCAL_MODELS.filter((m) => m[field]).map((m) => [m.name, m[field]]));
+  const layers = read('./fixtures/gguf-expert-layers-2026-12-31.json');
   assert.deepEqual(stored('ggufFiles'), publicGguf(FIX));
-  assert.deepEqual(stored('ggufRamSplit'), ramSplits(read('./fixtures/gguf-expert-layers-2026-12-31.json'), publicGguf(FIX)));
+  assert.deepEqual(stored('ggufRamSplit'), ramSplits(layers, publicGguf(FIX)));
+  assert.deepEqual(stored('ollama'), ollamaFiles(FIX, layers));
 });
 
 test('이름으로 물으면 가장 많이 받는 파일의 바이트로 센다 — 카드 한 장에서는 그 파일에서 카드에 올라가는 몫으로', () => {
@@ -65,6 +67,102 @@ test('3% 넘게 큰 파일은 하나도 빠뜨리지 않고 적는다 — 파일
       assert.ok(f.size <= Math.max(counted[1], largest[1]) * 1.03, `${name} ${tier} ${f.repo}`);
       assert.ok(f.onCard <= Math.max(onCard(counted), onCard(largest)) * 1.03, `${name} ${tier} ${f.repo} on the card`);
     }
+  }
+});
+
+test('1% 넘게 작은 파일도 하나는 적는다 — 여유가 몇백 MB일 때 단계를 낮추는 대신 그 파일을 권한다', () => {
+  // 3%일 때는 RTX 4090과 Qwen 3.6 27B Q5_K_M 64K에서 23.86/24로 들어가는 mradermacher 파일을 두고 Q4로 낮추라고 했다
+  const ratio = (f, counted) => Math.min(f.size / counted.size, f.onCard / counted.onCard);
+  for (const x of files) {
+    const counted = usualOf(x);
+    if (!counted) continue;
+    const best = x.list.reduce((a, b) => (ratio(b, counted) < ratio(a, counted) ? b : a));
+    const { smallest } = byName(x.name).ggufFiles[x.tier];
+    assert.equal(smallest?.[0], ratio(best, counted) < 0.99 ? best.repo : undefined, `${x.name} ${x.tier}`);
+  }
+  const fix = suggestFixGpu(byName('Qwen 3.6 27B'), card('RTX 4090'), 65536, q('Q5_K_M'), (ko, en) => en);
+  assert.deepEqual([fix.kind, fix.repo, fix.tier], ['file', 'mradermacher/Qwen3.6-27B-i1-GGUF', 'Q5_K_M']);
+});
+
+test('맥에서 GGUF로 물어도 같은 단계의 더 작은 파일부터 권한다 — 맥은 파일을 통째로 올린다', () => {
+  const fix = suggestFix(byName('Qwen4-35B-A3B'), 64, 8192, q('Q8_0'), (ko, en) => en);
+  assert.deepEqual([fix.kind, fix.repo, fix.tier], ['file', 'ggml-org/Qwen4-35B-A3B-GGUF', 'Q8_0']);
+  let seen = 0;
+  for (const { m, tier, smallest } of spreads.filter((x) => x.smallest)) {
+    for (const ram of [16, 24, 32, 48, 64, 128]) {
+      const s = simulate(m, ram, 8192, q(tier));
+      if (s.verdict !== 'no' || !s.publicFiles.smallest.fits) continue;
+      assert.deepEqual([suggestFix(m, ram, 8192, q(tier)).kind, suggestFix(m, ram, 8192, q(tier)).repo], ['file', smallest[0]], `${m.name} ${tier} ${ram}`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 0);
+});
+
+test('Ollama로 물으면 Ollama의 파일이다 — 크기를 읽은 24개는 형식도 바이트도 그대로 답한다', () => {
+  assert.equal(Object.keys(FIX.ollama).length, 24);
+  for (const m of LOCAL_MODELS) assert.equal(ollamaFile(m) !== null, m.name in FIX.ollama, m.name);
+  for (const [name, [tag, format, size, table, lookup, encoder]] of Object.entries(FIX.ollama)) {
+    const { model, tier, label, encoderGB } = ollamaFile(byName(name));
+    // Ollama는 Laguna S 2.1을 Q8_0이라고 적지만 96.0 GB는 118B의 8비트(125 GB)일 수 없다 — 머리글도 poolside의 Q4_K_M과 같다(앞 39층 4비트 · 끝 8층 16비트)
+    assert.equal(label, name === 'Laguna S 2.1' ? 'Q4_K_M' : format, name);
+    const s = simulate(model, card('RTX 4090'), 8192, q(tier));
+    assert.deepEqual([s.publicFiles.counted, s.publicFiles.largest, encoderGB], [{ repo: `ollama.com/library/${tag}`, sizeGB: size / GiB }, undefined, encoder / GiB], name);
+    assert.deepEqual([card('RTX 4090'), SPARK].map((device) => Math.round(bytes(model, tier, device))), [size - table - lookup, size], name);
+    assert.equal(ollamaFile(byName(name), format)?.label, name === 'Laguna S 2.1' ? undefined : format, name); // 그 형식을 말해도 같은 파일
+    if (!byName(name).nativeFp4Params) assert.equal(ollamaFile(byName(name), tier === 'Q8_0' ? 'Q4_K_M' : 'Q8_0'), null, name); // 다른 단계의 크기는 읽지 않았다
+  }
+  assert.equal(ollamaFile(byName('gpt-oss-20b'), 'Q8_0').label, 'MXFP4'); // 4비트로 출시된 모델은 어느 단계로 불러도 그 파일이다
+  // 더 작은 공개 파일이면 들어갈 때는 그것을 권한다
+  const glm = ollamaFile(byName('GLM-4.7-Flash'), null);
+  const fix = suggestFixGpu(glm.model, card('RTX 4090'), 90112, q('Q4_K_M'), (ko, en) => en);
+  assert.deepEqual([fix.kind, fix.repo], ['file', 'unsloth/GLM-4.7-Flash-GGUF']);
+});
+
+test('붙여넣은 파일의 머리글을 못 읽었을 때: 어느 공개 파일이든 카드에 올라가는 몫을 실제보다 작게 세지 않는다', () => {
+  // ggml-org의 Qwen4-35B-A3B Q8_0은 낱말 표를 4비트로 둔다(10.7 GiB). 다른 배포자의 8비트 표(20.3 GiB)를 빼서 37.2 GB를 27.7이라고 했다
+  let tables = 0;
+  for (const [name, tiers] of Object.entries(FIX.files)) {
+    for (const [tier, list] of Object.entries(tiers)) {
+      for (const [repo, size, table, lookup] of list) {
+        const pasted = { ...byName(name), builds: { kind: 'gguf', files: { [tier]: { bytes: size } } } };
+        assert.ok(Math.round(bytes(pasted, tier, card('RTX 4090'))) >= size - table - lookup, `${name} ${tier} ${repo}`);
+        if (lookup) tables++;
+      }
+    }
+  }
+  assert.ok(tables > 60, `${tables}`);
+});
+
+test('목록에 있는 파일을 붙여넣으면 머리글을 못 읽어도 이름으로 물은 답과 같다 — 표도, 층마다의 크기도', () => {
+  let seen = 0;
+  for (const { m, tier, ...listed } of spreads) {
+    for (const [kind, file] of Object.entries(listed)) {
+      if (kind === 'ollama' || !file) continue;
+      const model = modelFromHfRepo({ id: file[0], builds: { kind: 'gguf', baseId: m.aliases[0], files: { [tier]: { bytes: file[1], names: [] } } } });
+      const alone = { ...m, ggufFiles: { [tier]: { counted: file } }, ggufRamSplit: { [tier]: { counted: m.ggufRamSplit?.[tier]?.[kind] } } };
+      for (const gpu of ['RTX 3080 10GB', 'RTX 4090']) {
+        assert.equal(simulate(model, card(gpu), 32768, q(tier)).used, simulate(alone, card(gpu), 32768, q(tier)).used, `${m.name} ${tier} ${file[0]}`);
+        if (!m.experts || !m.ggufRamSplit?.[tier]?.[kind]) continue;
+        const [a, b] = [model, alone].map((x) => simulateOffload(x, card(gpu), 32768, q(tier), { systemRamGB: 128 }));
+        assert.deepEqual([a?.verdict, a?.layers, a?.cardUsedGB, a?.ramNeededGB, a?.upperBound], [b?.verdict, b?.layers, b?.cardUsedGB, b?.ramNeededGB, undefined], `${m.name} ${tier} ${file[0]} ${gpu}`);
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen > 100, `${seen}`);
+});
+
+test('공식 저장소의 config로 읽어도 카드 + RAM 답은 목록의 행과 같다', () => {
+  const m = byName('GLM-4.7-Flash');
+  const { parameters } = m.ggufFileSource;
+  const { revision, ...experts } = read('./fixtures/moe-configs-2026-12-31.json').configs[m.aliases[0]];
+  const total = Object.values(parameters).reduce((a, b) => a + b, 0);
+  const [{ bytes: size }] = Object.values(releasedWeights(m).builds.files);
+  const parsed = parseHfConfig(m.aliases[0], { ...m.ggufFileSource.config, kv_lora_rank: m.mlaKvLoraRank, qk_rope_head_dim: m.mlaRopeDim, ...experts }, size, { revision, safetensorsParameters: parameters, safetensorsTotal: total });
+  for (const systemRamGB of [16, 24, 32]) {
+    const [a, b] = [parsed, m].map((x) => simulateOffload(x, card('RTX 4060'), 8192, q('Q4_K_M'), { systemRamGB }));
+    assert.deepEqual([a.verdict, a.layers, a.ramNeededGB, a.upperBound], [b.verdict, b.layers, b.ramNeededGB, undefined], `${systemRamGB} GB`);
   }
 });
 

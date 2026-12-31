@@ -123,7 +123,7 @@ test('GGUF 저장소 모델: 구조는 목록의 원본 모델, 무게는 고른
   for (const [id, tier, catalog, bytes, table] of [
     ['unsloth/Qwen3.8-27B-GGUF', 'Q4_K_M', 'Qwen 3.8 27B', 16_564_259_744, 715_161_600],
     ['unsloth/Qwen3.8-27B-GGUF', 'UD-Q4_K_XL', 'Qwen 3.8 27B', 17_659_407_264, 248_320 * 5120 * 4.25 / 8],
-    ['unsloth/gpt-oss-20b-GGUF', 'Q4_K_M', 'gpt-oss-20b', 11_624_759_488, 201_088 * 2880 * 4.25 / 8],
+    ['unsloth/gpt-oss-20b-GGUF', 'Q4_K_M', 'gpt-oss-20b', 11_624_759_488, 398_154_240],
     ['bartowski/google_gemma-4-31B-it-GGUF', 'Q4_K_M', 'Gemma 4 31b', 19_598_489_952, 0],
     ['bartowski/Meta-Llama-3.1-8B-Instruct-GGUF', 'Q4_K_M', 'Llama-3.1-8B-Instruct', 4_920_739_232, 295_501_824],
     ['ggml-org/gpt-oss-120b-GGUF', undefined, 'gpt-oss-120b', 63_387_346_208, 615_329_280],

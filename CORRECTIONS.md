@@ -30,16 +30,16 @@ We listed this error as "known, not fixed yet" on 2026-12-30.
 
 ### Graphics cards: we counted a different file than the one most people download
 
-**What was wrong.** Files with the same tier name differ between publishers, and for each model and tier we counted the largest one. Most people use a smaller one. We also counted the token table (0.1 to 1.1 GiB) on the card, although llama.cpp always keeps it in system RAM. And our list of files had holes: names that start with `UD-`, which is how Unsloth names most of its mixture-of-experts files, Ollama's own files, and publishers we had not looked at.
+**What was wrong.** Files with the same tier name differ between publishers, and for each model and tier we counted the largest one. Most people use a smaller one. We also counted the token table (0.1 to 1.1 GiB at Q4_K_M) on the card, although llama.cpp always keeps it in system RAM. And our list of files had holes: names that start with `UD-`, which is how Unsloth names most of its mixture-of-experts files, Ollama's own files, and publishers we had not looked at.
 
 **What it did.**
 
 - *Too high:* on an RTX 4090 our figures were 1.3 to 3.4 GiB above twelve published readings, and 4 of 220 public runs that had finished were answered "won't fit" (Qwen 3.8 27B at Q6_K on 24 GB cards).
-- *Too low:* eleven sizes of five models were 0.9 to 9.5% below the file people download most. The largest gaps were Gemma 4 26B A4B at Q5_K_M (18.0 GiB, the file is 19.7) and Hy3 (170.3 GiB at Q4_K_M, the file is 182.9). For gpt-oss-20b from Ollama we were 0.9 GiB too low.
+- *Too low:* for 14 sizes of six models the file people download most is 1 to 9.5% larger than what we counted. The largest gaps were Gemma 4 26B A4B at Q5_K_M (18.0 GiB, the file is 19.7) and Hy3 (170.3 GiB at Q4_K_M, the file is 182.9). For gpt-oss-20b from Ollama we were 0.9 GiB too low on a graphics card.
 
 **The fix.** A model name now stands for the public file with the most downloads, and every answer names it. If a larger file of the same name would not fit, the answer is "tight" instead of "fits" and names that one too. For gpt-oss the released 4-bit file counts; Ollama's is larger and is named when it matters. The token table is no longer counted on a single card. Compared with 2.25.0 over 190,650 combinations of card, model, file type, cache type and context, 2,303 answers became looser, 1,253 of them from "won't fit", and 121 stricter. At the default 8K context with a 16-bit cache it is 88 and 6.
 
-**How it was checked.** The same twelve readings: we are now 0.15 to 0.57 GiB above them and below none. The same 220 runs: none is answered "won't fit". The sizes come from 730 public files of 48 models, [stored here](test/fixtures/gguf-public-files-2026-12-31.json) with their download counts; the token tables were read from the file headers and compared with what llama.cpp itself puts on the card. [The table is in the README](README.md#one-graphics-card-rtx-4090-calculated-vs-measured).
+**How it was checked.** The same twelve readings: we are now 0.15 to 0.57 GiB above them, 0.9 at most when we count the exact file that was measured, and below none. The same 220 runs: none is answered "won't fit". The sizes come from 716 public files of 48 models, [stored here](test/fixtures/gguf-public-files-2026-12-31.json) with their download counts; the token tables were read from the file headers and compared with what llama.cpp itself puts on the card. [The table is in the README](README.md#one-graphics-card-rtx-4090-calculated-vs-measured).
 
 ### GLM-5.2 and GLM-5.3 need more memory at a long context than we said
 
@@ -67,11 +67,13 @@ An MLX repository was counted from its parameter count (12.8 GiB for one that is
 
 ### `scan` counted a model of unknown precision as Q4_K_M
 
-When Ollama or LM Studio did not name the precision, `scan` assumed Q4_K_M, even for a 33 GB file of a model whose Q4_K_M is 20 GB. It now takes the precision whose size matches the installed file, and gives no answer when none does.
+When Ollama or LM Studio did not name the precision, `scan` assumed Q4_K_M, even for a 33 GB file of a model whose Q4_K_M is 20 GB. It now counts every file at the size it has on disk, takes the precision that matches that size when the runtime names none, and gives no answer when the size cannot be that model.
 
 ### A mistyped option was ignored
 
-`--ctx=262144` (with an equals sign) and `--cxt 262144` were dropped without a word, and the answer was for 8K tokens: "fits", exit code 0. `--name=value` works now, and an option the tool does not know ends with exit 2.
+`--ctx=262144` (with an equals sign), `--cxt 262144` and a `--ctx` without a number were dropped without a word, and the answer was for 8K tokens: "fits", exit code 0. `--name=value` works now. An unknown option, a missing value and an option given twice end with exit 2.
+
+In the GitHub Action, a model name such as `--help`, `--list` or `scan` ended with exit code 0, so the check passed without an answer. The Action now passes the name after `--`, and nothing behind that is read as an option.
 
 ### A crash looked like "won't fit"
 

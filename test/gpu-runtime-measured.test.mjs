@@ -40,6 +40,15 @@ test('총량: 카드에서 잰 VRAM보다 작게 계산하지 않고, 돈 구성
   }
 });
 
+test('다른 사람이 잰 값 하나: Qwen4-35B-A3B Q4_K_M 32K는 RTX 4090에서 21.1 GiB — 그 파일로 세면 그보다 작지 않고 0.5 GiB 안이다', () => {
+  // https://computingforgeeks.com/run-qwen4-35b-a3b-locally/ (2026-12 · 빌린 Ubuntu 24.04 · llama.cpp b13815 · ggml-org의 파일). 카드 전체인지 최댓값인지 적혀 있지 않아 원장에는 넣지 않는다
+  const m = byName('Qwen4-35B-A3B');
+  const { smallest } = m.ggufFiles.Q4_K_M;
+  assert.equal(smallest[0], 'ggml-org/Qwen4-35B-A3B-GGUF');
+  const { used } = simulate({ ...m, ggufFiles: { Q4_K_M: { counted: smallest } } }, card('RTX 4090'), 32768, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 });
+  assert.ok(used >= 21.1 && used <= 21.6, used.toFixed(2));
+});
+
 test('메모리 부족: Gemma 4 31B Q4_K_M · 64K · 16비트 캐시는 RTX 4090에서 계속 "안 맞음"', () => {
   // cudaMalloc이 1,200 MiB KV 버퍼를 못 잡고 실패했다. 같은 64K를 8비트 캐시로는 돌렸다(위 원장 행).
   const s = simulate(byName('Gemma 4 31b'), card('RTX 4090'), 65536, { weightBpw: bpwOf('Q4_K_M'), kvBits: 16 });
