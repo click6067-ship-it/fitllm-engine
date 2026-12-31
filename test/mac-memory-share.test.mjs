@@ -109,5 +109,6 @@ test('the command line shows it: an answer for an 8 GB Mac, and the setting wher
   assert.match(small.out, /reserve 3\.7 = /);
   assert.equal(small.code, 0);
   assert.equal(cli('Llama-3.1-8B-Instruct', '--mac', '8', '--quant', '4').code, 1);
+  assert.match(cli('gpt-oss-20b', '--mac', '16', '--quant', '4').out, /→ An 18GB\+ Mac would fit\./);
   assert.match(cli('gpt-oss-20b', '--mac', '18', '--quant', '4').out, /premise \[macos-graphics-memory-limit\]: .*sudo sysctl iogpu\.wired_limit_mb=N/);
 });

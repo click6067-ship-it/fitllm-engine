@@ -3300,7 +3300,7 @@ export function suggestFix(model, ram, ctx, bits, L) {
   // 3) 더 큰 RAM이 필요
   const allRam = [...new Set(Object.values(MACBOOK_RAM_GROUPS).flat())].sort((a, b) => a - b);
   const bigger = allRam.find((r) => r > device.memoryGB && simulate(model, appleDevice(r, device), ctx, bits).verdict !== 'no');
-  if (bigger) return { kind: 'ram', ram: bigger, text: t(`${bigger}GB 이상 맥이면 들어가요.`, `A ${bigger}GB+ Mac would fit.`) };
+  if (bigger) return { kind: 'ram', ram: bigger, text: t(`${bigger}GB 이상 맥이면 들어가요.`, `${bigger === 18 ? 'An' : 'A'} ${bigger}GB+ Mac would fit.`) };
   return { kind: 'none', text: t('더 작은 모델이나 더 강한 양자화가 필요해요.', 'You need a smaller model or stronger quantization.') };
 }
 
