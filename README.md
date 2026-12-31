@@ -159,7 +159,7 @@ This is the open calculation core of FitLLM. **The math is open so you can audit
 
 Ask an LLM "does Qwen 3.6 fit my GPU?" and it pattern-matches to an architecture from its training cutoff — and usually says *no*. Catalog-based calculators lag new releases. The CLI, API, and MCP use a curated catalog pinned to official configs. The web calculator can additionally inspect a pasted Hugging Face ID's **official `config.json` live**, so supported architectures work on **day-one releases** — including the hybrid / sliding-window / MoE structures that naive formulas get wrong.
 
-Covers **Apple Silicon unified memory (M1–M6, Pro/Max/Ultra — up to the 512GB Mac Studio)**, **NVIDIA GPUs (RTX 20/30/40/50, workstation RTX 6000 Ada / RTX PRO Blackwell 2000–6000, datacenter A100/H100/H200/B200)**, **NVIDIA GB10 unified-memory systems (DGX Spark 128GB and the same-spec ASUS / Dell / HP / Lenovo / MSI / Acer / GIGABYTE boxes — a partner name resolves only as the full name with its capacity, e.g. `ASUS Ascent GX10 128GB`; linked 2× / 4× clusters via `--count`)**, **AMD Radeon (RX 7000/9000, PRO W7900)** and **multi-GPU presets (2×3090, 2×4090, 4×3090)** — with GGUF Q-tier weight quantization kept separate from KV-cache quantization. Hardware entries carry their source URLs per-value in `engine.js`; new entries require **≥2 independent sources** ([CONTRIBUTING](CONTRIBUTING.md)).
+Covers **Apple Silicon unified memory (M1–M6, Pro/Max/Ultra — up to the 512GB Mac Studio)**, **146 graphics cards** — NVIDIA GeForce for desktops and laptops (GTX 10/16, RTX 20/30/40/50 — a laptop card is its own entry because it often has less memory than the desktop card of the same number), workstation (RTX A2000–A6000, RTX Ada 2000–6000, RTX PRO Blackwell 2000–6000) and data-center cards (P40, P100, V100, T4, L4, L40S, A10, A100, H100, H200, B200), **AMD Radeon (RX 580, RX 5700 XT, RX 6000/7000/9000, PRO W6800/W7800/W7900, AI PRO R9700)**, **Intel Arc (A750, A770, B570, B580, Pro B50/B60/B70)**, **NVIDIA GB10 unified-memory systems (DGX Spark 128GB and the same-spec ASUS / Dell / HP / Lenovo / MSI / Acer / GIGABYTE boxes — a partner name resolves only as the full name with its capacity, e.g. `ASUS Ascent GX10 128GB`; linked 2× / 4× clusters via `--count`)**, and **multi-GPU presets (2×3090, 2×4090, 4×3090)** — with GGUF Q-tier weight quantization kept separate from KV-cache quantization. Hardware entries carry their source URLs per-value in `engine.js`; new entries require **≥2 independent sources** ([CONTRIBUTING](CONTRIBUTING.md)).
 
 ---
 
@@ -340,7 +340,7 @@ All figures are estimates — real usage varies with the runtime (MLX/Ollama/lla
 
 ## The Fit Census — every model × every device, one truth table
 
-[`census/`](census/README.md) holds **18,676 verdicts** (46 models incl. draft tier × 104 GPUs/Macs × quant tiers) computed by this engine — as CSV/JSON you can import, chart or cite, plus a starter matrix ("biggest model that fits comfortably per device"). Regenerate it yourself: `npm run census`. Real-world measurements land next to predictions via [`fixtures/`](fixtures/README.md) PRs — **predicted vs. measured, in public.**
+[`census/`](census/README.md) holds **19,366 verdicts** (46 models incl. draft tier × 107 GPUs/Macs × quant tiers) computed by this engine — as CSV/JSON you can import, chart or cite. Cards with the same memory share rows; [`census/devices.csv`](census/devices.csv) says which rows to read for each of the 146 graphics cards. It comes with a starter matrix ("biggest model that fits comfortably per device"). Regenerate it yourself: `npm run census`. Real-world measurements land next to predictions via [`fixtures/`](fixtures/README.md) PRs — **predicted vs. measured, in public.**
 
 ## Embed a fit badge
 
@@ -378,7 +378,7 @@ curl 'https://fitllm.run/api/check?model=gemma%204%2031b&gpu=4090'
 # multi-GPU rigs: gpu=5090%2B3090 · Mac: ram=64 · usage: curl https://fitllm.run/api/check
 ```
 
-Open data: the full **Fit Census** (18,676 verdicts, **CC0**) at [fitllm.run/data](https://fitllm.run/data) and on [Hugging Face Datasets](https://huggingface.co/datasets/click6067/fitllm-fit-census). Try the engine in-browser: [HF Space demo](https://huggingface.co/spaces/click6067/fitllm).
+Open data: the full **Fit Census** (19,366 verdicts, **CC0**) at [fitllm.run/data](https://fitllm.run/data) and on [Hugging Face Datasets](https://huggingface.co/datasets/click6067/fitllm-fit-census). Try the engine in-browser: [HF Space demo](https://huggingface.co/spaces/click6067/fitllm).
 
 ## Principles
 

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const CHECK = new URL('../census/check.mjs', import.meta.url).pathname;
 
-test('census:check — byte-identical 4/4 그리고 임시 산출물 완전 제거(/tmp 누수 차단)', () => {
+test('census:check — byte-identical 5/5 그리고 임시 산출물 완전 제거(/tmp 누수 차단)', () => {
   // TMPDIR 주입으로 check.mjs의 mkdtemp 부모를 격리 — 종료 후 부모가 비어 있어야 한다
   const parent = mkdtempSync(join(tmpdir(), 'census-check-parent-'));
   try {

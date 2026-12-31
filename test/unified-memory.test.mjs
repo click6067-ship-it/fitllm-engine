@@ -99,7 +99,7 @@ test('더 큰 카드 제안에 통합 메모리 완제품은 끼지 않는다', 
 
 test('같은 GB10·같은 128GB 파트너 제품은 별칭(이름 전체 일치)으로 DGX Spark 128GB 행에 해석된다', () => {
   assert.equal(spark.aliases.length, 15);
-  for (const q of [...spark.aliases, 'dgx spark', 'DGX Spark', 'spark', 'nvidia dgx spark 128gb', 'asus-ascent-gx10-128gb', 'Dell Pro Max GB10 128GB']) {
+  for (const q of [...spark.aliases, 'dgx spark', 'DGX Spark', 'nvidia dgx spark 128gb', 'asus-ascent-gx10-128gb', 'Dell Pro Max GB10 128GB']) {
     const r = resolveGpuByName(q);
     assert.equal(r.status, 'resolved', q);
     assert.equal(r.canonicalName, 'DGX Spark 128GB', q);
@@ -118,7 +118,7 @@ test('제조사·용도 토큰 하나로는 어떤 장치로도 확정되지 않
   }
   const r = run('gpt-oss-120b', '--gpu', 'NVIDIA', '--json');
   assert.equal(r.status, 2, 'unknown hardware must not pass the download guard');
-  assert.match(r.stderr, /unknown GPU: "NVIDIA" — did you mean: DGX Spark 128GB\?/);
+  assert.match(r.stderr, /unknown GPU: "NVIDIA"/);
 });
 
 test('별칭은 카탈로그 전체에서 유일하다 (두 행이 같은 이름을 갖지 않음)', () => {

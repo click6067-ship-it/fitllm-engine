@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// census 결정성 검증 — 커밋된 census와 같은 CENSUS_DATE로 재생성한 4개 산출물이 byte-identical한지.
+// census 결정성 검증 — 커밋된 census와 같은 CENSUS_DATE로 재생성한 5개 산출물이 byte-identical한지.
 // 실패 = 엔진 데이터/생성기와 커밋 산출물의 드리프트(조용한 스테일 방지). `npm run census:check`.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -19,7 +19,7 @@ try {
     env: { ...process.env, CENSUS_DATE: committed.generated, CENSUS_OUT: out },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
-  for (const f of ['census-v1.json', 'census-v1.csv', 'manifest.json', 'README.md']) {
+  for (const f of ['census-v1.json', 'census-v1.csv', 'devices.csv', 'manifest.json', 'README.md']) {
     const a = readFileSync(join(dir, f));
     const b = readFileSync(join(out, f));
     if (a.equals(b)) console.log(`✓ ${f} byte-identical`);

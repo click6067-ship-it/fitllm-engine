@@ -116,7 +116,12 @@ if (!TOP) {
       process.exit(2);
     }
   }
-  if (!model) { console.error(`unknown model: "${modelInput}" — try: npx fitllm --list or pass a public org/model Hugging Face ID`); process.exit(2); }
+  if (!model) {
+    // 'GLM-4.7'을 GLM-4.7-Flash로 바꿔 답하지 않는다 — 가까운 이름은 제안으로만 보여 준다.
+    const hint = mr.candidates.length ? ` — did you mean: ${mr.candidates.slice(0, 3).map((c) => c.name).join(', ')}?` : '';
+    console.error(`unknown model: "${modelInput}"${hint} — try: npx fitllm --list or pass a public org/model Hugging Face ID`);
+    process.exit(2);
+  }
 }
 
 // ── device: --gpu | --mac | --detect ──

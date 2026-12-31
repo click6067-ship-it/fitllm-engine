@@ -20,9 +20,20 @@ const measuredFor = (model, device, quant, ctx, environment) => {
   return { ...shown, count: same.length, match: differs.length ? `different_${differs.join('+')}` : 'same_setup' };
 };
 
+// 카드 판정에 들어가는 것은 용량·장수·통합 메모리뿐이라 메모리가 같은 카드는 답이 같다. 2.26.0에 더한 카드부터는 같은 줄을
+// 되풀이하지 않고 devices 표로 어느 줄을 읽을지 알려 준다(그 전부터 있던 카드의 줄은 그대로 둔다).
+const CARDS_WITH_OWN_ROWS = 47;
+const input = (g) => JSON.stringify({ ...gpuDevice(g), gpu: { unifiedMemory: g.unifiedMemory }, bandwidthGBs: undefined });
+const rowsOf = new Map(GPUS.map((g, i) => [g, i < CARDS_WITH_OWN_ROWS ? g : GPUS.find((x) => input(x) === input(g))]));
+const cards = GPUS.filter((g) => rowsOf.get(g) === g);
+
 const devices = [
-  ...GPUS.map((g) => ({ platform: 'gpu', name: g.name, memoryGB: g.vramGB, arg: gpuDevice(g) })),
+  ...cards.map((g) => ({ platform: 'gpu', name: g.name, memoryGB: g.vramGB, arg: gpuDevice(g) })),
   ...Object.entries(MACBOOK_RAM_GROUPS).flatMap(([chip, rams]) => rams.map((ram) => ({ platform: 'mac', name: `${chip} ${ram}GB`, memoryGB: ram, arg: ram }))),
+];
+const deviceTable = [
+  ...GPUS.map((g) => ({ name: g.name, platform: 'gpu', memory_gb: g.vramGB, rows: rowsOf.get(g).name })),
+  ...devices.filter((d) => d.platform === 'mac').map((d) => ({ name: d.name, platform: 'mac', memory_gb: d.memoryGB, rows: d.name })),
 ];
 const quantsFor = (p) => (p === 'gpu' ? GPU_QUANTS.map((q) => ({ id: q.tier, bpw: q.bpw })) : [4, 8, 16].map((b) => ({ id: `${b}bit`, bpw: b })));
 
@@ -68,7 +79,7 @@ if (process.env.CENSUS_DATE && !/^\d{4}-\d{2}-\d{2}$/.test(process.env.CENSUS_DA
 }
 const generated = process.env.CENSUS_DATE || new Date().toISOString().slice(0, 10);
 const header = {
-  version: 1, schema_version: 3, generated, engine_data: DATA_UPDATED, verdicts: rows.length,
+  version: 1, schema_version: 4, generated, engine_data: DATA_UPDATED, verdicts: rows.length,
   assumptions: 'ctx=min(8192,model max), KV cache F16, engine reserve/headroom per platform (graphics cards: Windows with a display); rows for one graphics card count the buffers llama.cpp allocates (one chat slot, flash attention on, default batch) and GGUF weights at file size; one-unit GB10 rows count GGUF weights at file size, calibrated on llama.cpp/Ollama logs with flash attention on (the default) — flash attention off and single-unit vLLM need more and are not budgeted',
   definitions: {
     predicted_total_to_run_gb: 'Total memory required to RUN: weights + KV cache + linear-attention state + runtime overhead + OS/GPU reserve. This is what the verdict uses. (used_gb is its v1 alias.)',
@@ -83,11 +94,12 @@ const header = {
   },
   regenerate: 'npm run census', measured_from: 'fixtures/measured.json',
 };
-writeFileSync(OUT + 'census-v1.json', JSON.stringify({ ...header, data: rows }, null, 1));
+writeFileSync(OUT + 'census-v1.json', JSON.stringify({ ...header, devices: deviceTable, data: rows }, null, 1));
 
 const cols = Object.keys(rows[0]);
 const cell = (v) => (v == null ? '' : typeof v === 'number' ? String(v) : /[",]/.test(v) ? JSON.stringify(v) : v);
 writeFileSync(OUT + 'census-v1.csv', [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n') + '\n');
+writeFileSync(OUT + 'devices.csv', ['name,platform,memory_gb,rows', ...deviceTable.map((d) => [d.name, d.platform, d.memory_gb, d.rows].map(cell).join(','))].join('\n') + '\n');
 
 // ── manifest: UI 파싱 없이 데이터셋을 인용·검증할 수 있는 기계용 명세 (라이선스·행수·체크섬·정본 URL) ──
 const sha256 = (f) => createHash('sha256').update(readFileSync(OUT + f)).digest('hex');
@@ -95,14 +107,14 @@ writeFileSync(OUT + 'manifest.json', JSON.stringify({
   name: 'FitLLM Fit Census',
   version: header.version, schema_version: header.schema_version, generated: header.generated,
   license: 'CC0-1.0', license_url: 'https://creativecommons.org/publicdomain/zero/1.0/',
-  rows: rows.length, devices: devices.length, measured_rows: measured.length,
+  rows: rows.length, devices: devices.length, devices_covered: deviceTable.length, measured_rows: measured.length,
   canonical: {
     site: 'https://fitllm.run/data/',
     json: 'https://fitllm.run/data/census-v1.json',
     csv: 'https://fitllm.run/data/census-v1.csv',
     source: 'https://github.com/click6067-ship-it/fitllm-engine/tree/master/census',
   },
-  sha256: { 'census-v1.json': sha256('census-v1.json'), 'census-v1.csv': sha256('census-v1.csv') },
+  sha256: { 'census-v1.json': sha256('census-v1.json'), 'census-v1.csv': sha256('census-v1.csv'), 'devices.csv': sha256('devices.csv') },
   engine: { name: 'fitllm-engine', license: 'MIT', npm: 'https://www.npmjs.com/package/fitllm-engine', repo: 'https://github.com/click6067-ship-it/fitllm-engine' },
 }, null, 1));
 
@@ -151,12 +163,15 @@ const pleDisclosure = pleModels.length === 0 ? '' : `- **Structural premise disc
 // Qwen4 n-gram 표 — PLE와 같은 입력층 host 배치. 제외한 크기는 공개 파일의 텐서 바이트(simulate().pleOffloadGB).
 const ngramDisclosure = ngramModels.map((m) => `- **Structural premises disclosed — \`ngram-table-llamacpp-non-gpu-residency\`, \`sparse-attention-index-keys\`**: every discrete-GPU row for \`${m.name}\` excludes its n-gram embedding table (${m.pleParams}B of ${m.totalParams}B parameters; ~${pleExcludedGB(m, 4.8944)} GB at Q4_K_M, ~${pleExcludedGB(m, 16.0005)} GB at FP16) for the same placement reason, so that much host memory is needed as well and is not budgeted; ${unifiedRowsPhrase}the Mac rows count the table. \`kv_cache_gb\` includes the raw and pooled index keys llama.cpp allocates on the ${m.fullAttnLayers} sparse-attention layers.\n`).join('');
 
+const sharedTable = cards.map((c) => [c, GPUS.filter((g) => g !== c && rowsOf.get(g) === c)]).filter(([, same]) => same.length)
+  .sort((a, b) => a[0].vramGB - b[0].vramGB).map(([c, same]) => `| ${c.vramGB}GB | ${c.name} | ${same.map((g) => g.name).join(', ')} |`).join('\n');
+
 const joinedRows = rows.filter((r) => r.measured_count != null);
 const ledgerSentence = `The ledger holds ${measured.length} readings; ${joinedRows.reduce((sum, r) => sum + r.measured_count, 0)} match a model, device and quant in this census and appear on ${joinedRows.length} rows, one reading per row (\`measured_count\` says how many there are). The rest cover models or devices outside the catalog, or do not say exactly what they were measured on.`;
 
 const md = `# Local LLM Fit Census v1 — ${generated}
 
-**${rows.length.toLocaleString('en-US')} verdicts**: ${LOCAL_MODELS.length} models × ${devices.length} devices (${GPUS.length} GPUs + ${devices.length - GPUS.length} Mac configs) × per-platform quant tiers.
+**${rows.length.toLocaleString('en-US')} verdicts**: ${LOCAL_MODELS.length} models × ${devices.length} devices (${cards.length} GPUs + ${devices.length - cards.length} Mac configs) × per-platform quant tiers.
 Each row is generated by [fitllm-engine](https://github.com/click6067-ship-it/fitllm-engine) from architecture inputs pinned to official \`config.json\` files. Runtime and OS reserves remain documented estimates. **Reproduce it yourself: \`npm run census\`.**
 
 Assumptions: context = min(8K, model max) · KV cache F16 · platform reserve/headroom per engine. Interactive per-combo pages: [fitllm.run/can-i-run](https://fitllm.run/can-i-run).
@@ -173,6 +188,14 @@ ${starter}
 |---|---|---|---|
 ${minDevice}
 
+## Cards that share rows
+
+The answer depends on how much memory a card has, so cards with the same memory share rows. ${GPUS.length} graphics cards are covered; the ${GPUS.length - cards.length} below have no rows of their own. [\`devices.csv\`](devices.csv) has the same list for programs.
+
+| Memory | Read the rows of | Same answer for |
+|---|---|---|
+${sharedTable}
+
 ## Full data
 
 - [\`census-v1.csv\`](census-v1.csv) / [\`census-v1.json\`](census-v1.json) — every model × device × quant verdict with the full predicted breakdown (\`predicted_total_to_run_gb\` = weights + KV + runtime + reserve — what the verdict uses; \`predicted_resident_weights_gb\` = quantized weights **plus ~12% runtime weight overhead** on Macs, several cards and GB10 clusters (none on one graphics card or one GB10 unit, where GGUF weights count at file size) — the number resident-weights measurements should be compared against; \`predicted_param_gb\` = quantized weights alone) and max context. Machine-readable; import it, chart it, cite it.
@@ -187,6 +210,8 @@ if (!process.env.CENSUS_OUT) {
   const references = [
     ['../README.md', /[\d,]+ verdicts(?=\*\* \(\d+ models incl\. draft tier|, \*\*CC0\*\*)/g, verdicts],
     ['../README.md', /\d+ models incl\. draft tier/g, `${LOCAL_MODELS.length} models incl. draft tier`],
+    ['../README.md', /\d+(?= GPUs\/Macs × quant tiers)/g, String(devices.length)],
+    ['../README.md', /\d+(?= graphics cards)/g, String(GPUS.length)],
     ['../AGENTS.md', /[\d,]+ verdicts(?=, model × device × quant)/g, verdicts],
   ];
   for (const [file, pattern, replacement] of references) {
@@ -197,4 +222,4 @@ if (!process.env.CENSUS_OUT) {
     if (after !== before) writeFileSync(path, after);
   }
 }
-console.log(`census: ${rows.length} verdicts · ${devices.length} devices · measured=${measured.length} → census-v1.{json,csv} + manifest.json + README.md`);
+console.log(`census: ${rows.length} verdicts · ${devices.length} devices · measured=${measured.length} → census-v1.{json,csv} + devices.csv + manifest.json + README.md`);

@@ -526,7 +526,7 @@ export const MODELS = [
   //  늘고 K/V 캐시 shape(4 kvh × 256)는 불변. 라이선스 Apache-2.0(모델카드·LICENSE). 1.7B 형제 모델은 이번 변경에 미포함.
   // ==========================================================================
   {
-    name: 'Spark-X2.5-4B',
+    name: 'Spark-X2.5-4B', onlySize: true,
     group: 'Spark',
     added: '2026-09-05',
     tags: ['dense'],
@@ -865,7 +865,7 @@ export const MODELS = [
   //  라이선스 Apache-2.0(모델카드). 벤치 미기입(X2.5와 같은 이유).
   // ==========================================================================
   {
-    name: 'Spark-X2.6-4B',
+    name: 'Spark-X2.6-4B', onlySize: true,
     group: 'Spark',
     added: '2026-10-27',
     tags: ['dense'],
@@ -1153,6 +1153,122 @@ const GB10_128GB_UNIFIED = Object.freeze({
     estimates: { runtimeFixedGB: 'engine runtime constant shared with the Apple unified-memory path; not a GB10 measurement' },
   });
 
+// 2026-12-31 추가 — 스팀 하드웨어 조사(2026-11)에 나오는 카드와 로컬 LLM에 많이 쓰는 작업용·서버 카드.
+// 한 줄 = [이름, 계열, GB, GB/s, 메모리 출처, 대역폭 출처, 별칭]. 두 출처의 숫자가 같을 때만 넣었다.
+// 'Laptop'은 데스크톱과 다른 칩이고 메모리도 다르다(RTX 4090 24GB ↔ RTX 4090 Laptop 16GB).
+const NV_COMPARE = 'https://www.nvidia.com/en-us/geforce/graphics-cards/compare/';
+const NV_LAPTOPS = 'https://www.nvidia.com/en-us/geforce/laptops/compare/';
+const NV_LAPTOPS_50 = 'https://www.nvidia.com/en-us/geforce/laptops/50-series/';
+const AMD_SPECS = 'https://www.amd.com/en/products/specifications/graphics.html';
+const WIKI = 'https://en.wikipedia.org/wiki/';
+const TC = 'https://technical.city/en/';
+const NBC = 'https://www.notebookcheck.net/';
+const TOMS = 'https://www.tomshardware.com/';
+const CARDS_2026_12 = [
+  ['RTX 4070 SUPER', '40', 12, 504, [NV_COMPARE, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4070-SUPER-Desktop-GPU-Benchmarks-and-Specs.793708.0.html']],
+  ['RTX 4060', '40', 8, 272, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual', WIKI + 'GeForce_RTX_40_series']],
+  ['RTX 3080 Ti', '30', 12, 912, [NV_COMPARE, TOMS + 'news/nvidia-geforce-rtx-3080-ti-review'], [TOMS + 'news/nvidia-geforce-rtx-3080-ti-review', WIKI + 'GeForce_RTX_30_series']],
+  ['RTX 3070 Ti', '30', 8, 608, [NV_COMPARE, WIKI + 'GeForce_RTX_30_series'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3070-Ti-GPU-Benchmarks-and-Specs.679246.0.html']],
+  ['RTX 3070', '30', 8, 448, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual', WIKI + 'GeForce_RTX_30_series']],
+  ['RTX 3060 Ti', '30', 8, 448, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual', WIKI + 'GeForce_RTX_30_series']],
+  ['RTX 3050 8GB', '30', 8, 224, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual', WIKI + 'GeForce_RTX_30_series']],
+  ['RTX 3050 6GB', '30', 6, 168, [NV_COMPARE, WIKI + 'GeForce_RTX_30_series'], [WIKI + 'GeForce_RTX_30_series', TC + 'gpu/GeForce-RTX-3050-6-GB']],
+  ['RTX 2080 SUPER', '20', 8, 496, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html'], [TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html', WIKI + 'GeForce_RTX_20_series']],
+  ['RTX 2080', '20', 8, 448, [NV_COMPARE, WIKI + 'GeForce_RTX_20_series'], [WIKI + 'GeForce_RTX_20_series', TC + 'gpu/GeForce-RTX-2080']],
+  ['RTX 2070 SUPER', '20', 8, 448, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html'], [TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html', WIKI + 'GeForce_RTX_20_series']],
+  ['RTX 2070', '20', 8, 448, [NV_COMPARE, WIKI + 'GeForce_RTX_20_series'], [WIKI + 'GeForce_RTX_20_series', TC + 'gpu/GeForce-RTX-2070']],
+  ['RTX 2060 SUPER', '20', 8, 448, [NV_COMPARE, TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html'], [TOMS + 'reviews/nvidia-geforce-rtx-2080-super-turing-ray-tracing,6243.html', WIKI + 'GeForce_RTX_20_series']],
+  ['RTX 2060 6GB', '20', 6, 336, [NV_COMPARE, WIKI + 'GeForce_RTX_20_series'], [WIKI + 'GeForce_RTX_20_series', TC + 'gpu/GeForce-RTX-2060']],
+  ['RTX 2060 12GB', '20', 12, 336, [NV_COMPARE, WIKI + 'GeForce_RTX_20_series'], [WIKI + 'GeForce_RTX_20_series', TC + 'gpu/GeForce-RTX-2060-12-GB']],
+  ['GTX 1660 Ti', 'gtx', 6, 288, [NV_COMPARE, WIKI + 'GeForce_GTX_16_series'], [WIKI + 'GeForce_GTX_16_series', TC + 'gpu/GeForce-GTX-1660-Ti']],
+  ['GTX 1660 SUPER', 'gtx', 6, 336, [NV_COMPARE, WIKI + 'GeForce_GTX_16_series'], [WIKI + 'GeForce_GTX_16_series', TC + 'gpu/GeForce-GTX-1660-Super']],
+  ['GTX 1660', 'gtx', 6, 192, [NV_COMPARE, WIKI + 'GeForce_GTX_16_series'], [WIKI + 'GeForce_GTX_16_series', TC + 'gpu/GeForce-GTX-1660']],
+  ['GTX 1650 SUPER', 'gtx', 4, 192, [NV_COMPARE, WIKI + 'GeForce_GTX_16_series'], [WIKI + 'GeForce_GTX_16_series', TC + 'gpu/GeForce-GTX-1650-SUPER']],
+  ['GTX 1650', 'gtx', 4, 128, [NV_COMPARE, WIKI + 'GeForce_GTX_16_series'], [WIKI + 'GeForce_GTX_16_series', TC + 'gpu/GeForce-GTX-1650']],
+  ['GTX 1080 Ti', 'gtx', 11, 484, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1080-Ti'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1080-Ti']],
+  ['GTX 1080', 'gtx', 8, 320, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1080'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1080']],
+  ['GTX 1070 Ti', 'gtx', 8, 256, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1070-Ti'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1070-Ti']],
+  ['GTX 1070', 'gtx', 8, 256, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1070'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1070']],
+  ['GTX 1060 6GB', 'gtx', 6, 192, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1060-6-GB'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1060-6-GB']],
+  ['GTX 1060 3GB', 'gtx', 3, 192, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1060-3-GB'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1060-3-GB']],
+  ['GTX 1050 Ti', 'gtx', 4, 112, [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1050-Ti'], [WIKI + 'GeForce_10_series', TC + 'gpu/GeForce-GTX-1050-Ti']],
+  ['RTX 5090 Laptop', 'laptop', 24, 896, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 5080 Laptop', 'laptop', 16, 896, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 5070 Ti Laptop', 'laptop', 12, 672, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 5070 Laptop 12GB', 'laptop', 12, 384, [NV_LAPTOPS, TOMS + 'pc-components/gpus/nvidia-quietly-launches-12gb-rtx-5070-laptop-gpu-midrange-mobile-gaming-gets-more-vram-amid-the-rampocalypse'], [NV_LAPTOPS_50, TOMS + 'pc-components/gpus/nvidia-quietly-launches-12gb-rtx-5070-laptop-gpu-midrange-mobile-gaming-gets-more-vram-amid-the-rampocalypse']],
+  ['RTX 5070 Laptop 8GB', 'laptop', 8, 384, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 5060 Laptop', 'laptop', 8, 384, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 5050 Laptop', 'laptop', 8, 384, [NV_LAPTOPS, WIKI + 'GeForce_RTX_50_series'], [NV_LAPTOPS_50, WIKI + 'GeForce_RTX_50_series']],
+  ['RTX 4090 Laptop', 'laptop', 16, 576, [NV_LAPTOPS, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4090-Laptop-GPU-Benchmarks-and-Specs.675091.0.html']],
+  ['RTX 4080 Laptop', 'laptop', 12, 432, [NV_LAPTOPS, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', TC + 'gpu/GeForce-RTX-4080-mobile']],
+  ['RTX 4070 Laptop', 'laptop', 8, 256, [NV_LAPTOPS, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4070-Laptop-GPU-Benchmarks-and-Specs.675690.0.html']],
+  ['RTX 4060 Laptop', 'laptop', 8, 256, [NV_LAPTOPS, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4060-Laptop-GPU-Benchmarks-and-Specs.675692.0.html']],
+  ['RTX 4050 Laptop', 'laptop', 6, 192, [NV_LAPTOPS, WIKI + 'GeForce_RTX_40_series'], [WIKI + 'GeForce_RTX_40_series', NBC + 'NVIDIA-GeForce-RTX-4050-Laptop-GPU-Benchmarks-and-Specs.675695.0.html']],
+  ['RTX 3080 Ti Laptop', 'laptop', 16, 512, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3080-Ti-Laptop-GPU-GPU-Benchmarks-and-Specs.588451.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3080-Ti-Laptop-GPU-GPU-Benchmarks-and-Specs.588451.0.html']],
+  ['RTX 3080 Laptop 16GB', 'laptop', 16, 448, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3080-Mobile-GPU-Benchmarks-and-Specs.497450.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3080-Mobile-GPU-Benchmarks-and-Specs.497450.0.html']],
+  ['RTX 3080 Laptop 8GB', 'laptop', 8, 448, [WIKI + 'GeForce_RTX_30_series', TC + 'gpu/GeForce-RTX-3080-mobile'], [WIKI + 'GeForce_RTX_30_series', TC + 'gpu/GeForce-RTX-3080-mobile']],
+  ['RTX 3070 Ti Laptop', 'laptop', 8, 448, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3070-Ti-Laptop-GPU-GPU-Benchmarks-and-Specs.588958.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3070-Ti-Laptop-GPU-GPU-Benchmarks-and-Specs.588958.0.html']],
+  ['RTX 3070 Laptop', 'laptop', 8, 448, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3070-Mobile-GPU-Benchmarks-and-Specs.497451.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3070-Mobile-GPU-Benchmarks-and-Specs.497451.0.html']],
+  ['RTX 3060 Laptop', 'laptop', 6, 336, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3060-Mobile-GPU-Benchmarks-and-Specs.497453.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3060-Mobile-GPU-Benchmarks-and-Specs.497453.0.html']],
+  ['RTX 3050 Ti Laptop', 'laptop', 4, 192, [WIKI + 'GeForce_RTX_30_series', TC + 'gpu/GeForce-RTX-3050-Ti-mobile'], [WIKI + 'GeForce_RTX_30_series', TC + 'gpu/GeForce-RTX-3050-Ti-mobile']],
+  ['RTX 3050 Laptop 4GB', 'laptop', 4, 192, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-Laptop-GPU-Benchmarks-and-Specs.513790.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-Laptop-GPU-Benchmarks-and-Specs.513790.0.html']],
+  ['RTX 3050 Laptop 6GB', 'laptop', 6, 144, [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-6GB-Laptop-GPU-GPU-Benchmarks-and-Specs.692276.0.html'], [WIKI + 'GeForce_RTX_30_series', NBC + 'NVIDIA-GeForce-RTX-3050-6GB-Laptop-GPU-GPU-Benchmarks-and-Specs.692276.0.html']],
+  ['RTX 2050', 'laptop', 4, 112, [WIKI + 'GeForce_RTX_20_series', NBC + 'NVIDIA-GeForce-RTX-2050-Mobile-GPU-Benchmarks-and-Specs.586930.0.html'], [WIKI + 'GeForce_RTX_20_series', NBC + 'NVIDIA-GeForce-RTX-2050-Mobile-GPU-Benchmarks-and-Specs.586930.0.html'], ['RTX 2050 Laptop']],
+  ['RX 9070 GRE', 'amd', 12, 432, [AMD_SPECS, TC + 'gpu/Radeon-RX-9070-GRE'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9070-GRE']],
+  ['RX 9060 XT 16GB', 'amd', 16, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-16-GB'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-16-GB']],
+  ['RX 9060 XT 8GB', 'amd', 8, 320, [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-8-GB'], [AMD_SPECS, TC + 'gpu/Radeon-RX-9060-XT-8-GB']],
+  ['RX 7900 GRE', 'amd', 16, 576, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
+  ['RX 7700 XT', 'amd', 12, 432, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
+  ['RX 7600 XT', 'amd', 16, 288, [AMD_SPECS, WIKI + 'Radeon_RX_7000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_7000_series']],
+  ['RX 7600', 'amd', 8, 288, [AMD_SPECS, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [AMD_SPECS, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual']],
+  ['RX 6950 XT', 'amd', 16, 576, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6900 XT', 'amd', 16, 512, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6800 XT', 'amd', 16, 512, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6800', 'amd', 16, 512, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6750 XT', 'amd', 12, 432, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6700 XT', 'amd', 12, 384, [AMD_SPECS, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual'], [AMD_SPECS, TOMS + 'reviews/nvidia-geforce-rtx-4060-review-asus-dual']],
+  ['RX 6650 XT', 'amd', 8, 280, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6600 XT', 'amd', 8, 256, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 6600', 'amd', 8, 224, [AMD_SPECS, WIKI + 'Radeon_RX_6000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_6000_series']],
+  ['RX 5700 XT', 'amd', 8, 448, [AMD_SPECS, WIKI + 'Radeon_RX_5000_series'], [AMD_SPECS, WIKI + 'Radeon_RX_5000_series']],
+  ['RX 580 8GB', 'amd', 8, 256, [AMD_SPECS, TC + 'gpu/Radeon-RX-580'], [AMD_SPECS, TC + 'gpu/Radeon-RX-580']],
+  ['Radeon AI PRO R9700', 'amd', 32, 640, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-AI-PRO-R9700'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-AI-PRO-R9700']],
+  ['Radeon PRO W7800', 'amd', 32, 576, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-PRO-W7800'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-PRO-W7800']],
+  ['Radeon PRO W6800', 'amd', 32, 512, [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-Pro-W6800'], [WIKI + 'Radeon_Pro', TC + 'gpu/Radeon-Pro-W6800']],
+  ['Arc B580', 'intel', 12, 456, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B580'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B580']],
+  ['Arc B570', 'intel', 10, 380, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B570'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-B570']],
+  ['Arc A770 16GB', 'intel', 16, 560, [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc'], [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc']],
+  ['Arc A770 8GB', 'intel', 8, 512, [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc'], [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc']],
+  ['Arc A750', 'intel', 8, 512, [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc'], [TOMS + 'reviews/intel-arc-a770-limited-edition-review', WIKI + 'Intel_Arc']],
+  ['Arc Pro B70', 'intel', 32, 608, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B70'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B70']],
+  ['Arc Pro B60', 'intel', 24, 456, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B60'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B60']],
+  ['Arc Pro B50', 'intel', 16, 224, [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B50'], [WIKI + 'Intel_Arc', TC + 'gpu/Arc-Pro-B50']],
+  ['RTX 5000 Ada', 'workstation', 32, 576, [WIKI + 'Quadro', TC + 'gpu/RTX-5000-Ada-Generation'], [WIKI + 'Quadro', TC + 'gpu/RTX-5000-Ada-Generation']],
+  ['RTX 4500 Ada', 'workstation', 24, 432, [WIKI + 'Quadro', TC + 'gpu/RTX-4500-Ada-Generation'], [WIKI + 'Quadro', TC + 'gpu/RTX-4500-Ada-Generation']],
+  ['RTX 4000 Ada', 'workstation', 20, 360, [WIKI + 'Quadro', TC + 'gpu/RTX-4000-Ada-Generation'], [WIKI + 'Quadro', TC + 'gpu/RTX-4000-Ada-Generation']],
+  ['RTX 4000 SFF Ada', 'workstation', 20, 280, [WIKI + 'Quadro', TC + 'gpu/RTX-4000-SFF-Ada-Generation'], [WIKI + 'Quadro', TC + 'gpu/RTX-4000-SFF-Ada-Generation']],
+  ['RTX 2000 Ada', 'workstation', 16, 224, [WIKI + 'Quadro', TC + 'gpu/RTX-2000-Ada-Generation'], [WIKI + 'Quadro', TC + 'gpu/RTX-2000-Ada-Generation']],
+  ['RTX A6000', 'workstation', 48, 768, [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-A6000'], [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-A6000']],
+  ['RTX A5000', 'workstation', 24, 768, [WIKI + 'Quadro', TC + 'gpu/RTX-A5000'], [WIKI + 'Quadro', TC + 'gpu/RTX-A5000']],
+  ['RTX A4500', 'workstation', 20, 640, [WIKI + 'Quadro', TC + 'gpu/RTX-A4500'], [WIKI + 'Quadro', TC + 'gpu/RTX-A4500']],
+  ['RTX A4000', 'workstation', 16, 448, [WIKI + 'Quadro', TC + 'gpu/RTX-A4000'], [WIKI + 'Quadro', TC + 'gpu/RTX-A4000']],
+  ['RTX A2000 12GB', 'workstation', 12, 288, [WIKI + 'Quadro', TC + 'gpu/RTX-A2000-12-GB'], [WIKI + 'Quadro', TC + 'gpu/RTX-A2000-12-GB']],
+  ['RTX A2000 6GB', 'workstation', 6, 288, [WIKI + 'Quadro', TC + 'gpu/RTX-A2000'], [WIKI + 'Quadro', TC + 'gpu/RTX-A2000']],
+  ['Quadro RTX 8000', 'workstation', 48, 672, [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-8000'], [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-8000']],
+  ['Quadro RTX 6000', 'workstation', 24, 672, [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-6000'], [WIKI + 'Quadro', TC + 'gpu/Quadro-RTX-6000']],
+  ['L40S', 'datacenter', 48, 864, [WIKI + 'Nvidia_Tesla', TC + 'gpu/L40S'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/L40S']],
+  ['L4', 'datacenter', 24, 300, [WIKI + 'Nvidia_Tesla', TC + 'gpu/L4'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/L4']],
+  ['A10', 'datacenter', 24, 600, [WIKI + 'Nvidia_Tesla', TC + 'gpu/A10-PCIe'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/A10-PCIe'], ['A10G']],
+  ['Tesla P40', 'datacenter', 24, 346, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-P40'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-P40']],
+  ['Tesla P100 16GB', 'datacenter', 16, 732, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-P100-PCIe-16-GB'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-P100-PCIe-16-GB']],
+  ['Tesla V100 32GB', 'datacenter', 32, 900, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-V100-PCIe-32-GB'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-V100-PCIe-32-GB']],
+  ['Tesla V100 16GB', 'datacenter', 16, 900, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-V100-PCIe-16-GB'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-V100-PCIe-16-GB']],
+  ['Tesla T4', 'datacenter', 16, 320, [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-T4'], [WIKI + 'Nvidia_Tesla', TC + 'gpu/Tesla-T4']],
+].map(([name, series, vramGB, bandwidthGBs, vram, bandwidth, aliases]) => ({
+  name, series, vramGB, bandwidthGBs, status: 'VERIFIED', verifiedAt: '2026-12-31', ...(aliases ? { aliases } : {}),
+  sources: { vramGB: vram, bandwidthGBs: bandwidth },
+}));
+
 const _GPUS = [
   { name: 'RTX 5090', series: '50', vramGB: 32, bandwidthGBs: 1792, status: 'VERIFIED', sources: { vramGB: ['https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/', NV_BLACKWELL], bandwidthGBs: ['https://www.notebookcheck.net/NVIDIA-GeForce-RTX-5090-Benchmarks-and-Specs.935680.0.html', NV_BLACKWELL] } },
   { name: 'RTX 5080', series: '50', vramGB: 16, bandwidthGBs: 960, status: 'VERIFIED', sources: { vramGB: ['https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/', 'https://www.techspot.com/specs/gpu/303555-nvidia-geforce-rtx-5080.html'], bandwidthGBs: ['https://www.tomshardware.com/pc-components/gpus/nvidia-rtx-5080-allegedly-adopts-faster-30-gbps-gddr7-modules-delivering-960-gb-s-of-bandwidth-the-remaining-blackwell-lineup-is-expected-to-stick-with-slower-28-gbps-memory', 'https://www.techspot.com/specs/gpu/303555-nvidia-geforce-rtx-5080.html'] } },
@@ -1304,6 +1420,7 @@ const _GPUS = [
     },
     unifiedMemory: GB10_128GB_UNIFIED,
   },
+  ...CARDS_2026_12,
 ];
 // 검증 메타(이중트랙·검증일)를 전 행에 주입 — 데이터 무결성 테스트가 강제.
 export const GPUS = _GPUS.map((g) => ({ verifiedAt: GPU_VERIFIED_AT, tracks: GPU_TRACKS, ...g }));
@@ -3329,88 +3446,142 @@ const isRepoId = (name) => String(name).includes('/');
 const sameRepoId = (a, b) => String(a).trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const nameMatches = (name, query, key) => (isRepoId(name) ? sameRepoId(name, query) : nameKey(name) === key);
 
-// -> { status: 'resolved',  match, canonicalName, matchedBy: 'exact'|'tokens' }
+// -> { status: 'resolved',  match, canonicalName, matchedBy: 'exact'|'tokens'|'base-name' }
 //  | { status: 'ambiguous', candidates: [{ name }], total }
 //  | { status: 'unknown',   candidates: [{ name }], total }
-function resolveByTokens(list, query, { limit = 5 } = {}) {
-  const tokens = normalizeNameTokens(query);
-  if (!tokens.length) return { status: 'unknown', candidates: [], total: 0 };
+//
+// 확정 규칙(2026-12-31): 질의 토큰을 전부 품는 행이 유일해도, 그 행의 이름에서 **제품을 가르는 말**이 질의에 빠져 있으면
+// 고르지 않고 후보로만 보여 준다. 카탈로그에 없는 형제 제품이 있기 때문이다 — 2.25.0까지 'RTX 4070 SUPER'(12GB)가
+// 4070 Ti SUPER(16GB)로, 'GLM-4.7'(대형)이 GLM-4.7-Flash로, 'Gemma 3'이 1B로 해석돼 거짓 FITS가 났다.
+const resolved = (item, matchedBy) => ({ status: 'resolved', match: item, canonicalName: item.name, matchedBy });
+const unresolved = (status, items, limit) => ({ status, candidates: items.slice(0, limit).map((m) => ({ name: m.name })), total: items.length });
 
-  const key = tokens.join(' ');
-  const exact = list.find((item) => namesOf(item).some((n) => nameMatches(n, query, key)));
-  if (exact) return { status: 'resolved', match: exact, canonicalName: exact.name, matchedBy: 'exact' };
+// 후보 full에서 하나를 확정한다. 여러 행이면 "나머지 전부가 확장하는 유일한 최소 이름"만 — 'RTX 4090'은 '2× RTX 4090'의
+// 부분집합이라 gpu=4090은 카드 한 장이고, 'A100 40GB'와 'A100 80GB'는 서로 부분집합이 아니라 모호로 남는다.
+// ⚠ 확정 자격(eligible)이 없는 행도 후보에서 빼지 않는다 — 빼면 남은 한 행이 모호성 없이 확정된다
+//   (Codex 3차 리뷰: 'blackwell' → RTX PRO 6000 96GB로 확정).
+function pickOne(full, tokensOf, eligible, limit) {
+  if (full.length === 1) return eligible(full[0]) ? resolved(full[0], 'tokens') : unresolved('unknown', full, limit);
+  const sets = full.map(tokensOf);
+  const minimal = full.filter((_, i) => sets.every((other, j) => j === i || [...sets[i]].every((t) => other.has(t))));
+  if (minimal.length === 1 && eligible(minimal[0])) return resolved(minimal[0], 'base-name');
+  return unresolved('ambiguous', full, limit);
+}
+// 못 찾았을 때 보여 줄 이름 — 번호가 같은 것, 군더더기가 적은 것부터. 첫 항목을 답으로 승격하지 않는다.
+function closest(list, tokens, tokensOf, limit) {
+  const weight = (t) => (/\d/.test(t) && !CAPACITY_TOKEN.test(t) ? 4 : 1);
+  const scored = list.map((item) => Math.max(...namesOf(item).map((n) => {
+    const own = tokensOf(n);
+    const shared = tokens.reduce((sum, t) => sum + (own.includes(t) ? weight(t) : 0), 0);
+    return shared && shared - own.length / 100;
+  })));
+  const order = list.map((_, i) => i).filter((i) => scored[i] > 0).sort((x, y) => scored[y] - scored[x] || x - y);
+  return unresolved('unknown', order.map((i) => list[i]), limit);
+}
+const CAPACITY_TOKEN = /^\d+(?:gb|tb)$/;
 
-  // 질의 토큰 전체를 품는 항목만 후보(정본 이름 기준 — 별칭은 위 정확 일치에서만). 유일할 때만 해석하고, 복수면 고르지 않는다.
-  // 용량 토큰('48gb'·'128gb')만으로는 기기를 확정하지 않는다 — 이름에 용량이 적힌 행만 후보가 되어 같은 용량의 다른 기기를
-  // 못 본다(2026-10-16 Codex 2차 리뷰: --gpu 48gb → RTX PRO 5000 48GB TIGHT, 같은 48GB인 2× RTX 4090은 NO).
-  // matchRequires: 그 행을 토큰 일치로 **확정**하려면 질의에 반드시 있어야 하는 토큰(예: 'pro'+'4500' — NVIDIA는 같은 번호를
-  // 'PRO' 없이 Ada·Turing 카드에 썼다. 'RTX 4500'은 24GB RTX 4500 Ada이지 32GB RTX PRO 4500 Blackwell이 아니다).
-  // ⚠ 후보에서 빼는 게 아니라 확정 자격만 막는다 — 빼면 남은 한 행이 모호성 없이 확정된다
-  //   (Codex 3차 리뷰: 'blackwell' → RTX PRO 6000 96GB로 확정, 'pro 48gb' → PRO 5000 48GB).
-  const identifying = tokens.filter((t) => !/^\d+(?:gb|tb)$/.test(t));
-  const full = identifying.length === 0 ? [] : list.filter((item) => {
-    const own = new Set(normalizeNameTokens(item.name));
-    return tokens.every((t) => own.has(t));
-  });
-  const eligible = (item) => (Array.isArray(item.matchRequires) ? item.matchRequires : []).every((t) => tokens.includes(t));
-  if (full.length === 1) {
-    if (!eligible(full[0])) return { status: 'unknown', candidates: [{ name: full[0].name }], total: 1 };
-    return { status: 'resolved', match: full[0], canonicalName: full[0].name, matchedBy: 'tokens' };
-  }
-  if (full.length > 1) {
-    // 후보 중 "나머지 전부가 확장하는 유일한 최소 이름"이 있으면 그것으로 해석한다.
-    // 'RTX 4090'은 '2× RTX 4090' 리그 항목의 부분집합이라 gpu=4090은 단일 카드로 해석된다
-    // (문서가 광고하는 질의). 반면 'A100 40GB'와 'A100 80GB'는 서로 부분집합이 아니고
-    // 'Gemma 4 12b'와 'Gemma 4 31b'도 아니라서 그대로 ambiguous — 임의 선택이 아니다.
-    const sets = full.map((m) => new Set(normalizeNameTokens(m.name)));
-    const minimal = full.filter((_, i) => sets.every((other, j) => j === i || [...sets[i]].every((t) => other.has(t))));
-    if (minimal.length === 1 && eligible(minimal[0])) {
-      return { status: 'resolved', match: minimal[0], canonicalName: minimal[0].name, matchedBy: 'base-name' };
+// ── 카드 이름 ──
+// 드라이버·작업 관리자·판매점 표기('NVIDIA GeForce RTX 4060 Laptop GPU', 'Intel(R) Arc(TM) B580 Graphics', 'A100-SXM4-80GB')를
+// 카탈로그 이름과 같은 토큰으로 맞춘다. 버리는 것은 제조사·꾸밈말·장착 방식뿐이고, 모르는 말은 남겨 일치하지 않게 한다.
+const GPU_FILLER = /^(?:nvidia|geforce|amd|radeon|intel|tesla|r|tm|gpu|graphics|card|desktop|generation|founders|edition|pcie|sxm\d*|oam|hbm\d?e?)$/;
+// 질의에 빠져 있어도 같은 제품인 말(제품군 표시·용량). 여기 없는 말(번호·Ti·SUPER·XT·Laptop·SFF·Ada·장수)이 빠지면 확정하지 않는다.
+const GPU_OPTIONAL = /^(?:rtx|gtx|rx|pro|ai|quadro|arc|blackwell|\d+(?:gb|tb))$/;
+function gpuNameTokens(value) {
+  const out = [];
+  for (const raw of normalizeNameTokens(String(value ?? '').replace(/[™®]/g, ' '))) {
+    if (GPU_FILLER.test(raw)) continue;
+    const glued = /^([a-z]{2,})(\d.*)$/.exec(raw); // 'rtx4090' → 'rtx','4090' (a100·b580처럼 한 글자 접두는 그대로)
+    for (const t of glued ? [glued[1], glued[2]] : [raw]) {
+      const last = out.length - 1;
+      const variant = /^(\d{3,4})(ti)?(super|xtx|xt|gre)?$/.exec(t);
+      if (/^g(?:i?b)?$/.test(t) && /^\d+$/.test(out[last] ?? '')) out[last] += 'gb'; // '24 GB'
+      else if (/^\d+g(?:ib)?$/.test(t)) out.push(t.replace(/g(?:ib)?$/, 'gb'));       // '12G'
+      else if (t === 'mobile' || t === 'notebook') out.push('laptop');
+      else if (!out.length && /^\d+x$/.test(t)) out.push(t.slice(0, -1));             // '2x RTX 3090' = '2× RTX 3090'
+      else if (variant) out.push(...variant.slice(1).filter(Boolean));                  // '4070ti' → '4070','ti'
+      else out.push(t);
     }
-    return { status: 'ambiguous', candidates: full.slice(0, limit).map((m) => ({ name: m.name })), total: full.length };
   }
+  return out;
+}
+function resolveGpu(list, query, { limit = 5 } = {}) {
+  const tokens = gpuNameTokens(query);
+  if (!tokens.length) return unresolved('unknown', [], limit);
+  const key = tokens.join(' ');
+  const exact = list.find((g) => namesOf(g).some((n) => gpuNameTokens(n).join(' ') === key));
+  if (exact) return resolved(exact, 'exact');
 
-  // 전체 일치가 없으면 부분 일치를 *후보로만* 제시한다 — 첫 항목을 답으로 승격하지 않는다.
-  const partial = list.filter((item) => namesOf(item).some((n) => {
-    const own = new Set(normalizeNameTokens(n));
-    return tokens.some((t) => own.has(t));
+  // 용량을 적었으면 그 카드의 실제 용량과 같아야 한다: 'RTX 4090 24GB'는 맞고 'RTX 4090 48GB'는 아니다. 여러 장 묶음의 합계에는
+  // 쓰지 않는다('4090 48gb'는 개조 카드 한 장이지 두 장이 아니다). 용량만으로는 어떤 카드도 확정하지 않는다
+  // (2026-10-16 Codex 2차 리뷰: --gpu 48gb → RTX PRO 5000 48GB).
+  const withCapacity = tokens.some((t) => CAPACITY_TOKEN.test(t));
+  const own = new Map(list.map((g) => {
+    const t = gpuNameTokens(g.name);
+    return [g, new Set(withCapacity && !g.count && !t.some((x) => CAPACITY_TOKEN.test(x)) ? [...t, `${g.vramGB}gb`] : t)];
   }));
-  return { status: 'unknown', candidates: partial.slice(0, limit).map((m) => ({ name: m.name })), total: partial.length };
+  const full = tokens.every((t) => CAPACITY_TOKEN.test(t)) ? [] : list.filter((g) => tokens.every((t) => own.get(g).has(t)));
+  // matchRequires: 확정하려면 질의에 꼭 있어야 하는 말(예: 'pro'+'4500' — NVIDIA는 같은 번호를 'PRO' 없이 Ada·Turing 카드에 썼다).
+  const eligible = (g) => (g.matchRequires || []).every((t) => tokens.includes(t))
+    && gpuNameTokens(g.name).every((t) => tokens.includes(t) || GPU_OPTIONAL.test(t));
+  return full.length ? pickOne(full, (g) => own.get(g), eligible, limit) : closest(list, tokens, gpuNameTokens, limit);
 }
 
-// 2차 패스: 붙여 쓴 카탈로그 이름(2026-10-08 감사 — 'Qwen3.8-27B'가 unknown이었다). 1차가 unknown이고
-// `org/model`이 아닐 때만, 아래 키가 **정확히 한 항목과 같을 때만** 해석한다. 토큰 포함(부분) 일치는 쓰지 않는다 —
-// 그러면 'Qwen3-35B-A3B'가 Qwen 3.6으로, 'MiniCPM5.5-1B'가 MiniCPM5-1B로 둔갑한다(Codex 리뷰 실측).
-// 키: 소수점 버전은 한 토큰('3.8')으로 남겨 'Qwen3-8.27B'와 'Qwen3.8-27B'를 가르고, 영문 2자 이상 접두에
-// 붙은 숫자만 가른다('qwen3.8' → 'qwen','3.8'). e2b·a3b·a100 같은 단일문자 접두는 그대로 둔다.
-// 점으로 시작·끝나거나 점이 겹친 토큰('.27b' = 0.27B)은 뜻을 단정할 수 없어 키를 만들지 않는다(Codex 2차 리뷰).
-function gluedNameKey(value) {
-  const tokens = String(value ?? '')
-    .normalize('NFKC')
-    .toLowerCase()
-    .split(/[^a-z0-9.]+/)
-    .filter(Boolean);
+// ── 모델 이름 ──
+// 소수점 버전을 한 토큰('3.8')으로 남겨 'Qwen3-8.27B'와 'Qwen3.8-27B'를 가르고, 영문 2자 이상 접두에 붙은 숫자만 가른다
+// ('qwen3.8' → 'qwen','3.8'). e2b·a3b 같은 한 글자 접두는 그대로 둔다. 점으로 시작·끝나거나 겹친 토큰('.27b' = 0.27B)은
+// 뜻을 단정할 수 없어 null이다(2026-10-08 Codex 리뷰). ':latest'는 Ollama의 기본 태그라 버린다.
+function modelNameTokens(value) {
+  const tokens = String(value ?? '').normalize('NFKC').toLowerCase().replace(/:latest$/, '').split(/[^a-z0-9.]+/).filter(Boolean);
   if (tokens.some((t) => /^\.|\.$|\.\./.test(t))) return null;
-  return tokens
-    .flatMap((t) => {
-      const m = /^([a-z]{2,})(\d.*)$/.exec(t);
-      return m ? [m[1], m[2]] : [t];
-    })
-    .join(' ');
+  return tokens.flatMap((t) => {
+    const m = /^([a-z]{2,})(\d.*)$/.exec(t);
+    return m && !MODEL_OPTIONAL.test(t) ? [m[1], m[2]] : [t];
+  });
+}
+// 빠져도 메모리가 같은 말. 그 밖의 낱말(Flash·Pro·mini·Cascade …)과 크기(8B·e2b)가 빠지면 확정하지 않는다. MoE 활성 크기(A3B)는
+// 빠져도 되고('qwen 3.6 35b'), 버전은 크기를 적었을 때만 빠져도 된다('gemma 31b'는 되고 'nex mini'는 안 된다).
+// 크기가 하나뿐인 계열은 그 행에 onlySize를 적는다('spark x2.5').
+const MODEL_OPTIONAL = /^(?:instruct|it|chat|thinking|open|base|bf16)$/;
+const MODEL_SIZE = /^e?\d+(?:\.\d+)?[bmt]$/;
+const MODEL_ACTIVE_SIZE = /^a\d+(?:\.\d+)?b$/;
+const MODEL_VERSION = /^[a-z]?\d+(?:\.\d+)*$/;
+function resolveModel(list, query, { limit = 5 } = {}) {
+  const split = normalizeNameTokens(query);
+  if (!split.length) return unresolved('unknown', [], limit);
+  const key = split.join(' ');
+  const exact = list.find((item) => namesOf(item).some((n) => nameMatches(n, query, key)));
+  if (exact) return resolved(exact, 'exact');
+
+  const isRepo = String(query).includes('/');
+  const tokens = modelNameTokens(query);
+  if (tokens && !isRepo) {
+    // 붙여 쓴 이름('Qwen3.8-27B')은 전체가 같을 때 정확 일치다
+    const glued = list.filter((item) => namesOf(item).some((n) => !isRepoId(n) && modelNameTokens(n)?.join(' ') === tokens.join(' ')));
+    if (glued.length === 1) return resolved(glued[0], 'exact');
+  }
+  const contains = (own, wanted) => wanted.length > 0 && wanted.every((t) => own.includes(t));
+  const full = list.filter((item) => contains(normalizeNameTokens(item.name), split)
+    || (tokens && !isRepo && contains(modelNameTokens(item.name), tokens)));
+  const eligible = (item) => {
+    const own = modelNameTokens(item.name);
+    if (tokens === null || !contains(own, tokens)) return false;
+    const sized = item.onlySize === true || tokens.some((t) => MODEL_SIZE.test(t));
+    return own.every((t) => tokens.includes(t) || MODEL_OPTIONAL.test(t) || MODEL_ACTIVE_SIZE.test(t)
+      || (MODEL_SIZE.test(t) ? item.onlySize === true : sized && MODEL_VERSION.test(t)));
+  };
+  if (full.length) return pickOne(full, (item) => new Set(normalizeNameTokens(item.name)), eligible, limit);
+  // 공식 이름의 꾸밈말('gemma-4-31b-it')이 카탈로그 이름에 없을 뿐이면 떼고 다시 본다
+  const bare = tokens && !isRepo ? tokens.filter((t) => !/^(?:instruct|it|chat)$/.test(t)) : [];
+  if (bare.length && bare.length < tokens.length) {
+    const again = resolveModel(list, bare.join(' '), { limit });
+    if (again.status !== 'unknown') return again;
+  }
+  return closest(list, split, normalizeNameTokens, limit);
 }
 
-export function resolveByName(list, query, opts) {
-  const first = resolveByTokens(list, query, opts);
-  if (first.status !== 'unknown' || String(query ?? '').includes('/')) return first;
-  const key = gluedNameKey(query);
-  if (key === null) return first;
-  const hits = list.filter((item) => namesOf(item).some((n) => !isRepoId(n) && gluedNameKey(n) === key));
-  if (hits.length !== 1) return first;
-  return { status: 'resolved', match: hits[0], canonicalName: hits[0].name, matchedBy: 'exact' };
-}
-
-export const resolveLocalModel = (query, opts) => resolveByName(LOCAL_MODELS, query, opts);
-export const resolveGpuByName = (query, opts) => resolveByName(GPUS, query, opts);
+export const resolveByName = (list, query, opts) => (list.some((item) => Number.isFinite(item.vramGB)) ? resolveGpu : resolveModel)(list, query, opts);
+export const resolveLocalModel = (query, opts) => resolveModel(LOCAL_MODELS, query, opts);
+export const resolveGpuByName = (query, opts) => resolveGpu(GPUS, query, opts);
 
 export const DATA_UPDATED = '2026-12';
 

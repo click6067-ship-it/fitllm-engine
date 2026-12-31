@@ -297,7 +297,8 @@ test('census rows exist for the three DeepSeek models with the whole-checkpoint 
   const macConfigs = Object.values(MACBOOK_RAM_GROUPS).reduce((n, r) => n + r.length, 0);
   for (const name of Object.values(ROWS)) {
     const rows = census.data.filter((r) => r.model === name);
-    assert.equal(rows.length, GPUS.length * GPU_QUANTS.length + macConfigs * 3, name);
+    const cards = new Set(census.data.filter((r) => r.platform === 'gpu').map((r) => r.device)).size;
+    assert.equal(rows.length, cards * GPU_QUANTS.length + macConfigs * 3, name);
     assert.ok(rows.every((r) => r.params_b === byName(name).totalParams && r.linear_state_gb === 0), name);
   }
   assert.ok(readFileSync(new URL('../census/README.md', import.meta.url), 'utf8').includes('deepseek-compressed-sparse-kv'));

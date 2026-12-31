@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { ENGINE_VERSION, GPUS, GPU_QUANTS, LOCAL_MODELS, MACBOOK_RAM_GROUPS } from '../engine.js';
+import { ENGINE_VERSION, GPUS, GPU_QUANTS, LOCAL_MODELS, MACBOOK_RAM_GROUPS, gpuDevice, simulate } from '../engine.js';
 
 const RELEASE_VERSION = '2.25.0';
 const url = (rel) => new URL(`../${rel}`, import.meta.url);
@@ -103,23 +103,26 @@ test('census counts, date, schema, URLs, licence boundary and checksums are deri
   const measured = readJson('fixtures/measured.json');
   const censusReadme = read('census/README.md');
   const macConfigs = Object.values(MACBOOK_RAM_GROUPS).reduce((n, rams) => n + rams.length, 0);
-  const devices = GPUS.length + macConfigs;
-  const rowsPerModel = GPUS.length * GPU_QUANTS.length + macConfigs * 3;
+  // 메모리가 같은 카드는 한 줄을 같이 쓴다 — 어느 줄인지는 devices 표가 알려 준다(2.26.0)
+  const ownRows = new Set(census.data.filter((r) => r.platform === 'gpu').map((r) => r.device));
+  const devices = ownRows.size + macConfigs;
+  const rowsPerModel = ownRows.size * GPU_QUANTS.length + macConfigs * 3;
   const rows = LOCAL_MODELS.length * rowsPerModel;
   assert.deepEqual(new Set(census.data.map((r) => r.model)), new Set(LOCAL_MODELS.map((m) => m.name)));
-  assert.equal(devices, 104);
+  assert.ok(GPUS.slice(0, 47).every((g) => ownRows.has(g.name)), 'every card that had rows before 2.26.0 keeps them');
   assert.equal(census.version, 1);
-  assert.equal(census.schema_version, 3); // 3 = 실측 조건 열 3개와 measurement_match 새 값(2.25.0)
+  assert.equal(census.schema_version, 4); // 4 = 같은 메모리 카드가 한 줄을 같이 쓰고 devices 표가 붙음(2.26.0)
   assert.match(census.generated, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(LOCAL_MODELS.every((m) => m.added <= census.generated), 'the census includes the latest catalog additions');
   assert.equal(census.verdicts, rows);
   assert.equal(census.data.length, rows);
   assert.ok(census.definitions?.measurement_kind, 'definitions ship the measurement_kind semantics');
   assert.equal(manifest.version, 1);
-  assert.equal(manifest.schema_version, 3);
+  assert.equal(manifest.schema_version, 4);
   assert.equal(manifest.generated, census.generated);
   assert.equal(manifest.rows, rows);
   assert.equal(manifest.devices, devices);
+  assert.equal(manifest.devices_covered, GPUS.length + macConfigs);
   assert.equal(manifest.measured_rows, measured.length);
   assert.equal(manifest.license, 'CC0-1.0');
   assert.equal(manifest.license_url, 'https://creativecommons.org/publicdomain/zero/1.0/');
@@ -133,12 +136,12 @@ test('census counts, date, schema, URLs, licence boundary and checksums are deri
     name: 'fitllm-engine', license: 'MIT',
     npm: 'https://www.npmjs.com/package/fitllm-engine', repo: 'https://github.com/click6067-ship-it/fitllm-engine',
   });
-  assert.deepEqual(manifest.sha256, { 'census-v1.json': sha256('census/census-v1.json'), 'census-v1.csv': sha256('census/census-v1.csv') });
+  assert.deepEqual(manifest.sha256, { 'census-v1.json': sha256('census/census-v1.json'), 'census-v1.csv': sha256('census/census-v1.csv'), 'devices.csv': sha256('census/devices.csv') });
   // CSV 행수 = JSON 행수 (헤더 1행)
   assert.equal(read('census/census-v1.csv').trimEnd().split('\n').length, rows + 1);
   // 사람용 README는 같은 날짜·유도 수치를 싣는다
   assert.ok(censusReadme.startsWith(`# Local LLM Fit Census v1 — ${census.generated}\n`));
-  assert.ok(censusReadme.includes(`**${rows.toLocaleString('en-US')} verdicts**: ${LOCAL_MODELS.length} models × ${devices} devices (${GPUS.length} GPUs + ${macConfigs} Mac configs)`));
+  assert.ok(censusReadme.includes(`**${rows.toLocaleString('en-US')} verdicts**: ${LOCAL_MODELS.length} models × ${devices} devices (${ownRows.size} GPUs + ${macConfigs} Mac configs)`));
   assert.ok(censusReadme.includes('| GLM-5.3 | 753B |'));
   // 타입 있는 실측 컬럼은 모든 행에 존재한다(값은 null 허용)
   for (const key of ['measured_peak_gb', 'measurement_kind', 'measured_ctx', 'measurement_match', 'measured_unit', 'measured_evidence_level', 'measured_source']) {
@@ -161,6 +164,7 @@ test('README and AGENTS model/verdict counts are derived from the catalog and ce
   const agents = read('AGENTS.md');
   const verdicts = `${manifest.rows.toLocaleString('en-US')} verdicts`;
   assert.ok(readme.includes(`**${verdicts}** (${LOCAL_MODELS.length} models incl. draft tier × ${manifest.devices} GPUs/Macs × quant tiers)`), 'README census sentence');
+  for (const m of readme.matchAll(/(\d+) graphics cards/g)) assert.equal(Number(m[1]), GPUS.length, 'README card count');
   assert.ok(readme.includes(`Open data: the full **Fit Census** (${verdicts}, **CC0**)`), 'README open-data sentence');
   assert.ok(agents.includes(`${verdicts}, model × device × quant`), 'AGENTS census line');
   assert.ok(agents.includes('61 byte-exact anchors'));
@@ -177,4 +181,27 @@ test('README and CONTRIBUTING claims stay bounded: GLM-5.3 is listed as supporte
     assert.doesNotMatch(text, /lazy-or-host-resident/i);
   }
   assert.doesNotMatch(readme, /(?:in|within) one second|1-second|instant verdict/i);
+});
+
+test('census devices table: every card in the catalog points at rows with the same answer', () => {
+  const census = readJson('census/census-v1.json');
+  const rowsOf = new Map();
+  for (const r of census.data) if (r.platform === 'gpu') rowsOf.set(r.device, [...(rowsOf.get(r.device) || []), r]);
+  assert.deepEqual(census.devices.filter((d) => d.platform === 'gpu').map((d) => d.name), GPUS.map((g) => g.name));
+  const models = ['Gemma 4 e2b', 'Qwen 3.8 27B', 'Llama-3.1-8B-Instruct'].map((n) => LOCAL_MODELS.find((m) => m.name === n));
+  for (const d of census.devices.filter((x) => x.platform === 'gpu')) {
+    assert.ok(rowsOf.has(d.rows), `${d.name} → ${d.rows}`);
+    const g = GPUS.find((x) => x.name === d.name);
+    assert.equal(d.memory_gb, g.vramGB, d.name);
+    for (const m of models) for (const q of GPU_QUANTS) { // 직접 계산한 값이 가리킨 줄과 같다
+      const s = simulate(m, gpuDevice(g), 8192, { weightBpw: q.bpw, kvBits: 16 });
+      const row = rowsOf.get(d.rows).find((r) => r.model === m.name && r.quant === q.tier);
+      assert.deepEqual([row.verdict, row.predicted_total_to_run_gb, row.free_gb], [s.verdict, +s.used.toFixed(2), +s.free.toFixed(2)], `${d.name} ${m.name} ${q.tier}`);
+    }
+  }
+  const csv = read('census/devices.csv').trimEnd().split('\n');
+  assert.equal(csv[0], 'name,platform,memory_gb,rows');
+  assert.equal(csv.length, census.devices.length + 1);
+  // 카드 이름만 아는 사람도 README에서 자기 줄을 찾는다
+  assert.ok(read('census/README.md').includes('RTX 4060 Laptop'));
 });

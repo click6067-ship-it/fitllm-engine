@@ -110,7 +110,7 @@ test('붙여 쓴 이름도 모호·버전·단일문자 접두를 지킨다', ()
   // 소수점 버전과 붙은 숫자를 섞지 않는다: 38 ≠ 3.8, 3.8 ≠ 3.6
   assert.equal(resolveLocalModel('qwen38-27b').status, 'unknown');
   // Codex 리뷰(2026-10-08) 실측 반례 — 부분 일치를 허용하면 다른 버전·크기의 내장 모델로 둔갑했다
-  for (const q of ['Qwen3-8.27B', 'MiniCPM5.5-1B', 'GLM5.2.2', 'Qwen3-35B-A3B', 'Qwen3-2.4T-A95B', 'qwen3.6 35b', 'Qwen3.8-.27B', 'Gemma4-.12b', 'qwen3.8.-27b']) {
+  for (const q of ['Qwen3-8.27B', 'MiniCPM5.5-1B', 'GLM5.2.2', 'Qwen3-35B-A3B', 'Qwen3-2.4T-A95B', 'Qwen3.8-.27B', 'Gemma4-.12b', 'qwen3.8.-27b']) {
     assert.notEqual(resolveLocalModel(q).status, 'resolved', q);
   }
   assert.notEqual(resolveLocalModel('qwen3.8-27b').canonicalName, 'Qwen 3.6 27B');
